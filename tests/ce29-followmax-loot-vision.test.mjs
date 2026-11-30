@@ -63,3 +63,15 @@ test("loot.bonus rule key adds to the loot roll bonus", () => {
   applyActorTargets(sys, active, {}, {}, ["loot"]);
   assert.equal(sys.lootbonus, 3);
 });
+
+import { readFileSync } from "node:fs";
+test("character prep caps current HP/MP only after rules and overrides (MP override above base max)", () => {
+  const src = readFileSync(new URL("../module/documents/actor.mjs", import.meta.url), "utf8");
+  const start = src.indexOf("async _prepareCharacterData");
+  const end = src.indexOf("async _prepareNpcData");
+  const body = src.slice(start, end);
+  const final = body.indexOf("sw25ApplyFinalTargets(this, systemData);");
+  assert.ok(final > 0);
+  assert.equal(body.slice(0, final).includes("systemData.mp.value = systemData.mp.max"), false);
+  assert.ok(body.slice(final).includes("systemData.mp.value = systemData.mp.max"));
+});

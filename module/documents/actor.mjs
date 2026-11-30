@@ -163,12 +163,8 @@ export class SW25Actor extends Actor {
         systemData.attributes.move.normal
       );
     }
-    if(systemData.hp.max < systemData.hp.value){
-      systemData.hp.value = systemData.hp.max;
-    }
-    if(systemData.mp.max < systemData.mp.value){
-      systemData.mp.value = systemData.mp.max;
-    }
+    // Current HP/MP are capped at max only after the rule engine and overrides (sw25ApplyFinalTargets), so a
+    // max raised by a race/feat rule or the MP/HP override is not cut back to the pre-rules max.
 
     // ce.7 class-rule framework (data comes from class items; inert when empty)
     systemData.classRules = sw25AggregateClassRules(this);
@@ -597,6 +593,8 @@ export class SW25Actor extends Actor {
     // Loot roll bonus: sheet modifier + Active Effects; feat/item rules ("loot.bonus") are added by the final targets.
     systemData.lootbonus = (Number(systemData.lootmod) || 0) + (Number(systemData.eflootmod) || 0);
     sw25ApplyFinalTargets(this, systemData);
+    if (Number(systemData.hp.value) > systemData.hp.max) systemData.hp.value = systemData.hp.max;
+    if (Number(systemData.mp.value) > systemData.mp.max) systemData.mp.value = systemData.mp.max;
     // sw25-ce: Accuracy / Power / Crit / Bonus for every weapon (Weapons list cards + item-id attack cards)
     sw25WeaponBattles(this, systemData);
 
@@ -1436,8 +1434,8 @@ function sw25ApplyFinalTargets(actor, sd) {
     const d = (Number(sd.attributes?.[`${s}power`]) || 0) - powers[s];
     if (d && sd.attributes[`${s}cast`] != null) sd.attributes[`${s}cast`] = Number(sd.attributes[`${s}cast`]) + d;
   }
-  if (rep["hp.max"] && Number(sd.hp.value) > sd.hp.max) sd.hp.value = sd.hp.max;
-  if (rep["mp.max"] && Number(sd.mp.value) > sd.mp.max) sd.mp.value = sd.mp.max;
+  if (Number(sd.hp.value) > sd.hp.max) sd.hp.value = sd.hp.max;
+  if (Number(sd.mp.value) > sd.mp.max) sd.mp.value = sd.mp.max;
   Object.assign(eng.report, rep);
   sd.rulesReport = eng.report;
   sd.ruleFlags = eng.flags;
