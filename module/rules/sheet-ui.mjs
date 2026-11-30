@@ -114,6 +114,11 @@ export function registerRulesUI() {
       const val = det.querySelector(`input[name="system.overrides.${k}.value"]`);
       if (cb.checked && val && val.value === "") val.value = foundry.utils.getProperty(actor.system, ACTOR_TARGETS[t]) ?? "";
     }, { capture: true }));
+    // typing a manual value ticks Lock (a manual number with Lock off used to be silently ignored)
+    det.querySelectorAll('input[name$=".value"]').forEach((inp) => inp.addEventListener("change", () => {
+      const cb = det.querySelector(`input[name="${inp.name.replace(/\.value$/, ".locked")}"]`);
+      if (cb && !cb.checked && inp.value.trim() !== "" && Number.isFinite(Number(inp.value))) cb.checked = true;
+    }, { capture: true }));
   });
 
   Hooks.on("renderItemSheet", (app, html) => {
