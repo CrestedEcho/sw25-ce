@@ -1856,8 +1856,10 @@ export async function chatButton(chatMessage, buttonType) {
       game.i18n.localize("SW25.Monster.Loot") +
       ")";
     let formula = "2d6";
-    let lootmod =
-      Number(lootActor.system.lootmod) + Number(lootActor.system.eflootmod);
+    // Characters: sheet modifier + Active Effects + feat/item rules (loot.bonus). Others: sheet + effects.
+    let lootmod = lootActor.system.lootbonus != null
+      ? Number(lootActor.system.lootbonus) || 0
+      : (Number(lootActor.system.lootmod) || 0) + (Number(lootActor.system.eflootmod) || 0);
     if (lootmod && lootmod != 0) formula = formula + "+" + lootmod;
 
     let roll = new Roll(formula, rollData);

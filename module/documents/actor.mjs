@@ -594,6 +594,8 @@ export class SW25Actor extends Actor {
     systemData.attributes.langlist = languages.join(", ");
 
     // Rule engine: final phase for derived values (weapon extras, HP/MP/evasion/defense/accuracy/magic power)
+    // Loot roll bonus: sheet modifier + Active Effects; feat/item rules ("loot.bonus") are added by the final targets.
+    systemData.lootbonus = (Number(systemData.lootmod) || 0) + (Number(systemData.eflootmod) || 0);
     sw25ApplyFinalTargets(this, systemData);
     // sw25-ce: Accuracy / Power / Crit / Bonus for every weapon (Weapons list cards + item-id attack cards)
     sw25WeaponBattles(this, systemData);

@@ -47,6 +47,7 @@ import { Migrator } from "./helpers/migrator.mjs";
 import { registerNoAutoEquip } from "./rules/no-autoequip.mjs";
 import { registerCe7Settings, registerCe7Hooks, runCe7Migration, runBeltConsumableMigration } from "./ce7/equipcard.mjs";
 import { tokenDefaultsFor, registerTokenLinkSettings, runCharacterTokenLinkFix } from "./rules/token-link.mjs";
+import { registerMaxFollowHooks, recordInitialMax } from "./rules/max-follow.mjs";
 import { formatDamage, formatDamageFormula } from "./rules/damage-display.mjs";
 import { magicPowerText, schoolBlankLabel } from "./rules/magic-power.mjs";
 
@@ -244,6 +245,7 @@ Hooks.once("ready", async () => {
     await runCe7Migration();
     await runBeltConsumableMigration();
     await runCharacterTokenLinkFix();
+    await recordInitialMax();
   }
 });
 
@@ -1183,6 +1185,7 @@ Hooks.once("ready", async function () {
   });
 
   registerSkillCardHooks(); // Unique Skill chat card check buttons
+  registerMaxFollowHooks(); // current HP/MP rise with max HP/MP
 
   // Sword Shards: when the shard count changes, current HP/MP at full follow the new max (CRB I p.384).
   Hooks.on("preUpdateActor", (actor, changes) => {

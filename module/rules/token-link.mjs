@@ -4,12 +4,14 @@
 //
 // Rules:
 //  - character: always linked. A player character must share one sheet with its token.
+//    Characters also always start with token vision on (sight range 0: they see lit areas; darkvision comes
+//    from race data later). Existing characters are not changed.
 //  - npc / monster: keep a value the creator actually passed in the creation data (compendium copy, duplicate,
 //    import), otherwise use the type default (npc linked, monster unlinked).
 //  - display fields: keep what the creation data passed, otherwise use the type default.
 
 export const TOKEN_DEFAULTS = {
-  character: { displayName: 50, actorLink: true, appendNumber: false, prependAdjective: false, disposition: 1, displayBars: 50 },
+  character: { displayName: 50, actorLink: true, appendNumber: false, prependAdjective: false, disposition: 1, displayBars: 50, "sight.enabled": true },
   npc: { displayName: 30, actorLink: true, appendNumber: false, prependAdjective: false, disposition: 0, displayBars: 0 },
   monster: { actorLink: false },
 };
@@ -37,7 +39,7 @@ export function tokenDefaultsFor(type, data) {
   if (!defs) return {};
   const out = {};
   for (const [key, def] of Object.entries(defs)) {
-    if (type === "character" && key === "actorLink") { out[`prototypeToken.${key}`] = true; continue; }
+    if (type === "character" && (key === "actorLink" || key === "sight.enabled")) { out[`prototypeToken.${key}`] = true; continue; }
     const passed = passedTokenValue(data, key);
     out[`prototypeToken.${key}`] = passed.set ? passed.value : def;
   }

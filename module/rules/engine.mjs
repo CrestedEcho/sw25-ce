@@ -23,6 +23,7 @@ export const ACTOR_TARGETS = {
   "defense": "attributes.protectionpoint",
   "move": "attributes.move.normal",
   "accuracy": "itemhitbase",
+  "loot": "lootbonus",
   ...Object.fromEntries(ABILITIES.map((a) => [`ability.${a}`, `abilities.${a}.value`])),
   ...Object.fromEntries(SCHOOLS.map((s) => [`magic.power.${s}`, `attributes.${s}power`])),
 };
@@ -53,6 +54,7 @@ export const KEY_ALIASES = {
   "defense.bonus": { target: "defense", kind: "actor" },
   "evasion.bonus": { target: "evasion", kind: "actor" },
   "move.bonus": { target: "move", kind: "actor" },
+  "loot.bonus": { target: "loot", kind: "actor" },
   "spell.mpSurcharge.outOfInfluence": { target: "spell.mpSurcharge", kind: "spell" },
   "defense.coverAlly": { target: "coverAlly", kind: "defense" },
   "attack.extraAttack": { target: "extraAttack", kind: "attack" },
