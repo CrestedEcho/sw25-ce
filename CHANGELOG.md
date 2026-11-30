@@ -5,7 +5,7 @@ older are the original system's history, kept as it was written. The 3.0.0-ce.* 
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
 
-## Unreleased (next: ce.30)
+## 3.0.0-ce.30-release (2026-11-30)
 - Fix: current HP/MP could not go above the max from before race/feat rules and the HP/MP override (e.g. a Fluorite at 55 max MP stuck at 40 current). Current is now capped only after rules and overrides are applied.
 - Overrides panel: typing a Manual value now ticks Lock automatically (before, a Manual number with Lock off was silently ignored).
 
