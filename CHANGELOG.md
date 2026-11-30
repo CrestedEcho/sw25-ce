@@ -5,7 +5,7 @@ older are the original system's history, kept as it was written. The 3.0.0-ce.* 
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
 
-## Unreleased (next: ce.29)
+## 3.0.0-ce.29-release (2026-11-30)
 - **Current HP/MP follow max.** When max HP or MP goes up (sheet modifier, Active Effect, feat or item rule, level-up), current goes up by the same amount; when max goes down, current is capped at the new max. Each change counts once (the last max is stored on the character). The first time a character is loaded after the update, its max is only recorded and current is not touched.
 - **Loot rolls include feat and item rules.** New rule key `loot.bonus` (feats, items, class rules) is added to the loot roll on top of the sheet's Loot modifier and Active Effects.
 - **New player characters start with token vision on** (sight range 0, so they see lit areas). Existing characters and placed tokens are not changed; darkvision by race comes later.
