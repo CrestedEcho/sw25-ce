@@ -5,7 +5,7 @@ older are the original system's history, kept as it was written. The 3.0.0-ce.* 
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
 
-## Unreleased
+## 3.0.0-ce.32-release (2026-11-30)
 
 - New system background and setup image: an original sw25-ce fantasy landscape by the Game Artist, replacing the old letters image.
 
