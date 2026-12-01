@@ -14,7 +14,7 @@ export function revealWeakness(targets, total) {
   for (const t of targets ?? []) {
     const a = t.actor; if (!a || a.type === "character") continue;
     const upd = knowledgeUpdates(total, a.system?.sb); if (!Object.keys(upd).length) continue;
-    if (game.user.isGM) a.update(upd); else game.socket.emit("system.sw25", { method: "revealWeakness", targetToken: t.id, total });
+    if (game.user.isGM) a.update(upd); else game.socket.emit("system.sw25-ce", { method: "revealWeakness", targetToken: t.id, total });
   }
 }
 import { mpCost, hpCost } from "../helpers/mpcost.mjs";

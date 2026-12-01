@@ -170,7 +170,7 @@ export async function applyStatusToTargets(st) {
   const mine = tokens.filter((t) => t.actor.isOwner); const remote = tokens.filter((t) => !t.actor.isOwner);
   if (remote.length) {
     if (!game.users.some((u) => u.isGM && u.active)) ui.notifications.warn("No GM is connected to add effects to tokens you don't own.");
-    else game.socket.emit("system.sw25", { method: "applyStatus", status: st, targetTokens: remote.map((t) => t.id) });
+    else game.socket.emit("system.sw25-ce", { method: "applyStatus", status: st, targetTokens: remote.map((t) => t.id) });
   }
   if (mine.length) return applyStatusToActors(mine.map((t) => t.actor), st);
 }

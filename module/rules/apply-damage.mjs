@@ -5,14 +5,14 @@ import { damageTaken, healedHP } from "./spell-power.mjs";
 import { partIndex } from "./part-pick.mjs";
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 const card = (kind, lines) => ChatMessage.create({ content: `<div class="sw25-spelldmg"><b>${kind === "heal" ? "Healing" : kind === "physical" ? "Physical damage" : kind === "fixed" ? "Fixed damage" : "Magic damage"} applied</b><br>${lines.join("<br>")}</div>` });
-/** Click handler: owned targets are applied here; the rest go to the GM over the "system.sw25" socket. */
+/** Click handler: owned targets are applied here; the rest go to the GM over the "system.sw25-ce" socket. */
 export async function applyDamageToTargets(amount, kind = "magic") {
   const tokens = resolveTargetTokens().filter((t) => t.actor);
   if (!tokens.length) return ui.notifications.warn(NO_TOKENS_MSG);
   const mine = tokens.filter((t) => t.actor.isOwner); const remote = tokens.filter((t) => !t.actor.isOwner);
   if (remote.length) {
     if (!game.users.some((u) => u.isGM && u.active)) ui.notifications.warn("No GM is connected to apply damage to targets you don't own.");
-    else game.socket.emit("system.sw25", { method: "applyDamage", amount: Number(amount) || 0, kind, targetTokens: remote.map((t) => t.id) });
+    else game.socket.emit("system.sw25-ce", { method: "applyDamage", amount: Number(amount) || 0, kind, targetTokens: remote.map((t) => t.id) });
   }
   if (mine.length) return applyDamageToActors(mine.map((t) => t.actor), amount, kind);
 }
@@ -64,7 +64,7 @@ export async function applyLegacyToStatBlock(token, amount, buttonType) {
   if (!kind) return ui.notifications.warn(`${a?.name ?? "Target"}: stat blocks have no MP pool to restore here; use the stat-block sheet.`);
   if (a.isOwner) return applyDamageToActors([a], amount, kind);
   if (!game.users.some((u) => u.isGM && u.active)) return ui.notifications.warn("No GM is connected to apply damage to targets you don't own.");
-  game.socket.emit("system.sw25", { method: "applyDamage", amount: Number(amount) || 0, kind, targetTokens: [token.id] });
+  game.socket.emit("system.sw25-ce", { method: "applyDamage", amount: Number(amount) || 0, kind, targetTokens: [token.id] });
 }
 
 /** Target Defense (physical) for the damage card: PC protection points, stat block part Defense (core part unless `part` is given). */

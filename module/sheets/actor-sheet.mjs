@@ -1671,7 +1671,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
         });
       });
     } else {
-      game.socket.emit("system.sw25", {
+      game.socket.emit("system.sw25-ce", {
         method: "applyEffect",
         targetTokens: targetTokenId,
         targetEffects: targetEffects,
@@ -2553,7 +2553,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
                 });
               });
             } else {
-              game.socket.emit("system.sw25", {
+              game.socket.emit("system.sw25-ce", {
                 method: "applyEffect",
                 targetTokens: targetTokenId,
                 targetEffects: targetEffects,
@@ -2694,7 +2694,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       selectedTokens[0].actor.createEmbeddedDocuments("ActiveEffect", effects);
     } else {
       const targetTokenId = Array.from(selectedTokens, (target) => target.id);
-      game.socket.emit("system.sw25", {
+      game.socket.emit("system.sw25-ce", {
         method: "applyEffect",
         targetTokens: targetTokenId,
         targetEffects: effects,

@@ -1,0 +1,20 @@
+{{!-- sw25-ce: Growth roll chat card (CRB I p.190). Two separate dice, each naming one ability; the player picks one to raise by 1.
+     Doubles give a single choice. The chosen / dimmed / disabled state and the status line are applied at render time from
+     flags["sw25-ce"].growth (growthcheck.mjs), so every client sees the current result and only owners or the GM can pick. --}}
+<div class="sw25-growth-card">
+  <h3 class="sw25-growth-title">{{localize "SW25.Growth.Title"}}</h3>
+  <div class="sw25-growth-dice">
+    {{#each dice}}<span class="sw25-growth-die">{{this}}</span>{{/each}}
+    <span class="sw25-growth-mapping">{{mapping}}</span>
+  </div>
+  <div class="sw25-growth-hint">{{#if doubles}}{{localize "SW25.Growth.HintDoubles"}}{{else}}{{localize "SW25.Growth.Hint"}}{{/if}}</div>
+  <div class="sw25-growth-choices">
+    {{#each choices}}
+    <button type="button" class="increase-ability sw25-growth-choice" data-ability="{{ability}}" data-value="{{startingGrowth}}">
+      <span class="sw25-growth-name"><span class="sw25-growth-check">✓ </span>{{name}}</span>
+      <span class="sw25-growth-values">{{value}} (+{{mod}}) → {{after}} {{#if bonusUp}}<span class="sw25-growth-up">(+{{afterMod}} ▲)</span>{{else}}(+{{afterMod}}){{/if}}</span>
+    </button>
+    {{/each}}
+  </div>
+  <div class="sw25-growth-status" aria-live="polite"></div>
+</div>

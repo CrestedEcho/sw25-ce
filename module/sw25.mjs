@@ -35,10 +35,9 @@ import { chatButton } from "./helpers/chatbutton.mjs";
 import { powerRoll } from "./helpers/powerroll.mjs";
 import { lootRoll } from "./helpers/lootroll.mjs";
 import {
-  createGrowthChoiceCoordinator,
   growthCheck,
-  notifyGrowthChoiceResult,
   registerGrowthChoiceChatHandler,
+  registerGrowthChoiceSocket,
 } from "./helpers/growthcheck.mjs";
 import { actionRoll } from "./helpers/actionroll.mjs";
 import { rollreq } from "./helpers/rollrequest.mjs";
@@ -943,72 +942,7 @@ Hooks.once("ready", async function () {
   registerGrowthChoiceChatHandler();
 
   // Register growth coordination before optional reference-data setup can return early.
-  const handleGrowthChoice = createGrowthChoiceCoordinator({
-    getMessage: (id) => game.messages.get(id),
-    getActor: (uuid) => fromUuid(uuid),
-    authorize: (request, message, actor) => {
-      const user = game.users.get(request.userId);
-      return Boolean(
-        user &&
-          message.author?.id === user.id &&
-          actor.testUserPermission(user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
-      );
-    },
-  });
-  game.socket.on("system.sw25", async (data) => {
-    if (data?.method === "growthChoiceResult") {
-      notifyGrowthChoiceResult(data);
-      return;
-    }
-    if (data?.method !== "growthChoice" || !game.user.isGM) return;
-
-    const activeGMs = game.users
-      .filter((user) => user.isGM && user.active)
-      .map((user) => user.id)
-      .sort();
-    if (activeGMs[0] !== game.user.id) return;
-
-    let result;
-    if (!game.user.active || game.user.id !== data.coordinatorId) {
-      result = { ok: false, reason: "coordinator-failed" };
-    } else {
-      try {
-        result = await handleGrowthChoice(data);
-      } catch (error) {
-        console.error("sw25-ce | growth choice coordinator failed", error);
-        result = { ok: false, reason: "coordinator-failed" };
-      }
-    }
-    if (result.ok) {
-      try {
-        const actor = await fromUuid(result.actorUuid);
-        const ability = result.ability.capitalize();
-        const abilityName = game.i18n.localize(`SW25.Ability.${ability}.long`);
-        const abilityDie = game.i18n.localize(`SW25.Ability.${ability}.die`);
-        const content = `<div class="growth">
-            <span class="fontsize12">${abilityDie}${abilityName}&nbsp;</span>:&nbsp;
-            ${game.i18n.localize("SW25.Ability.Growth")}&nbsp;
-            <span class="fontsize12 before">${result.before}</span>
-            ><span class="fontsize11">></span><span class="fontsize12">></span>
-            <span class="fontsize15 after">${result.after}</span>
-          </div>`;
-        await ChatMessage.create({
-          user: game.user.id,
-          speaker: ChatMessage.getSpeaker({ actor }),
-          content,
-        });
-      } catch (error) {
-        console.error("sw25-ce | failed to create growth result message", error);
-      }
-    }
-    game.socket.emit("system.sw25", {
-      method: "growthChoiceResult",
-      requestId: data.requestId,
-      userId: data.userId,
-      messageId: data.messageId,
-      ...result,
-    });
-  });
+  registerGrowthChoiceSocket();
 
   // Add listener to past message
   $(".chat-message .buttonclick").each((index, element) => {
@@ -1030,62 +964,8 @@ Hooks.once("ready", async function () {
     });
   });
 
-  // Prepare reference data from journal or compendium
-  const entryName = "Reference Data";
-
-  async function findEntryInCompendium(entryName) {
-    const packs = game.packs
-      .filter((p) => p.documentClass.documentName === "JournalEntry")
-      .sort((a, b) => a.metadata.label.localeCompare(b.metadata.label));
-    for (const pack of packs) {
-      const index = await pack.getIndex();
-      const entryIndex = index.find((e) => e.name === entryName);
-      if (entryIndex) {
-        const compEntry = await pack.getDocument(entryIndex._id);
-        return compEntry;
-      }
-    }
-    return null;
-  }
-
-  let entry = game.journal.getName(entryName);
-  if (!entry) {
-    entry = await findEntryInCompendium(entryName);
-  }
-  if (!entry) return;
-
-  // Find power table journal
-  const ptPageTitle = "Reference Power Table";
-  let ptPage = entry.pages.contents.find((p) => p.name === ptPageTitle);
-  if (!ptPage) {
-    entry = await findEntryInCompendium(entryName);
-    if (entry) {
-      ptPage = entry.pages.contents.find((p) => p.name === ptPageTitle);
-    }
-  }
-  if (!ptPage) return;
-
-  // Prepare reference power table
-  const ptParser = new DOMParser();
-  const ptHtmlString = ptPage.text.content;
-  const ptDoc = ptParser.parseFromString(ptHtmlString, "text/html");
-  const ptDivs = ptDoc.querySelectorAll("div.pt-item");
-  let power = "";
-
-  ptDivs.forEach((div, index) => {
-    const ptText = div.querySelector("p").textContent;
-    const ptValue = Number(ptText);
-
-    if (index % 11 === 0) {
-      power = ptText;
-      rpt[power] = [];
-    } else {
-      rpt[power].push(ptValue);
-    }
-  });
-
-  // Token apply hook
-  game.socket.on("system.sw25", (data) => {
+  // Token apply hook (players -> GM relay). Registered before the reference-data setup below, which can return early.
+  game.socket.on("system.sw25-ce", (data) => {
     if (!game.user.isGM) return;
 
     // multiple GM treatment
@@ -1183,6 +1063,60 @@ Hooks.once("ready", async function () {
       if (Object.keys(updateData).length > 0) {
         chatMessage.update(updateData);
       }
+    }
+  });
+
+  // Prepare reference data from journal or compendium
+  const entryName = "Reference Data";
+
+  async function findEntryInCompendium(entryName) {
+    const packs = game.packs
+      .filter((p) => p.documentClass.documentName === "JournalEntry")
+      .sort((a, b) => a.metadata.label.localeCompare(b.metadata.label));
+    for (const pack of packs) {
+      const index = await pack.getIndex();
+      const entryIndex = index.find((e) => e.name === entryName);
+      if (entryIndex) {
+        const compEntry = await pack.getDocument(entryIndex._id);
+        return compEntry;
+      }
+    }
+    return null;
+  }
+
+  let entry = game.journal.getName(entryName);
+  if (!entry) {
+    entry = await findEntryInCompendium(entryName);
+  }
+  if (!entry) return;
+
+  // Find power table journal
+  const ptPageTitle = "Reference Power Table";
+  let ptPage = entry.pages.contents.find((p) => p.name === ptPageTitle);
+  if (!ptPage) {
+    entry = await findEntryInCompendium(entryName);
+    if (entry) {
+      ptPage = entry.pages.contents.find((p) => p.name === ptPageTitle);
+    }
+  }
+  if (!ptPage) return;
+
+  // Prepare reference power table
+  const ptParser = new DOMParser();
+  const ptHtmlString = ptPage.text.content;
+  const ptDoc = ptParser.parseFromString(ptHtmlString, "text/html");
+  const ptDivs = ptDoc.querySelectorAll("div.pt-item");
+  let power = "";
+
+  ptDivs.forEach((div, index) => {
+    const ptText = div.querySelector("p").textContent;
+    const ptValue = Number(ptText);
+
+    if (index % 11 === 0) {
+      power = ptText;
+      rpt[power] = [];
+    } else {
+      rpt[power].push(ptValue);
     }
   });
 

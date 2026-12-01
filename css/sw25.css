@@ -3822,3 +3822,27 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .sw25-cn .sw25-cn-second { font-size: 0.9em; margin-bottom: 6px; }
 .sw25-cn .sw25-cn-hide { display: flex; align-items: center; gap: 6px; font-size: 0.85em; color: #5a4a2a; }
 .sw25-cn-init { background: #e9e4d8; color: #333; border-radius: 6px; padding: 6px 8px; border: 1px solid #aaa; }
+
+/* sw25-ce: Growth roll chat card (templates/roll/growth-card.hbs). State classes come from growthcheck.mjs. */
+.sw25-growth-card { font-size: 13px; color: #222; }
+.sw25-growth-card .sw25-growth-title { margin: 2px 0 4px; font-size: 15px; font-weight: 700; color: #7a4f1d; border: 0; }
+.sw25-growth-card .sw25-growth-dice { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.sw25-growth-card .sw25-growth-die { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 5px; background: #fff; border: 2px solid #7a4f1d; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.sw25-growth-card .sw25-growth-mapping { font-size: 12px; color: #555; }
+.sw25-growth-card .sw25-growth-hint { font-size: 12px; color: #555; margin: 4px 0 8px; }
+.sw25-growth-card .sw25-growth-hint.hidden { display: none; }
+.sw25-growth-card .sw25-growth-choice { display: flex; justify-content: space-between; align-items: center; width: 100%; height: auto; min-height: 32px; margin: 6px 0 0; padding: 7px 9px; background: #fff; border: 1px solid #b59b6a; border-radius: 5px; color: #222; line-height: 1.2; text-align: left; cursor: pointer; }
+.sw25-growth-card .sw25-growth-choice:hover:not(:disabled) { border-color: #5c9a63; box-shadow: 0 0 4px #5c9a63; }
+.sw25-growth-card .sw25-growth-choice:disabled { cursor: default; box-shadow: none; }
+.sw25-growth-card .sw25-growth-choice.not-yours:disabled { opacity: 0.55; filter: grayscale(1); cursor: not-allowed; }
+.sw25-growth-card .sw25-growth-name { font-size: 14px; font-weight: 700; }
+.sw25-growth-card .sw25-growth-values { font-size: 13px; white-space: nowrap; }
+.sw25-growth-card .sw25-growth-up { color: #0f6f0f; font-weight: 700; }
+.sw25-growth-card .sw25-growth-check { display: none; color: #0f6f0f; }
+.sw25-growth-card .sw25-growth-choice.is-chosen { background: #dfeedd; border-color: #5c9a63; opacity: 1; filter: none; }
+.sw25-growth-card .sw25-growth-choice.is-chosen .sw25-growth-check { display: inline; }
+.sw25-growth-card .sw25-growth-choice.is-dimmed { opacity: 0.45; }
+.sw25-growth-card .sw25-growth-status { margin-top: 8px; font-size: 12px; font-weight: 700; color: #2f6a35; }
+.sw25-growth-card .sw25-growth-status:empty { display: none; }
+.sw25-growth-card .sw25-growth-status[data-kind="failed"] { color: #862020; }
+.sw25-growth-card .sw25-growth-status[data-kind="pending"] { color: #7a4f1d; }

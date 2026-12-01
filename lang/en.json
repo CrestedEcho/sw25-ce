@@ -1764,6 +1764,17 @@
       "Fixed": "Linked the prototype token of {n} player character(s), so their token and sheet are now the same character:",
       "Stale": "{n} token(s) already placed on scenes are still unlinked copies, so edits made on them don't reach the sheet:",
       "StaleHow": "Copy anything the player changed on that token (HP, MP, items, notes) onto the character sheet, then delete the token and drag the character back onto the scene."
+    },
+    "Growth": {
+      "Title": "Growth roll",
+      "Hint": "Pick one ability to raise by 1.",
+      "HintDoubles": "Doubles: no choice, click to raise this ability by 1.",
+      "NotYours": "Only this character's owner or the GM can choose its growth.",
+      "StatusRaised": "{ability} raised to {value}.",
+      "StatusRaisedNoValue": "{ability} raised by 1.",
+      "StatusBonusUp": "Bonus went up to +{bonus}.",
+      "StatusClaimed": "{ability} chosen. Waiting for the GM to apply it.",
+      "StatusFailed": "The choice was saved, but the increase could not be applied. This roll stays locked; ask the GM to fix it on the sheet."
     }
   },
   "TYPES": {

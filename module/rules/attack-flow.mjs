@@ -17,7 +17,7 @@ import { annotateAttackCard, afterWeaponDamage } from "./combat-ui.mjs";
 import { sbParts, isMultiPart, defaultPart, partIndex as clampPart, partSelectHTML, partPicksFrom, pickFor } from "./part-pick.mjs";
 
 const SYS = "sw25-ce";
-const SOCKET = "system.sw25";
+const SOCKET = "system.sw25-ce";
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 const gmOnline = () => game.users.some((u) => u.isGM && u.active);
 const diceOf = (roll) => (roll?.dice?.[0]?.results ?? []).filter((r) => r.active !== false).map((r) => r.result);
