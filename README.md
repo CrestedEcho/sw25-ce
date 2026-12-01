@@ -123,8 +123,7 @@ You're ready to play. Everything below explains each part in more detail.
   same amount. When max goes down, current is capped at the new max.
 - **Soulscars** sit next to HP/MP with + / − buttons.
 - **Sleep 3h / Sleep 6h** buttons ask whether the character is fed, sheltered and has bedding, then apply the
-  recovery: 3 hours gives HP +10% of max (rounded up) and MP +half of max; 6 hours gives HP +20% of max (rounded up)
-  and full MP. No proper rest means no recovery, and a card says so.
+  recovery for that rest length from your rulebook. No proper rest means no recovery, and a card says so.
 
 ### Bio and Session Notes
 - The **Bio** tab shows the race portrait, appearance and description, plus your Biography and Background.
@@ -227,14 +226,14 @@ optional level range. Some common keys:
 | `attack.accuracy`, `attack.extraDamage` | Weapon accuracy and extra damage |
 | `ability.<stat>.bonus` | A stat bonus |
 
-**Example: a race whose bonus grows with level.** On a race item, `level_min` / `level_max` are checked against the
+**Example (made-up numbers): a race whose bonus grows with level.** On a race item, `level_min` / `level_max` are checked against the
 character's Adventurer level, so one item covers every tier:
 
 ```json
 [
-  { "key": "mp.bonus", "value": 15, "level_min": 1, "level_max": 5 },
-  { "key": "mp.bonus", "value": 30, "level_min": 6, "level_max": 10 },
-  { "key": "mp.bonus", "value": 45, "level_min": 11 }
+  { "key": "mp.bonus", "value": 5, "level_min": 1, "level_max": 5 },
+  { "key": "mp.bonus", "value": 10, "level_min": 6, "level_max": 10 },
+  { "key": "mp.bonus", "value": 20, "level_min": 11 }
 ]
 ```
 
