@@ -1,4 +1,4 @@
-# Sword World 2.5 — CrestedEcho (sw25-ce) for Foundry VTT
+# Sword World 2.5 — Crested Echo Edition (sw25-ce) for Foundry VTT
 
 ![Foundry v14](https://img.shields.io/badge/Foundry-v14-informational)
 ![Release](https://img.shields.io/github/v/release/CrestedEcho/sw25-ce)
@@ -313,7 +313,7 @@ Original contributors, as listed in the original README:
 The original README is kept unchanged at [docs/README-original.md](docs/README-original.md), and the original
 version history is in [CHANGELOG.md](CHANGELOG.md).
 
-**Community edition:** [CrestedEcho](https://github.com/CrestedEcho), with a Foundry v14 port and the features above.
+**Crested Echo Edition:** [CrestedEcho](https://github.com/CrestedEcho), with a Foundry v14 port and the features above.
 
 **Third-party assets:**
 - The original system is based on the Boilerplate system template.

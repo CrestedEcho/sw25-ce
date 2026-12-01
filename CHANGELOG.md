@@ -1,6 +1,6 @@
 # CHANGELOG
 
-sw25-ce is a community edition of [sw25-fvtt](https://github.com/jeannjeann/sw25-fvtt) by Jean.N. Versions 2.4.1 and
+sw25-ce (Crested Echo Edition) is a fork of [sw25-fvtt](https://github.com/jeannjeann/sw25-fvtt) by Jean.N. Versions 2.4.1 and
 older are the original system's history, kept as it was written. The 3.0.0-ce.* entries are sw25-ce's changes.
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
