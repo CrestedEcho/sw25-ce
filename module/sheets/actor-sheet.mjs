@@ -31,6 +31,7 @@ import { skillCheckModel, initiativeModel, bindSkillCheckListeners } from "./ski
 import { bindRestListeners } from "./rest-ui.mjs";
 import { sessionContext, bindSessionListeners } from "./session-ui.mjs";
 import { gripSwapUpdate } from "../rules/weapon-grip.mjs";
+import { SHEET_SCROLL_SELECTORS, captureScroll, restoreScroll, hasScroll } from "./scroll-keep.mjs";
 
 /** Convert embedded Documents to source data before Foundry deep-merges sheet options. */
 function plainRenderOptions(value, seen = new WeakMap()) {
@@ -58,6 +59,8 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       dragDrop: [{ dragSelector: "li.item, .ce7-drag", dropSelector: null }],
       width: 840,
       height: 860,
+      // Core V1 saves/restores these before/after replacing the window content.
+      scrollY: [...SHEET_SCROLL_SELECTORS],
       tabs: [
         {
           navSelector: ".sheet-tabs",
@@ -144,7 +147,10 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       // (including synthetic token actors) untouched.
       if (this.options) this.options = plainRenderOptions(this.options);
       const renderOptions = options ? plainRenderOptions(options) : options;
+      // Keep every scroll region where it was (field edits re-render the whole sheet).
+      const scrollSnap = captureScroll(this.element?.[0]);
       const r = await super._render(force, renderOptions);
+      this._sw25RestoreScroll(scrollSnap);
       globalThis.sw25ApplyTheme?.(this.element?.[0] ?? this.element);
       this._sw25BindDrop(this.element?.[0]);
       this._sw25EqcNarrow();
@@ -154,6 +160,19 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       ui.notifications?.error(`SW2.5: sheet render failed: ${err.message}`);
       throw err;
     }
+  }
+
+  /**
+   * Put the scroll regions back after a re-render. Restored once right away and again after
+   * the browser has laid out the new content (images, fonts and the Equipment Card can change
+   * the height after the first pass, which would clamp an early scrollTop).
+   */
+  _sw25RestoreScroll(snap) {
+    if (!hasScroll(snap)) return;
+    const apply = () => restoreScroll(this.element?.[0], snap);
+    apply();
+    const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
+    raf(() => { apply(); raf(apply); });
   }
 
   async _sw25GetData(options) {
@@ -3126,40 +3145,6 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     await this.actor.updateEmbeddedDocuments("Item", updates);
   }
 
-  async render(force = false, options = {}) {
-    let scrollPositions = this.getScrollPositions(this.element);
-
-    const rendered = await super.render(force, options);
-
-    setTimeout(() => {
-      if (this.element?.length) {
-        this.setScrollPositions(this.element, scrollPositions);
-      }
-    }, 10);
-
-    return rendered;
-  }
-
-    
-  getScrollPositions(html) {
-    const positions = {};
-    let tmpCnt = 0;
-    html.find('[data-scrollable="true"]').each((i, element) => {
-      const id = element.id || `scrollable-${i}`;
-      positions[id] = element.scrollTop;
-      tmpCnt += element.scrollTop;
-    });
-    return tmpCnt > 0 ? positions : null;
-  }
-
-  setScrollPositions(html, positions) {
-    html.find('[data-scrollable="true"]').each((i, element) => {
-      const id = element.id || `scrollable-${i}`;
-      if (positions?.[id] !== undefined) {
-        element.scrollTop = positions[id];
-      }
-    });
-  }
   async _onBookmarkDrop(event) {
     event.preventDefault();
 
