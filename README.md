@@ -1,11 +1,11 @@
-# Sword World 2.5 — Community Edition (sw25-ce) for Foundry VTT
+# Sword World 2.5 — CrestedEcho (sw25-ce) for Foundry VTT
 
 ![Foundry v14](https://img.shields.io/badge/Foundry-v14-informational)
 ![Release](https://img.shields.io/github/v/release/CrestedEcho/sw25-ce)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20this%20project-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/crestedecho72062)
 
-**sw25-ce** is a community edition of the excellent
+**sw25-ce** is a Crested Echo version of the excellent
 **[Sword World 2.5 system for Foundry VTT (sw25-fvtt)](https://github.com/jeannjeann/sw25-fvtt) by [Jean.N](https://github.com/jeannjeann)**.
 It ports that system to Foundry v14 and adds automation, player-friendly sheets and chat cards on top of it, so the
 maths that slows a table down (power tables, crits, MP costs, damage after defense) is handled for you while the
