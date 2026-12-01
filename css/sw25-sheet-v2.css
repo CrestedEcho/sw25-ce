@@ -477,7 +477,7 @@ form.sw25v2-lite .fairylight{color:rgb(var(--fairy-light-color))!important}form.
 .sw25v2 .skc-h{margin:8px 0 3px;font-variant:small-caps;color:var(--accent);border-bottom:1px solid var(--line)}.sw25v2 .skc-h small{color:var(--muted);font-weight:normal}
 .sw25v2 .skc-list{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
 .sw25v2 .skc-row{display:grid;grid-template-columns:minmax(0,1fr) 108px 44px 38px 50px;gap:5px;align-items:center;padding:2px 4px;border-radius:5px;border:1px solid transparent;border-left:3px solid transparent}
-.sw25v2 .skc-row .skc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw25v2 .skc-row .skc-name{white-space:nowrap;min-width:max-content}
 .sw25v2 .skc-row .skc-limit{color:var(--muted)}
 .sw25v2 .skc-row select.skc-class{width:108px;font-size:12px;height:22px}
 .sw25v2 .skc-row .skc-ab{font-size:11.5px;color:var(--muted);text-align:center}
@@ -522,11 +522,16 @@ body.theme-dark .sw-skc-card.grants .sw-skc-card-grant i,.theme-dark .sw-skc-car
 .sw25v2 .sw-vitals2 .sw-sleep:hover{border-color:var(--accent)}
 /* ce.25: Adventurer rolls + time column + flat rows */
 .sw25v2 .skc-list.skc-adv{grid-template-columns:1fr}
-.sw25v2 .skc-adv .skc-row{grid-template-columns:minmax(0,1fr) 70px 110px 38px minmax(120px,auto)}
+.sw25v2 .skc-adv .skc-row{grid-template-columns:minmax(max-content,1fr) 70px 110px 38px minmax(120px,auto)}
 .sw25v2 .skc-adv .skc-headrow{font-size:11px;color:var(--muted);font-variant:small-caps;border-bottom:1px solid var(--line);border-radius:0;background:none}
 .sw25v2 .skc-adv .skc-rolls{display:flex;gap:4px;justify-content:flex-end}
 .sw25v2 .skc-adv .skc-rolls small{font-size:10px;margin-right:2px}
-.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(0,1fr) 100px 46px 44px 38px 50px}
+.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 46px 44px 38px 50px}
+/* ce.37: the check NAME has priority (never cut to "Fir…"); the class dropdown gives way first, and narrow sheets drop to one column */
+.sw25v2 .sw-skc .skc-group{container:skcg/inline-size}
+.sw25v2 .skc-row select.skc-class{min-width:0;max-width:100%;width:100%;text-overflow:ellipsis}
+@container skcg (max-width:759px){.sw25v2 .skc-list:not(.skc-adv){grid-template-columns:1fr}}
+@container skcg (max-width:470px){.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 44px 38px 50px}.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row .skc-time{display:none}}
 .sw25v2 .skc-row .skc-time{font-size:11px;color:var(--muted);font-style:italic;text-align:center;white-space:nowrap}
 .sw25v2 .skc-row.flat{opacity:.55}.sw25v2 .skc-row.flat:hover{opacity:.9}
 .sw25v2 .skc-row .skc-natural{width:1em;height:1em;color:#2e6b34;vertical-align:-.1em}

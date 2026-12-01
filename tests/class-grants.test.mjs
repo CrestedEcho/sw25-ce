@@ -210,3 +210,12 @@ test("Non-combat feat checkbox: flag wins when explicit, so unticking really cle
   const lang = JSON.parse(fs.readFileSync(new URL("../lang/en.json", import.meta.url), "utf8"));
   assert.ok(lang.SW25.Item.Combatability.NonCombat);
 });
+
+test("Skill Checks list CSS: names never ellipsised, class dropdown shrinks first, narrow sheets go single column", () => {
+  const css = fs.readFileSync(new URL("../css/sw25-sheet-v2.css", import.meta.url), "utf8");
+  const name = css.match(/\.skc-row \.skc-name\{([^}]*)\}/)[1];
+  assert.doesNotMatch(name, /ellipsis|overflow:hidden/); assert.match(name, /max-content/);
+  assert.match(css, /select\.skc-class\{[^}]*min-width:0/);
+  assert.match(css, /@container skcg \(max-width:\d+px\)\{[^}]*grid-template-columns:1fr/);
+  assert.match(css, /\.sw-skc:not\(\.sw-advrolls\) \.skc-row\{grid-template-columns:minmax\(max-content,1fr\) minmax\(80px,100px\)/);
+});
