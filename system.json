@@ -17,8 +17,8 @@
   "media": [
     {
       "type": "setup",
-      "url": "systems/sw25-ce/assets/sw25fvtt.png",
-      "thumbnail": "systems/sw25-ce/assets/sw25fvtt.png"
+      "url": "systems/sw25-ce/assets/sw25-ce-background.webp",
+      "thumbnail": "systems/sw25-ce/assets/sw25-ce-thumb-960x540.webp"
     }
   ],
   "version": "3.0.0-ce.31-release",
@@ -135,7 +135,7 @@
   "socket": true,
   "manifest": "https://github.com/CrestedEcho/sw25-ce/releases/latest/download/system.json",
   "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/v3.0.0-ce.31-release/sw25-ce.zip",
-  "background": "systems/sw25-ce/assets/sw25fvtt.png",
+  "background": "systems/sw25-ce/assets/sw25-ce-background.webp",
   "grid": {
     "distance": 1,
     "units": "m"
