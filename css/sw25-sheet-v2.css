@@ -579,3 +579,6 @@ body.theme-dark .sw-skc-card.grants .sw-skc-card-grant i,.theme-dark .sw-skc-car
 .sw-sess-form label,.sw-sess-export label{display:flex;flex-direction:column;margin-bottom:6px}
 .sw-sess-export label{flex-direction:row;align-items:center;gap:6px}
 .sw-rest-card .sw-rest-list{margin:4px 0;padding-left:18px}
+
+/* Hide the old Bookmarks-bar scroll arrows; they float mid-sheet in the v2 layout (kept in markup so nothing breaks) */
+.sw25v2 .v2-footer .scroll-button{display:none !important}

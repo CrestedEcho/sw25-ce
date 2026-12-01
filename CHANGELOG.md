@@ -6,6 +6,7 @@ Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.
 All builds are framework only, and no rulebook content packs are included.
 
 ## Unreleased
+- Hide the old Bookmarks-bar scroll arrows that floated in the middle of the character sheet (still in the markup, just hidden).
 - Fix: editing any field on a character sheet made the sheet jump back to the top. The sheet now keeps the scroll position of the main sheet, the tab content and the Equipment Card column across re-renders (the old restore code looked for markers no template had).
 - **Side-based combat tracker.** Foundry's own combat tracker, arrows and turn order stay in charge (the turn marker ring and highlight modules keep working); sw25-ce sorts it by side. Party (player-owned or friendly tokens) and Enemies (hostile and neutral tokens) each get a header with an Acting / Waiting badge and a done count, with a gold VS divider between them. The side that won initiative stays on top for the whole combat.
 - Inside a side any order is allowed: drag rows to reorder them (GM, or players for their own characters), or press the play button on one of your characters to take the turn now. Players' requests go through the active GM. Characters who have acted are ticked and struck through for the round, and the next one shows a NEXT tag. End Turn finishes the acting side first, then goes to the other side; the round only goes up once both sides are done. Going back a turn reopens that character.
