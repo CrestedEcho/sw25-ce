@@ -4,6 +4,7 @@
  * The legacy sw25 sheet stays selectable via Sheet Configuration.
  */
 import { DISPOSITION_LABELS } from "../rules/statblock.mjs";
+import { syncDisposition } from "../rules/statblock-ui.mjs";
 import { postAttackCard } from "../rules/attack-flow.mjs";
 import { parseMagicSkill, spellsForSkill } from "../rules/sb-cast.mjs";
 import { castSpellFlow } from "../rules/spell-flow.mjs";
@@ -35,14 +36,15 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
 
   async getData(options) {
     const base = await super.getData(options);
+    const tokenDisp = this.actor.isToken ? this.actor.token?.disposition : this.actor.prototypeToken?.disposition; // placed token sheet shows its own token
     const sys = this.actor.system; const raw = this.actor._source.system?.sb ?? {};
     const view = sys.sbView ?? game.sw25.statblock.prepareStatBlock(raw, sys, this.actor.type);
     const ctx = buildStatBlockContext({ type: this.actor.type, view, raw, isGM: game.user.isGM, img: actorPortrait(this.actor).src, skillGmMap: this.actor.getFlag("sw25-ce", "sbSkillGmOnly") ?? {} });
     const TE = foundry.applications.ux.TextEditor.implementation;
     const enrich = (h) => TE.enrichHTML(h ?? "", { secrets: this.actor.isOwner, relativeTo: this.actor });
     Object.assign(base, ctx, {
-      tokenDispositionKey: String(DISPOSITION_LABELS[this.actor.prototypeToken?.disposition] ?? "").toLowerCase(),
-      tokenDisposition: DISPOSITION_LABELS[this.actor.prototypeToken?.disposition] ?? "—",
+      tokenDispositionKey: String(DISPOSITION_LABELS[tokenDisp] ?? "").toLowerCase(),
+      tokenDisposition: DISPOSITION_LABELS[tokenDisp] ?? "—",
       fellowOn: !!this.actor.system.fellow?.enabled, attitudes: ATTITUDES, editable: this.isEditable, owner: this.actor.isOwner,
       // Spell items live in the Magic section (not Inventory).
       items: this.actor.items.contents.filter((i) => i.type !== "spell").map((i) => ({ _id: i.id, name: i.name, img: i.img, type: i.type })),
@@ -130,6 +132,19 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     return foldSubmitData(flat, raw, this.actor.system.sbView?.locked ?? []);
   }
 
+  /** Hostile/Neutral toggle: save it, then push it to the token(s) (unlinked tokens do not fire updateActor). */
+  async _sbToggle(update) {
+    await this.actor.update(update);
+    await syncDisposition(this.actor, { toggled: true });
+  }
+
+  async _updateObject(event, formData) {
+    const res = await super._updateObject(event, formData);
+    const f = foundry.utils.flattenObject(formData ?? {});
+    if ("system.sb.hostile" in f) await syncDisposition(this.actor, { toggled: true });
+    return res;
+  }
+
   activateListeners(html) {
     super.activateListeners(html);
     const root = html[0] ?? html;
@@ -140,7 +155,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     // Person-tab copy of the combat stat block is read-only (disabled fields are not submitted -> no duplicate names).
     root.querySelectorAll(".sb-person-combat input, .sb-person-combat select").forEach((el) => { el.disabled = true; });
     // Monster Hostile toggle (unnamed input; stored inverted as system.sb.neutral, default Hostile).
-    root.querySelectorAll("[data-sb-toggle=neutral]").forEach((el) => el.addEventListener("change", (ev) => { ev.stopPropagation(); this.actor.update({ "system.sb.neutral": !el.checked }); }));
+    root.querySelectorAll("[data-sb-toggle=neutral]").forEach((el) => el.addEventListener("change", (ev) => { ev.stopPropagation(); this._sbToggle({ "system.sb.neutral": !el.checked }); }));
     root.querySelectorAll("[data-sb-path]").forEach((el) => el.addEventListener("change", (ev) => {
       ev.stopPropagation(); const v = el.value.trim(); const val = v === "" ? null : Number(v);
       if (v !== "" && !Number.isFinite(val)) return this.render(false);

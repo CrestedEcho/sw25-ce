@@ -9,7 +9,7 @@ import { dispositionFor, npcToggleDisposition, monsterToggleDisposition } from "
 const SYS = "sw25-ce";
 const QUILL = `systems/${SYS}/assets/ui/override-quill.webp`;
 const esc = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
-const get = foundry.utils.getProperty;
+const get = (...a) => foundry.utils.getProperty(...a);
 
 const NUM_FIELDS = ["level", "reputation", "weakness", "initiative", "movement.ground", "movement.other", "fortitude.value", "willpower.value", "swordShards"];
 const MON_TEXT = ["monsterType", "intelligence", "perception", "disposition"];
@@ -47,17 +47,45 @@ function panel(actor, open) {
   </details>`;
 }
 
-/** Set prototype + every placed token (all scenes' active tokens of this actor) to the derived disposition. */
+/**
+ * Disposition KEY (HOSTILE/NEUTRAL/FRIENDLY) an actor's stat-block should give its token.
+ * PURE. `toggled` = the Hostile / Fellow toggle just changed (NPC: toggle rules win over the Attitude text);
+ * monsters always follow their Hostile toggle (sb.neutral).
+ */
+export function desiredDispositionKey({ type, sb = {}, sbView = null, fellow = false, toggled = false } = {}) {
+  if (type !== "npc") return monsterToggleDisposition({ neutral: !!sb?.neutral });
+  if (toggled) return npcToggleDisposition({ hostile: !!sb?.hostile, fellow: !!fellow });
+  return dispositionFor(sbView ?? sb ?? {}, type);
+}
+const keyOf = (a, toggled) => desiredDispositionKey({ type: a?.type, sb: a?.system?.sb, sbView: a?.system?.sbView, fellow: a?.system?.fellow?.enabled, toggled });
+
+/**
+ * Apply the Hostile toggle to the tokens.
+ * - Sheet of a placed UNLINKED token (actor.isToken): only that token changes (its own toggle lives in its token delta).
+ *   Neither the prototype token nor the other tokens of the same monster are touched.
+ * - Sheet of a world actor: the prototype token, every LINKED placed token, and every unlinked placed token that has
+ *   no toggle of its own in its delta (each follows the toggle its own actor data resolves to).
+ * Safe to call more than once (only writes when the value differs).
+ */
 export async function syncDisposition(actor, { toggled = false } = {}) {
-  let key = dispositionFor(actor.system.sbView ?? actor.system.sb ?? {}, actor.type);
-  if (toggled && actor.type === "npc") key = npcToggleDisposition({ hostile: !!actor.system.sb?.hostile, fellow: !!actor.system.fellow?.enabled });
-  if (actor.type !== "npc") key = monsterToggleDisposition({ neutral: !!actor.system.sb?.neutral }); // toggle always wins
-  const d = CONST.TOKEN_DISPOSITIONS[key];
+  if (!actor || !["npc", "monster"].includes(actor.type)) return;
+  const set = async (doc, d) => { if (doc && d !== undefined && doc.disposition !== d && doc.isOwner !== false) await doc.update({ disposition: d }); };
+  if (actor.isToken) {
+    const tok = actor.token ?? actor.parent;
+    return set(tok, CONST.TOKEN_DISPOSITIONS[keyOf(actor, toggled)]);
+  }
+  const d = CONST.TOKEN_DISPOSITIONS[keyOf(actor, toggled)];
   if (d === undefined) return;
   if (actor.prototypeToken?.disposition !== d) await actor.update({ "prototypeToken.disposition": d }, { sw25Slot: true });
-  const docs = new Set(actor.getActiveTokens(false, true));
+  const docs = new Set(actor.getActiveTokens?.(false, true) ?? []);
   for (const sc of game.scenes ?? []) for (const t of sc.tokens) if (t.actorId === actor.id) docs.add(t);
-  for (const t of docs) if (t.disposition !== d && t.isOwner) await t.update({ disposition: d });
+  for (const t of docs) {
+    if (t.actorLink === false) {
+      const own = t.delta?._source?.system?.sb ?? {};
+      if (["hostile", "neutral"].some((k) => k in own)) continue; // this token has its own toggle
+      await set(t, d);
+    } else await set(t, d);
+  }
 }
 
 export function registerStatBlockUI() {
@@ -72,6 +100,14 @@ export function registerStatBlockUI() {
     const sb = changes.system?.sb ?? {};
     const fellowToggled = foundry.utils.hasProperty(changes, "system.fellow.enabled");
     if (fellowToggled || ["hostile", "neutral", "attitude", "disposition"].some((k) => k in sb)) syncDisposition(actor, { toggled: fellowToggled || "hostile" in sb || "neutral" in sb });
+  });
+  // Unlinked (placed) tokens: edits go to the token's ActorDelta, which fires updateActorDelta, NOT updateActor.
+  Hooks.on("updateActorDelta", (delta, changes, options, userId) => {
+    const actor = delta?.parent?.actor;
+    if (!mine(userId) || !actor || !["npc", "monster"].includes(actor.type) || options?.sw25Slot) return;
+    const sb = changes?.system?.sb ?? {};
+    const fellowToggled = foundry.utils.hasProperty(changes, "system.fellow.enabled");
+    if (fellowToggled || ["hostile", "neutral"].some((k) => k in sb)) syncDisposition(actor, { toggled: true });
   });
   Hooks.on("renderActorSheet", (app, html) => {
     const actor = app.actor;

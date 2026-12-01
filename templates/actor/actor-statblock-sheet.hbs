@@ -11,7 +11,7 @@
   {{#if fellowOn}}<a class="sb-fellow-open" data-action="fellow-card" title="Open Fellow card">Card</a>{{/if}}
   {{else}}<label class="sb-toggle{{#if hostileToggle}} on{{/if}}" title="Monster hostile (token Hostile); off = Neutral">Hostile <input type="checkbox" data-sb-toggle="neutral" {{checked hostileToggle}} {{#unless editable}}disabled{{/unless}}><i></i></label>{{/if}}
   {{#if editable}}<a class="sb-modelock" data-action="sb-mode" title="{{localize 'SW25.SB.ModeHint'}}"><span class="{{#if playMode}}on{{/if}}"><i class="fas fa-lock"></i> {{localize "SW25.SB.Play"}}</span><span class="{{#if editMode}}on{{/if}}"><i class="fas fa-pen"></i> {{localize "SW25.SB.Edit"}}</span></a>{{/if}}
-  <span class="sb-token-badge disp-{{tokenDispositionKey}}" title="Prototype token disposition">Token: {{tokenDisposition}}</span></div>
+  <span class="sb-token-badge disp-{{tokenDispositionKey}}" title="Token disposition (this placed token, or the prototype token)">Token: {{tokenDisposition}}</span></div>
 </header>
 <nav class="sheet-tabs sb-tabs" data-group="primary">{{#each tabs}}<a class="item" data-tab="{{key}}">{{label}}</a>{{/each}}</nav>
 <section class="sheet-body sb-body">
