@@ -82,7 +82,7 @@ export async function rollSkillCheck(actor, id, { combat = false } = {}) {
   const roll = await new Roll(row.formula).evaluate();
   const msg = await postCard(actor, { title: row.label, roll, parts: row.parts, head: {
     checkId: row.id, kind: "skill", className: row.className, classLevel: row.classLevel, grants: row.grants, none: row.selected === SK.NONE,
-    adv: row.selected === SK.ADV, limit: row.limit, natural: row.natural, calc: row.calc } });
+    adv: row.selected === SK.ADV, limit: row.limit, natural: row.natural, byOverride: row.byOverride, calc: row.calc } });
   if (id === "monster-knowledge") revealWeakness(game.user.targets, roll.total);
   return { roll, msg };
 }
@@ -128,7 +128,7 @@ export async function rollInitiativeButton(actor, { combat: forCombat = null, co
 export function saveSkillCheck(actor, id, field, value) {
   const key = id === "_all" ? "_all" : id;
   if (!/^[a-z0-9_][a-z0-9-]*$/i.test(key)) return;
-  const v = field === "mod" ? (Number(value) || 0) : String(value);
+  const v = field === "mod" ? (Number(value) || 0) : field === "override" ? !!value : String(value);
   return actor.update({ [`flags.${FLAG}.skillChecks.${key}.${field}`]: v });
 }
 
@@ -136,6 +136,7 @@ export function bindSkillCheckListeners(sheet, html) {
   const actor = sheet.actor;
   html.on("click", ".skc-roll", (ev) => { ev.preventDefault(); ev.stopPropagation(); rollSkillCheck(actor, ev.currentTarget.dataset.check, { combat: ev.currentTarget.dataset.combat === "1" }); });
   html.on("change", ".skc-class", (ev) => { ev.stopPropagation(); saveSkillCheck(actor, ev.currentTarget.dataset.check, "class", ev.currentTarget.value); });
+  html.on("change", ".skc-ovr", (ev) => { ev.stopPropagation(); saveSkillCheck(actor, ev.currentTarget.dataset.check, "override", ev.currentTarget.checked); });
   html.on("change", ".skc-mod", (ev) => { ev.stopPropagation(); saveSkillCheck(actor, ev.currentTarget.dataset.check, "mod", ev.currentTarget.value); });
   html.on("click", ".sw-init", (ev) => { ev.preventDefault(); ev.stopPropagation(); rollInitiativeButton(actor); });
   html.on("click", ".sw-racial-of", (ev) => { ev.preventDefault(); ev.stopPropagation(); sheet._tabs?.[0]?.activate?.("bio"); });

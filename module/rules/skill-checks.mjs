@@ -145,7 +145,8 @@ export function calcText(parts) {
 /**
  * Build the Skill Checks view model.
  * classes: [{id, name, level, grants:[{id,package,limit,natural}]}]; advLevel: Adventurer level;
- * abilities: {dex:{mod},...}; saved: {<checkId>: {class, mod}}; globalMod: number;
+ * abilities: {dex:{mod},...}; saved: {<checkId>: {class, mod, override}}; globalMod: number;
+ * override (per character): the row counts as granted by its chosen class even when that class's data does not list it.
  * effects: {allck, allsc, package:{fine,...}, byName:{label:n}, mknow}; ruleMods: [{label, source, sourceId, sourceType, value, checks, active}];
  * labels: optional translations {check:{id:label}, group:{...}, ability:{...}, none, adv, situational, global, ...}.
  */
@@ -161,7 +162,10 @@ export function buildSkillChecks({ catalog = [], classes = [], advLevel = 0, abi
     let sel = s.class ?? def;
     if (sel !== NONE && sel !== ADV && !classes.some((k) => k.id === sel)) sel = def; // class removed -> default
     const cls = classes.find((k) => k.id === sel) ?? null;
-    const grant = cls ? granting.find((x) => x.k.id === cls.id)?.g ?? null : null;
+    // batch-38 per-character override: the row counts as granted by the class picked in it (never for none / Adventurer).
+    const override = !!s.override && !!cls;
+    const dataGrant = cls ? granting.find((x) => x.k.id === cls.id)?.g ?? null : null;
+    const grant = dataGrant ?? (override ? { id: c.id, package: c.group, limit: null, natural: false } : null);
     const pkg = grant?.package && PACKAGE_ABILITY[grant.package] ? grant.package : c.group;
     const abil = c.group === "other" ? c.ability : (PACKAGE_ABILITY[pkg] ?? c.ability);
     const amod = num(abilities?.[abil]?.mod);
@@ -175,12 +179,13 @@ export function buildSkillChecks({ catalog = [], classes = [], advLevel = 0, abi
     const value = parts.reduce((t, p) => t + num(p.value), 0);
     rows.push({
       id: c.id, label, group: c.group, homebrew: !!c.homebrew, selected: sel, grants: !!grant,
+      override, overrideSaved: !!s.override, canOverride: !!cls, byOverride: override && !dataGrant,
       limit: grant?.limit ?? null, natural: !!grant?.natural, flat: sel === NONE, time: checkTime(c.id),
       grantedBy: granting.map((x) => x.k.name + (x.g.limit ? ` (${x.g.limit})` : "") + (x.g.natural ? " *" : "")),
       options: [
         { value: NONE, label: labels.none ?? "— none (2d6)", selected: sel === NONE, grants: false },
         { value: ADV, label: `${labels.adv ?? "Adventurer"} ${num(advLevel)}`, selected: sel === ADV, grants: false },
-        ...classes.map((k) => ({ value: k.id, label: `${k.name} ${num(k.level)}${granting.some((x) => x.k.id === k.id) ? " ✔" : ""}`, selected: k.id === sel, grants: granting.some((x) => x.k.id === k.id) })),
+        ...classes.map((k) => ({ value: k.id, label: `${k.name} ${num(k.level)}${granting.some((x) => x.k.id === k.id) || (override && k.id === sel) ? " ✔" : ""}`, selected: k.id === sel, grants: granting.some((x) => x.k.id === k.id) || (override && k.id === sel) })),
       ],
       className: cls?.name ?? (sel === ADV ? (labels.adv ?? "Adventurer") : null), classLevel: cls ? num(cls.level) : sel === ADV ? num(advLevel) : 0,
       ability: sel === NONE ? null : abil, abilityLabel: sel === NONE ? null : (ABBR[abil] ?? abil), abilityMod: sel === NONE ? 0 : amod,

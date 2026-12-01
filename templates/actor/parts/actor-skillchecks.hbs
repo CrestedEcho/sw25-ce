@@ -19,7 +19,7 @@
 </div>
 <div class="panel sw-skc"><span class="ribbon">{{localize "SW25.V2.SkillChecks.Title"}}</span>
   <p class="ce7-feat-hint"><i class="fas fa-circle-info"></i> {{localize "SW25.V2.SkillChecks.Hint"}}</p>
-  <div class="skc-legend"><span class="skc-sw grants"></span> {{localize "SW25.V2.SkillChecks.LegendGrants"}} <span class="skc-sw"></span> {{localize "SW25.V2.SkillChecks.LegendOther"}}
+  <div class="skc-legend"><span class="skc-sw grants"></span> {{localize "SW25.V2.SkillChecks.LegendGrants"}} <span class="skc-sw"></span> {{localize "SW25.V2.SkillChecks.LegendOther"}} <span class="skc-sw ovr"></span> {{localize "SW25.V2.SkillChecks.LegendOverride"}}
     <label class="skc-allmod" data-tooltip="{{localize 'SW25.V2.SkillChecks.AllModTip'}}"><i class="fa-solid fa-plus-minus"></i> {{localize "SW25.V2.SkillChecks.AllMod"}} <input class="skc-mod" data-check="_all" type="text" value="{{skillChecks.globalMod}}" data-dtype="Number"/></label>
   </div>
   {{#each skillChecks.groups as |g|}}
@@ -27,9 +27,10 @@
     <h4 class="skc-h">{{g.label}}{{#if g.ability}} <small>· {{g.ability}}</small>{{/if}}</h4>
     <ol class="skc-list">
       {{#each g.rows as |r|}}
-      <li class="skc-row{{#if r.grants}} grants{{/if}}{{#if r.flat}} flat{{/if}}" data-check="{{r.id}}">
+      <li class="skc-row{{#if r.grants}} grants{{/if}}{{#if r.override}} ovrd{{/if}}{{#if r.flat}} flat{{/if}}" data-check="{{r.id}}">
         <span class="skc-name" data-tooltip="{{localize 'SW25.V2.SkillChecks.GrantedBy'}}: {{#if r.grantedBy.length}}{{#each r.grantedBy}}{{#unless @first}}, {{/unless}}{{this}}{{/each}}{{else}}—{{/if}}">{{r.label}}{{#if r.limit}} <small class="skc-limit">({{r.limit}})</small>{{/if}}{{#if r.natural}} <span class="ico i-natural skc-natural" data-tooltip="{{localize 'SW25.V2.SkillChecks.NaturalOnly'}}" aria-label="{{localize 'SW25.V2.SkillChecks.NaturalOnly'}}"></span>{{/if}}</span>
         <select class="skc-class" data-check="{{r.id}}" aria-label="{{localize 'SW25.V2.SkillChecks.Class'}}">{{#each r.options as |o|}}<option value="{{o.value}}"{{#if o.selected}} selected{{/if}}>{{o.label}}</option>{{/each}}</select>
+        <label class="skc-ovrbox{{#unless r.canOverride}} off{{/unless}}" data-tooltip="{{#if r.canOverride}}{{localize 'SW25.V2.SkillChecks.OverrideTip' check=r.label class=r.className level=r.classLevel}}{{else}}{{localize 'SW25.V2.SkillChecks.OverrideOff'}}{{/if}}"><input type="checkbox" class="skc-ovr" data-check="{{r.id}}" aria-label="{{localize 'SW25.V2.SkillChecks.Override'}}" {{#if r.overrideSaved}}checked{{/if}} {{#unless r.canOverride}}disabled{{/unless}}/></label>
         <span class="skc-time">{{#if r.time}}{{localize (concat "SW25.V2.SkillChecks.Time." r.time)}}{{/if}}</span>
         <span class="skc-ab">{{#if r.abilityLabel}}{{r.abilityLabel}} {{numberFormat r.abilityMod decimals=0 sign=true}}{{else}}—{{/if}}</span>
         <input class="skc-mod" data-check="{{r.id}}" type="text" value="{{#if r.sitMod}}{{r.sitMod}}{{/if}}" placeholder="±" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.SkillChecks.SitMod'}}"/>
@@ -39,7 +40,7 @@
     </ol>
   </div>
   {{/each}}
-  <p class="hint skc-foot">{{localize "SW25.V2.SkillChecks.RulesHint"}} {{localize "SW25.V2.SkillChecks.FlatHint"}}</p>
+  <p class="hint skc-foot">{{localize "SW25.V2.SkillChecks.OverrideHint"}} {{localize "SW25.V2.SkillChecks.RulesHint"}} {{localize "SW25.V2.SkillChecks.FlatHint"}}</p>
   <details class="skc-items" data-sw25-adv="skcitems" {{#if sw25Adv.skcitems}}open{{/if}}>
     <summary>{{localize "SW25.V2.SkillChecks.Custom"}} ({{checkItems.length}})</summary>
     {{> "systems/sw25-ce/templates/actor/parts/actor-checks.hbs" checks=checkItems}}

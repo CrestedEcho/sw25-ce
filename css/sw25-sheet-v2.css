@@ -526,12 +526,12 @@ body.theme-dark .sw-skc-card.grants .sw-skc-card-grant i,.theme-dark .sw-skc-car
 .sw25v2 .skc-adv .skc-headrow{font-size:11px;color:var(--muted);font-variant:small-caps;border-bottom:1px solid var(--line);border-radius:0;background:none}
 .sw25v2 .skc-adv .skc-rolls{display:flex;gap:4px;justify-content:flex-end}
 .sw25v2 .skc-adv .skc-rolls small{font-size:10px;margin-right:2px}
-.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 46px 44px 38px 50px}
+.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 22px 46px 44px 38px 50px}
 /* ce.37: the check NAME has priority (never cut to "Fir…"); the class dropdown gives way first, and narrow sheets drop to one column */
 .sw25v2 .sw-skc .skc-group{container:skcg/inline-size}
 .sw25v2 .skc-row select.skc-class{min-width:0;max-width:100%;width:100%;text-overflow:ellipsis}
 @container skcg (max-width:759px){.sw25v2 .skc-list:not(.skc-adv){grid-template-columns:1fr}}
-@container skcg (max-width:470px){.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 44px 38px 50px}.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row .skc-time{display:none}}
+@container skcg (max-width:470px){.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row{grid-template-columns:minmax(max-content,1fr) minmax(80px,100px) 22px 44px 38px 50px}.sw25v2 .sw-skc:not(.sw-advrolls) .skc-row .skc-time{display:none}}
 .sw25v2 .skc-row .skc-time{font-size:11px;color:var(--muted);font-style:italic;text-align:center;white-space:nowrap}
 .sw25v2 .skc-row.flat{opacity:.55}.sw25v2 .skc-row.flat:hover{opacity:.9}
 .sw25v2 .skc-row .skc-natural{width:1em;height:1em;color:#2e6b34;vertical-align:-.1em}
@@ -587,3 +587,12 @@ body.theme-dark .sw-skc-card.grants .sw-skc-card-grant i,.theme-dark .sw-skc-car
 
 /* Hide the old Bookmarks-bar scroll arrows; they float mid-sheet in the v2 layout (kept in markup so nothing breaks) */
 .sw25v2 .v2-footer .scroll-button{display:none !important}
+
+/* batch-38: per-row skill check override (saved on the character): fixed 22px column, gold box, double gold left border */
+.sw25v2 .skc-ovrbox{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0;cursor:pointer}
+.sw25v2 .skc-ovrbox input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1.5px solid var(--cc-btnb,#a8885a);border-radius:3px;background:var(--cc-btn1,#fffaf0);cursor:pointer;position:relative;flex:none}
+.sw25v2 .skc-ovrbox input:checked{background:#8a6a32;border-color:#5a4220}
+.sw25v2 .skc-ovrbox input:checked::after{content:"\2714";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff6dc;font-size:12px;line-height:1}
+.sw25v2 .skc-ovrbox.off{cursor:not-allowed}.sw25v2 .skc-ovrbox.off input{opacity:.35;border-style:dashed;cursor:not-allowed}
+.sw25v2 .skc-row.ovrd{border-left:5px double #8a6a32}
+.sw25v2 .skc-sw.ovr{border:1.5px solid #5a4220;background:#8a6a32}

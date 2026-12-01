@@ -1408,7 +1408,13 @@
           "1min": "1 min",
           "10min": "10 min",
           "1hour": "1 hour"
-        }
+        },
+        "Override": "Override: count this check as granted by the chosen class",
+        "OverrideTip": "Override: count {check} as granted by {class} (adds class level {level}). Saved on this character.",
+        "OverrideOff": "Override needs a class: pick one in this row (not none or Adventurer).",
+        "LegendOverride": "override (always counts as granted)",
+        "OverrideHint": "Tick the box after the class to make that row count as granted by the class picked in the same row, even if the class item does not list it. Saved on this character only.",
+        "ByOverride": "manual override"
       },
       "Background": "Background",
       "Soulscars": {
