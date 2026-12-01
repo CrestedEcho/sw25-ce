@@ -56,6 +56,8 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     // Play/Edit lock: Play is the default; inputs only show in Edit mode.
     this._sbEdit ??= false;
     base.editMode = this.isEditable && this._sbEdit; base.playMode = !base.editMode;
+    if (!base.editMode) this._sbDescEdit = false;
+    base.descEditing = base.editMode && !!this._sbDescEdit;
     // Inventory: weapons roll, everything else is shown to chat; consumable belt (shared with the PC sheet).
     const onBelt = beltFlags(this.actor);
     for (const it of base.items) {
@@ -117,6 +119,8 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
 
   /** Hostile NPC -> Combat tab is first and the default. */
   _render(force, options) {
+    // keep an unsaved Lore description draft across re-renders (other updates re-draw the sheet)
+    if (this._sbDescEdit) { const pm = this.element?.[0]?.querySelector?.(".sb-desc-pm prose-mirror"); if (pm) this._sbDescDraft = pm.value; }
     const t = this._tabs?.[0];
     const hostile = this.actor.type === "npc" && !!this.actor.system.sb?.hostile;
     const first = this.actor.type === "npc" ? (hostile ? "combat" : "person") : "combat";
@@ -145,6 +149,18 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     return res;
   }
 
+  /** Lore tab: mount the inline ProseMirror description editor (same element the Unique Skill dialog uses). */
+  _sbMountDesc(root) {
+    const slot = root.querySelector(".sb-desc-pm");
+    const PM = foundry.applications?.elements?.HTMLProseMirrorElement;
+    if (!slot || !PM) return;
+    const value = this._sbDescDraft ?? this.actor._source.system?.sb?.description ?? "";
+    const pm = PM.create({ value, toggled: false, documentUUID: this.actor.uuid }); // no name: never part of the sheet's own submit
+    ["change", "input", "save"].forEach((e) => slot.addEventListener(e, (ev) => ev.stopPropagation()));
+    slot.addEventListener("keydown", (ev) => { if (ev.key === "Enter") ev.stopPropagation(); });
+    slot.append(pm);
+  }
+
   activateListeners(html) {
     super.activateListeners(html);
     const root = html[0] ?? html;
@@ -169,6 +185,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
       this.actor.update({ "system.sb.parts": parts });
     }));
     if (!this.isEditable) return;
+    this._sbMountDesc(root);
     if (!this._sbEdit) root.querySelectorAll(".sb-sheet .sb-in:not(.sb-keep)").forEach((el) => { el.disabled = true; });
     root.querySelectorAll(".sb-vamt").forEach((el) => { el.addEventListener("change", (ev) => ev.stopPropagation()); el.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); } }); });
     bindBeltListeners(this, root);
@@ -207,6 +224,14 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     }
     if (a === "sb-cast") return this._sbCast(Number(el.dataset.index), el.dataset.spell ?? null);
     if (a === "sb-mode") { this._sbEdit = !this._sbEdit; return this.render(false); }
+    if (a === "sb-desc-edit") { if (!this._sbEdit) return; this._sbDescEdit = true; this._sbDescDraft = undefined; return this.render(false); }
+    if (a === "sb-desc-cancel") { this._sbDescEdit = false; this._sbDescDraft = undefined; return this.render(false); }
+    if (a === "sb-desc-save") {
+      const pm = el.closest(".sb-desc-frame")?.querySelector("prose-mirror");
+      const v = pm?.value ?? this._sbDescDraft ?? raw.description ?? "";
+      this._sbDescEdit = false; this._sbDescDraft = undefined;
+      return this.actor.update({ "system.sb.description": v });
+    }
     if (a === "sb-check") return this._sbCheck(el.dataset.label, Number(el.dataset.fixed), el.dataset.mode);
     if (a === "sb-attack") return postAttackCard(this.actor, { partIndex: Number(el.dataset.index) });
     if (a === "sb-dmg") return this._sbDamage(el.dataset.label, el.dataset.text, el.dataset.mode);

@@ -27,9 +27,9 @@
       <div class="f"><label>Settlement</label><input class="sb-in" type="text" name="system.sb.settlement" value="{{sb.settlement}}"></div>
       <div class="f"><label>Level</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.level}}</div>
       <div class="f"><label>Class levels</label><span title="flavour only">{{classLevels}}</span></div>
-      <div class="f w2"><label>Languages</label><input class="sb-in" type="text" name="sbList.languages" value="{{languages}}"></div>
-      <div class="f"><label>Intellect</label><input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}"></div>
-      <div class="f"><label>Perception</label><input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}"></div>
+      <div class="f w2"><label>Languages</label><input class="sb-in" type="text" name="sbList.languages" value="{{languages}}" placeholder="{{localize 'SW25.SB.Ph.Languages'}}"></div>
+      <div class="f"><label>Intellect</label><input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}" placeholder="{{localize 'SW25.SB.Ph.Intellect'}}"></div>
+      <div class="f"><label>Perception</label><input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}" placeholder="{{localize 'SW25.SB.Ph.Perception'}}"></div>
     </div>
     <h3>Notes</h3><div class="sb-notes">{{{notesHTML}}}</div>
     {{#if isGM}}{{#if secretsHTML}}<div class="sb-secret-line"><b>GM secret:</b> {{{secretsHTML}}}</div>{{/if}}{{/if}}
@@ -51,18 +51,26 @@
   <div class="tab" data-group="primary" data-tab="lore">
     <h3>Ecology</h3>
     <div class="sb-grid">
-      <div class="f"><label>Category</label><input class="sb-in" type="text" name="system.sb.monsterType" value="{{sb.monsterType}}"></div>
+      <div class="f"><label>Category</label><input class="sb-in" type="text" name="system.sb.monsterType" value="{{sb.monsterType}}" placeholder="{{localize 'SW25.SB.Ph.Category'}}"></div>
       <div class="f"><label>Level</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.level}}</div>
-      <div class="f w2"><label>Source</label><input class="sb-in" type="text" name="system.sb.source" value="{{sb.source}}"></div>
+      <div class="f w2"><label>Source</label><input class="sb-in" type="text" name="system.sb.source" value="{{sb.source}}" placeholder="{{localize 'SW25.SB.Ph.Source'}}"></div>
       <div class="f"><label>Death checks</label><input type="checkbox" name="system.sb.useDeathCheck" {{checked sb.useDeathCheck}}></div>
   <div class="f"><label>Intellect</label><input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}"></div>
   <div class="f"><label>Perception</label><input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}"></div>
-  <div class="f"><label>Disposition</label><input class="sb-in" type="text" name="system.sb.disposition" value="{{sb.disposition}}"></div>
+  <div class="f"><label>Disposition</label><input class="sb-in" type="text" name="system.sb.disposition" value="{{sb.disposition}}" placeholder="{{localize 'SW25.SB.Ph.Disposition'}}"></div>
   <div class="f"><label>Soulscars</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.soulscars}}</div>
   <div class="f w2"><label>Languages</label><input class="sb-in" type="text" name="sbList.languages" value="{{languages}}"></div>
-  <div class="f w2"><label>Habitat</label><input class="sb-in" type="text" name="sbList.habitat" value="{{habitat}}"></div>
+  <div class="f w2"><label>Habitat</label><input class="sb-in" type="text" name="sbList.habitat" value="{{habitat}}" placeholder="{{localize 'SW25.SB.Ph.Habitat'}}"></div>
     </div>
-    {{#if descriptionHTML}}<h3>Description</h3><div class="sb-notes">{{{descriptionHTML}}}</div>{{/if}}
+    {{#if (or descriptionHTML editMode)}}
+    <h3 class="sb-desc-h">{{localize "SW25.SB.Desc.Title"}}{{#if editMode}}{{#unless descEditing}} <a class="sb-desc-edit" data-action="sb-desc-edit" title="{{localize 'SW25.SB.Desc.EditTip'}}"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Edit"}}</a>{{/unless}}{{/if}}</h3>
+    <div class="sb-desc-frame{{#if editMode}} edit{{/if}}{{#if descEditing}} editing{{/if}}">
+      {{#if descEditing}}<div class="sb-desc-pm"></div>
+      <div class="sb-desc-btns"><a class="sb-desc-save" data-action="sb-desc-save"><i class="fas fa-check"></i> {{localize "SW25.SB.Desc.Save"}}</a> <a class="sb-desc-cancel" data-action="sb-desc-cancel"><i class="fas fa-times"></i> {{localize "SW25.SB.Desc.Cancel"}}</a></div>
+      {{else}}<div class="sb-notes sb-desc-view"{{#if editMode}} data-action="sb-desc-edit"{{/if}}>{{#if descriptionHTML}}{{{descriptionHTML}}}{{else}}<span class="sb-desc-empty">{{localize "SW25.SB.Desc.Empty"}}</span>{{/if}}</div>
+      {{#if editMode}}<div class="sb-desc-hint"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Hint"}}</div>{{/if}}{{/if}}
+    </div>
+    {{/if}}
   </div>
   <div class="tab" data-group="primary" data-tab="notes"><h3>Description</h3>{{editor descriptionHTML target="system.sb.description" button=true owner=owner editable=editable}}</div>
   {{/if}}

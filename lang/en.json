@@ -1711,7 +1711,25 @@
       "Spend": "Spend",
       "Restore": "Restore",
       "RollLoot": "Roll Loot (GM only)",
-      "LootHint": "Roll 2d6 on the loot table and whisper the drop to the GMs"
+      "LootHint": "Roll 2d6 on the loot table and whisper the drop to the GMs",
+      "Desc": {
+        "Title": "Description",
+        "Edit": "Edit description",
+        "EditTip": "Edit the description (rich text)",
+        "Save": "Save",
+        "Cancel": "Cancel",
+        "Empty": "No description yet. Click the pencil to write one…",
+        "Hint": "Click Edit description (or anywhere in this box) to type. Bold, lists and links are in the editor toolbar."
+      },
+      "Ph": {
+        "Category": "e.g. Beast, Undead",
+        "Intellect": "e.g. Animal",
+        "Perception": "e.g. Five senses",
+        "Disposition": "e.g. Hostile",
+        "Source": "e.g. Homebrew",
+        "Languages": "comma-separated",
+        "Habitat": "comma-separated"
+      }
     },
     "Card": {
       "Dice": "Dice",
