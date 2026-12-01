@@ -5,7 +5,7 @@ older are the original system's history, kept as it was written. The 3.0.0-ce.* 
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
 
-## Unreleased
+## 3.0.0-ce.31-release (2026-11-30)
 - Fix: growth roll buttons did nothing (and several player-to-GM buttons silently failed). The code still used the original system's socket channel and flag scope (`sw25`), which Foundry never delivers or accepts for `sw25-ce`. All player-to-GM requests (growth, apply HP/MP, cancel HP/MP cost, apply effects, apply damage/status to tokens you don't own, Monster Knowledge weakness reveal, loot card update) now use `system.sw25-ce`, and the GM's own growth click is applied directly. **New growth card:** the two dice with the ability each one means, one button per ability with the before → after value and bonus (green ▲ when the bonus goes up), one button on doubles, no misleading 2d6 total. Only the character's owners and the GM can pick (other players see the buttons greyed out, and the GM re-checks it). Once picked, the card locks, ticks the chosen ability and says what was raised. Old growth cards from earlier versions still work.
 - Hide the old Bookmarks-bar scroll arrows that floated in the middle of the character sheet (still in the markup, just hidden).
 - Fix: editing any field on a character sheet made the sheet jump back to the top. The sheet now keeps the scroll position of the main sheet, the tab content and the Equipment Card column across re-renders (the old restore code looked for markers no template had).
