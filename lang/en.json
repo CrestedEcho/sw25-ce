@@ -1595,7 +1595,14 @@
           "OneTime": "One-time effects go in the first or the second preparation, not both.",
           "Hide": "Don't show this notice again (just for me)",
           "Hidden": "Combat notices are hidden for you. Turn them back on in Configure Settings."
-        }
+        },
+        "MoveTo": "Move to the {side} side",
+        "Moved": "moved",
+        "MovedTip": "Side set by hand (its token puts it with the {side}). Click to put it back.",
+        "DropHere": "Drop a combatant here",
+        "MoveParty": "Move to Party",
+        "MoveEnemies": "Move to Enemies",
+        "BackToToken": "Back to token side"
       }
     },
     "EquipCard": {

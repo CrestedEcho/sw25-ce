@@ -84,6 +84,24 @@ export function reorderSide(turns, dragId, targetId) {
   return ids.map((id, i) => ({ id, order: (i + 1) * 10 }));
 }
 
+/**
+ * batch-38: move a combatant to a side (it may already be on it), placed in front of `before` (an id on that side) or
+ * at the end when `before` is null / not on that side. `natural` is the side its token disposition gives.
+ * Returns { flag, orders }: flag = side to store on the combatant (null = follow the token again, when the target IS
+ * the natural side), orders = new manual order values for the whole target side (drag included).
+ */
+export function moveToSide(turns, dragId, { side, before = null, natural = null } = {}) {
+  const drag = turns.find((t) => t.id === dragId);
+  if (!drag || (side !== PARTY && side !== ENEMY)) return { flag: undefined, orders: [] };
+  const ids = turns.filter((t) => t.side === side && t.id !== dragId).map((t) => t.id);
+  const at = before ? ids.indexOf(before) : -1;
+  ids.splice(at < 0 ? ids.length : at, 0, dragId);
+  return { flag: side === natural ? null : side, orders: ids.map((id, i) => ({ id, order: (i + 1) * 10 })) };
+}
+
+/** Side forced by hand (combatant flag) or null when the combatant follows its token. */
+export const forcedSide = (flag) => (flag === PARTY || flag === ENEMY ? flag : null);
+
 /** A natural 2d6 result: double 1 = automatic failure; double 6 is just 12 (no automatic success for initiative). */
 export function initiativeOutcome(total, dice = null) {
   const d = Array.isArray(dice) ? dice.map(Number) : [];

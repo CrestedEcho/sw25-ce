@@ -20,10 +20,13 @@ const isActiveGM = () => game.user?.isGM && game.user.id === game.users.activeGM
 
 /* ---------------- sides and entries ---------------- */
 
-/** Party (player-owned or friendly token) or Enemy (hostile, neutral, secret). */
+/** Party (player-owned or friendly token) or Enemy (hostile, neutral, secret); a side set by hand (flag) wins. */
 export function combatantSide(c) {
-  const forced = c?.flags?.[SYS]?.side;
-  if (forced === CSD.PARTY || forced === CSD.ENEMY) return forced;
+  return CSD.forcedSide(c?.flags?.[SYS]?.side) ?? naturalSide(c);
+}
+
+/** The side the token gives (ignores a side set by hand). */
+export function naturalSide(c) {
   let playerOwned = false, disposition = null;
   try { playerOwned = !!c.actor?.hasPlayerOwner; } catch (e) { /* actors not ready */ }
   try { disposition = c.token?.disposition ?? null; } catch (e) { /* token not ready */ }
@@ -107,6 +110,12 @@ function eligiblePC(c) {
   if (!a || a.type !== "character" || combatantSide(c) !== CSD.PARTY) return false;
   try { return !!initiativeModel(a)?.className; } catch (e) { return false; }
 }
+/** A player character with a class-based Initiative check (used when it sits on the Enemies side). */
+function ownRollPC(c) {
+  const a = c.actor;
+  if (!a || a.type !== "character") return false;
+  try { return !!initiativeModel(a)?.className; } catch (e) { return false; }
+}
 function monsterValueOf(c) {
   if (c.initiative !== null && c.initiative !== undefined) return c.initiative;
   const sd = c.actor?.system ?? {};
@@ -122,9 +131,16 @@ export async function rollSideInitiative(combat) {
     if (c.initiative !== null && c.initiative !== undefined && Array.isArray(c.flags?.[SYS]?.initDice)) continue;
     await rollInitiativeButton(c.actor, { combat, combatant: c });
   }
+  // batch-38: a player character moved to the Enemies side rolls its own Initiative (not part of the Party roll).
+  for (const c of combat.combatants) {
+    if (combatantSide(c) !== CSD.ENEMY || !ownRollPC(c)) continue;
+    if (c.initiative !== null && c.initiative !== undefined) continue;
+    await rollInitiativeButton(c.actor, { combat, combatant: c });
+  }
   const enemyUpdates = [];
   const mvals = [];
-  for (const c of combat.combatants) {
+  for (const c0 of combat.combatants) {
+    const c = combat.combatants.get?.(c0.id) ?? c0;
     if (combatantSide(c) !== CSD.ENEMY) continue;
     const v = monsterValueOf(c);
     mvals.push(v);
@@ -180,8 +196,29 @@ async function gmMove(combat, dragId, targetId) {
   await keepCurrent(combat, keepId);
   return true;
 }
+/** batch-38: move to a side (side null = back to the token side), placed before `before` on that side. */
+async function gmSide(combat, id, side, before = null) {
+  const c = combat.combatants.get(id);
+  if (!c) return false;
+  const keepId = combat.combatant?.id;
+  const natural = naturalSide(c);
+  const target = side === CSD.PARTY || side === CSD.ENEMY ? side : natural;
+  const res = CSD.moveToSide(turnEntries(combat), id, { side: target, before, natural: side ? natural : target });
+  if (!res.orders.length) return false;
+  const updates = res.orders.map((u) => ({ _id: u.id, [`flags.${SYS}.order`]: u.order }));
+  const mine = updates.find((u) => u._id === id);
+  mine[`flags.${SYS}.side`] = side ? res.flag : null;
+  await combat.updateEmbeddedDocuments("Combatant", updates);
+  await keepCurrent(combat, keepId);
+  return true;
+}
+function runRequest(combat, id, req) {
+  if (req.op === "act") return gmAct(combat, id);
+  if (req.op === "side") return gmSide(combat, id, CSD.forcedSide(req.side), req.before ?? null);
+  return gmMove(combat, id, req.before ?? null);
+}
 async function request(combat, combatant, req) {
-  if (game.user.isGM) return req.op === "act" ? gmAct(combat, combatant.id) : gmMove(combat, combatant.id, req.before ?? null);
+  if (game.user.isGM) return runRequest(combat, combatant.id, req);
   if (!game.users.activeGM) { ui.notifications?.warn(loc(`${K}NeedGM`, "A GM must be online for this.")); return false; }
   await combatant.setFlag(SYS, "req", { ...req, t: Date.now(), user: game.user.id });
   return true;
@@ -192,8 +229,7 @@ function onUpdateCombatant(combatant, changes) {
   const combat = combatant.parent;
   const user = game.users.get(req.user);
   if (!combat || !user || !combatant.testUserPermission(user, "OWNER")) return;
-  if (req.op === "act") gmAct(combat, combatant.id);
-  else if (req.op === "move") gmMove(combat, combatant.id, req.before ?? null);
+  if (["act", "move", "side"].includes(req.op)) runRequest(combat, combatant.id, req);
 }
 
 /* ---------------- tracker decoration ---------------- */
@@ -270,6 +306,22 @@ function onRenderTracker(app, html) {
     if (e.id === nextId) nameEl.append(h(`<span class="sw25-ct sw25-ct-nexttag">${esc(loc(`${K}Next`, "Next"))}</span>`));
     if (e.done) nameEl.append(h(`<span class="sw25-ct sw25-ct-done" title="${esc(loc(`${K}DoneTip`, "Done this round"))}"><i class="fa-solid fa-check"></i></span>`));
     const mine = gm || !!c?.isOwner;
+    const forced = CSD.forcedSide(c?.flags?.[SYS]?.side);
+    if (forced) {
+      const nat = sideLabel(naturalSide(c));
+      const chip = h(`<span class="sw25-ct sw25-ct-moved${mine ? " can" : ""}" title="${esc(loc(`${K}MovedTip`, "Side set by hand (its token puts it with the {side}). Click to put it back.", { side: nat }))}">${esc(loc(`${K}Moved`, "moved"))} <i class="fa-solid fa-rotate-left"></i></span>`);
+      stop(chip);
+      if (mine) chip.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); request(combat, c, { op: "side", side: null }); });
+      nameEl.append(chip);
+    }
+    if (mine) {
+      const other = CSD.otherSide(e.side);
+      const b = h(`<button type="button" class="sw25-ct sw25-ct-swap1" title="${esc(loc(`${K}MoveTo`, "Move to the {side} side", { side: sideLabel(other) }))}"><i class="fa-solid fa-right-left"></i></button>`);
+      stop(b);
+      b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); request(combat, c, { op: "side", side: other }); });
+      if (nameEl === li) li.append(b); else nameEl.after(b);
+      li.prepend(h(`<span class="sw25-ct sw25-ct-grip" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>`));
+    }
     if (started && mine && e.id !== combat.combatant?.id && CSD.canTakeTurn(entries, turn, e.id, round)) {
       const b = h(`<button type="button" class="sw25-ct sw25-ct-act" title="${esc(loc(`${K}ActTip`, "Take the turn now (any order inside your side)"))}"><i class="fa-solid fa-play"></i></button>`);
       stop(b);
@@ -289,16 +341,59 @@ function onRenderTracker(app, html) {
       ev.preventDefault(); ev.stopPropagation();
       const d = byId.get(dragId);
       if (!d || dragId === e.id) return;
-      if (d.side !== e.side) { ui.notifications?.warn(loc(`${K}SameSide`, "You can only reorder inside a side.")); return; }
-      request(combat, combat.combatants.get(dragId), { op: "move", before: e.id });
+      const dc = combat.combatants.get(dragId);
+      if (d.side !== e.side) request(combat, dc, { op: "side", side: e.side, before: e.id });
+      else request(combat, dc, { op: "move", before: e.id });
     });
   }
+  // batch-38: a side with nobody on it still shows its header + a dashed drop zone; headers accept drops (top of that side)
+  const sidesShown = new Set(shown.map((x) => x.side));
+  if (shown.length) for (const s of [CSD.PARTY, CSD.ENEMY]) {
+    if (sidesShown.has(s)) continue;
+    const head = h(`<li class="sw25-ct sw25-ct-group sw25-ct-group-${s}"><span>${esc(sideLabel(s))}</span><span class="sw25-ct-badge">0</span></li>`);
+    const zone = h(`<li class="sw25-ct sw25-ct-dropzone">${esc(loc(`${K}DropHere`, "Drop a combatant here"))}</li>`);
+    if (s === first) { const top = list.querySelector(".sw25-ct-group"); (top ?? list.firstElementChild)?.before(head, zone, h(`<li class="sw25-ct sw25-ct-vs" aria-hidden="true"><span>VS</span></li>`)); }
+    else list.append(h(`<li class="sw25-ct sw25-ct-vs" aria-hidden="true"><span>VS</span></li>`), head, zone);
+  }
+  for (const el of list.querySelectorAll(".sw25-ct-group, .sw25-ct-dropzone")) {
+    const s = [...el.classList].some((k) => k === "sw25-ct-group-party") ? CSD.PARTY : [...el.classList].some((k) => k === "sw25-ct-group-enemy") ? CSD.ENEMY
+      : el.previousElementSibling?.classList.contains("sw25-ct-group-party") ? CSD.PARTY : CSD.ENEMY;
+    el.addEventListener("dragover", (ev) => { if ([...(ev.dataTransfer?.types ?? [])].includes("text/sw25-combatant")) { ev.preventDefault(); el.classList.add("sw25-drop"); } });
+    el.addEventListener("dragleave", () => el.classList.remove("sw25-drop"));
+    el.addEventListener("drop", (ev) => {
+      el.classList.remove("sw25-drop");
+      const dragId = ev.dataTransfer?.getData("text/sw25-combatant");
+      if (!dragId || !byId.has(dragId)) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const firstOnSide = shown.find((x) => x.side === s && x.id !== dragId)?.id ?? null;
+      const dc = combat.combatants.get(dragId);
+      if (byId.get(dragId).side === s) { if (firstOnSide) request(combat, dc, { op: "move", before: firstOnSide }); }
+      else request(combat, dc, { op: "side", side: s, before: firstOnSide });
+    });
+  }
+}
+
+/* ---------------- right-click menu (Foundry v14 getCombatantContextOptions) ---------------- */
+
+function contextOptions(app, entries) {
+  const pick = (li) => {
+    const combat = app?.viewed ?? game.combat;
+    const c = combat?.combatants.get(li?.dataset?.combatantId ?? li?.closest?.("[data-combatant-id]")?.dataset?.combatantId);
+    return c && (game.user.isGM || c.isOwner) ? { combat, c } : null;
+  };
+  const make = (label, icon, test, run) => ({ label, icon, visible: (li) => { const x = pick(li); return !!x && test(x); }, onClick: (ev, li) => { const x = pick(li); if (x) run(x); } });
+  entries.unshift(
+    make(`${K}MoveParty`, "fa-solid fa-right-left", ({ c }) => combatantSide(c) !== CSD.PARTY, ({ combat, c }) => request(combat, c, { op: "side", side: CSD.PARTY })),
+    make(`${K}MoveEnemies`, "fa-solid fa-right-left", ({ c }) => combatantSide(c) !== CSD.ENEMY, ({ combat, c }) => request(combat, c, { op: "side", side: CSD.ENEMY })),
+    make(`${K}BackToToken`, "fa-solid fa-rotate-left", ({ c }) => !!CSD.forcedSide(c.flags?.[SYS]?.side), ({ combat, c }) => request(combat, c, { op: "side", side: null })),
+  );
 }
 
 export function registerCombatTracker() {
   registerCombatTrackerSettings();
   Hooks.on("renderCombatTracker", (app, html) => { try { onRenderTracker(app, html); } catch (e) { console.warn("sw25 | combat tracker", e); } });
   Hooks.on("renderChatMessageHTML", (message, el) => { try { onRenderChat(message, el); } catch (e) { console.warn("sw25 | combat notice", e); } });
+  Hooks.on("getCombatantContextOptions", (app, entries) => { try { contextOptions(app, entries); } catch (e) { console.warn("sw25 | combatant menu", e); } });
   Hooks.on("updateCombatant", (combatant, changes) => { try { onUpdateCombatant(combatant, changes); } catch (e) { console.warn("sw25 | combat request", e); } });
   Hooks.on("preCreateCombat", (combat) => {
     if (combat.flags?.[SYS]?.mode) return;

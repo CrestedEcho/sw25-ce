@@ -3859,3 +3859,11 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .sw-skillgrants .sw-grants-checks{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:4px}
 .sw-skillgrants .sw-grants-add{display:inline-block;margin-top:2px;text-decoration:underline;cursor:pointer}
 .sw-skillgrants .sw-grants-line{margin:2px 0}
+
+/* batch-38: move combatants between Party and Enemies */
+.sw25-ct-grip { flex: 0 0 auto; width: 10px; color: #888; font-size: 0.75em; cursor: grab; margin-right: 2px; }
+.sw25-ct-swap1 { width: auto !important; height: 20px; line-height: 18px; padding: 0 5px !important; margin: 0 4px; font-size: 0.75em; flex: 0 0 auto; color: #e0b84a; }
+.sw25-ct-moved { margin-left: 4px; font-size: 0.65em; font-weight: 700; color: #e0b84a; border: 1px solid #e0b84a88; border-radius: 8px; padding: 0 5px; white-space: nowrap; }
+.sw25-ct-moved.can { cursor: pointer; } .sw25-ct-moved.can:hover { background: #e0b84a33; }
+.sw25-ct-dropzone { list-style: none; margin: 4px 6px; border: 2px dashed #888; border-radius: 4px; color: #aaa; font-size: 0.8em; text-align: center; padding: 10px; }
+.sw25-ct-group.sw25-drop, .sw25-ct-dropzone.sw25-drop { outline: 2px dashed #e0b84a; }
