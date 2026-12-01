@@ -91,6 +91,12 @@
         </div>
       </div>
 
+      {{!-- ce.34: which Skill Checks this class grants (green rows on the character sheet); filled by module/rules/sheet-ui.mjs --}}
+      <div class="sw-skillgrants" style="margin-top:8px">
+        <h4 class="sw-grants-title">{{localize "SW25.V2.ClassGrants.Title"}}</h4>
+        <div class="sw-grants-body">{{!-- filled by module/rules/sheet-ui.mjs --}}</div>
+      </div>
+
       {{!-- ce.7 class-rule framework: optional data read by the character sheet; empty = no effect --}}
       <details class="sw-classrules" style="margin-top:8px">
         <summary><b>{{localize "SW25.Item.Skill.Rules"}}</b></summary>

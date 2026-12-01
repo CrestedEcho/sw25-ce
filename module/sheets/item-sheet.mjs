@@ -4,6 +4,7 @@ import {
   prepareActiveEffectCategories,
 } from "../helpers/effects.mjs";
 import { SW25 } from "../helpers/config.mjs";
+import { isNonCombatFeat } from "../rules/noncombat.mjs";
 
 /**
  * Extend the basic ItemSheet with some very simple modifications
@@ -82,6 +83,8 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
       on: "SW25.Item.applyon",
       custom: "SW25.Item.Custom",
     };
+
+    if (itemData.type == "combatability") context.nonCombatFeat = isNonCombatFeat(this.item);
 
     if (itemData.type == "skill") {
       this._prepareSkillData(context);

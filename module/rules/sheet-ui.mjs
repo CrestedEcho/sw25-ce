@@ -5,6 +5,10 @@
  *  - Every other item sheet: collapsible rules list (F5).
  */
 import { ACTOR_TARGETS, normalizeRules, grantList, choicePick, choiceProgress } from "./engine.mjs";
+import { classSkillsOf } from "./class-pick.mjs";
+import { checkLabel, PACKAGE_ABILITY } from "./skill-checks.mjs";
+import { buildGrantsState, applyGrantsEdit, renderGrantsHtml } from "./class-grants.mjs";
+import { SKILL_CHECK_CATALOG } from "../data/skill-check-catalog.mjs";
 
 const SYS = "sw25-ce";
 const QUILL = `systems/${SYS}/assets/ui/override-quill.webp`;
@@ -96,6 +100,40 @@ function parseRuleField(f, v) {
   return v;
 }
 
+/** Class item sheet "Skill checks" section: which checks this class grants (green rows on the character sheet). */
+function wireClassGrants(app, item, host) {
+  const tr = (k, d) => { try { return game.i18n.has?.(k) === false ? d : game.i18n.localize(k); } catch (e) { return d; } };
+  const abbr = (a) => { const t = tr(`SW25.Ability.${a[0].toUpperCase()}${a.slice(1)}.abbr`, a); return t[0].toUpperCase() + t.slice(1); };
+  const labels = {
+    box: tr("SW25.V2.ClassGrants.Box", "Grants skill checks"), pick: tr("SW25.V2.ClassGrants.Pick", "— pick a skill pack —"),
+    pack: tr("SW25.V2.ClassGrants.Pack", "Skill pack"), remove: tr("SW25.V2.ClassGrants.Remove", "remove"),
+    add: tr("SW25.V2.ClassGrants.Add", "add another skill pack"), grants: tr("SW25.V2.ClassGrants.Grants", "Grants"),
+    none: tr("SW25.V2.ClassGrants.None", "no skill checks"),
+    packName: (id) => `${tr(`SW25.V2.SkillChecks.Group.${id}`, checkLabel(id))} (${abbr(PACKAGE_ABILITY[id] ?? "int")})`,
+    check: (id) => tr(`SW25.V2.SkillChecks.Check.${id}`, checkLabel(id)),
+  };
+  // always start from the EFFECTIVE list (core classes without a flag fall back to their built-in grants), so the first edit copies it
+  const effective = () => foundry.utils.deepClone(classSkillsOf(item));
+  const state = buildGrantsState(effective(), { catalog: SKILL_CHECK_CATALOG });
+  host.innerHTML = renderGrantsHtml(state, labels, { editable: !!app.isEditable });
+  if (!app.isEditable) return;
+  const save = (action) => {
+    const before = effective();
+    const next = applyGrantsEdit(before, action, { catalog: SKILL_CHECK_CATALOG });
+    if (JSON.stringify(next) === JSON.stringify(before) && Array.isArray(item.getFlag(SYS, "data")?.classSkills)) return item.sheet?.render?.();
+    return item.update({ [`flags.${SYS}.data.classSkills`]: next });
+  };
+  const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+  host.querySelectorAll("[data-act]").forEach((el) => {
+    const act = el.dataset.act; const index = Number(el.dataset.index);
+    if (act === "box") el.addEventListener("change", (ev) => { stop(ev); save({ type: "toggle-box", on: el.checked }); });
+    else if (act === "check") el.addEventListener("change", (ev) => { stop(ev); save({ type: "toggle-check", index, id: el.dataset.id, on: el.checked }); });
+    else if (act === "package") el.addEventListener("change", (ev) => { stop(ev); save({ type: "set-package", index, package: el.value }); });
+    else if (act === "remove") el.addEventListener("click", (ev) => { stop(ev); save({ type: "remove-pack", index }); });
+    else if (act === "add") el.addEventListener("click", (ev) => { stop(ev); save({ type: "add-pack" }); });
+  });
+}
+
 export function registerRulesUI() {
   Hooks.on("renderActorSheet", (app, html) => {
     const actor = app.actor;
@@ -128,6 +166,8 @@ export function registerRulesUI() {
     if (!root?.querySelector) return;
     let box;
     if (item.type === "skill") {
+      const gh = root.querySelector(".sw-skillgrants .sw-grants-body");
+      if (gh) wireClassGrants(app, item, gh);
       box = root.querySelector(".sw-classrules .sw-rules-editor");
       if (!box) return;
       box.innerHTML = classEditor(item);

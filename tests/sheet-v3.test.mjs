@@ -6,7 +6,9 @@ import { buildStatBlockContext } from "../module/rules/statblock-sheet-data.mjs"
 
 test("nonCombat: system flag wins, flags fallback, default false", () => {
   assert.equal(isNonCombatFeat({ system: { nonCombat: true } }), true);
-  assert.equal(isNonCombatFeat({ system: { nonCombat: false }, flags: { "sw25-ce": { data: { nonCombat: true } } } }), false);
+  // ce.34: an explicit flag (the feat sheet's "Non-combat feat" checkbox) wins over system.nonCombat, both ways
+  assert.equal(isNonCombatFeat({ system: { nonCombat: false }, flags: { "sw25-ce": { data: { nonCombat: true } } } }), true);
+  assert.equal(isNonCombatFeat({ system: { nonCombat: true }, flags: { "sw25-ce": { data: { nonCombat: false } } } }), false);
   assert.equal(isNonCombatFeat({ system: {}, flags: { "sw25-ce": { data: { nonCombat: true } } } }), true);
   assert.equal(isNonCombatFeat({ system: {} }), false);
   const a = { _id: "a", system: { nonCombat: true } }, b = { _id: "b", system: {} };

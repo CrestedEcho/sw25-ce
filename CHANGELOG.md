@@ -5,6 +5,11 @@ older are the original system's history, kept as it was written. The 3.0.0-ce.* 
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**
 All builds are framework only, and no rulebook content packs are included.
 
+## 3.0.0-ce.36-release (2026-12-01)
+
+- **Class sheet: "Skill checks" picker.** On a class item's Details tab, tick **Grants skill checks** (edit mode) and pick one or more skill packs (Technique, Movement, Observation, Knowledge) from the dropdown; each pack lists its checks as tickboxes, and a new pack starts with every check ticked. Use "remove" to drop a pack and "+ add another skill pack" for more. The character sheet's Skill Checks rows turn green for that class on their own, so homebrew classes no longer need a macro. Core classes show what they already grant, and the first edit copies that list. Combat entries (accuracy, evasion), Initiative and other entries the picker does not manage are kept as they are. When the sheet is not editable it shows a one-line "Grants: ..." list instead. The picker saves to the same `classSkills` data the sheet already reads, as `{package, checks:[...]}`.
+- **Feat sheet: "Non-combat feat" checkbox** (edit mode). Ticking it puts the feat in the Non-Combat Feats box on the character sheet, so homebrew feats no longer need a macro. It is saved on the feat and takes priority over a compendium feat's built-in mark, so unticking works on those too.
+
 ## 3.0.0-ce.32-release (2026-11-30)
 
 - New system background and setup image: an original sw25-ce fantasy landscape by the Game Artist, replacing the old letters image.

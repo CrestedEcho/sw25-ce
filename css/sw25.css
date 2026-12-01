@@ -3846,3 +3846,16 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .sw25-growth-card .sw25-growth-status:empty { display: none; }
 .sw25-growth-card .sw25-growth-status[data-kind="failed"] { color: #862020; }
 .sw25-growth-card .sw25-growth-status[data-kind="pending"] { color: #7a4f1d; }
+
+/* ce.34: class item sheet "Skill checks" (which checks a class grants) */
+.sw-skillgrants .sw-grants-title{margin:0 0 4px;border-bottom:1px solid #a8885a}
+.sw-skillgrants .sw-grants-box,.sw-skillgrants .sw-grants-check{display:flex;align-items:center;gap:6px;margin:3px 0}
+.sw-skillgrants input[type=checkbox]{flex:0 0 auto;margin:0}
+.sw-skillgrants .sw-grants-off{opacity:.45;margin:4px 0}
+.sw-skillgrants .sw-grants-pack{border:1px solid #c8b088;border-radius:4px;padding:6px 8px;margin:6px 0;background:rgba(0,0,0,.04)}
+.sw-skillgrants .sw-grants-head{display:flex;align-items:center;gap:8px}
+.sw-skillgrants .sw-grants-head select{flex:0 1 auto;width:auto;min-width:150px}
+.sw-skillgrants .sw-grants-remove{margin-left:auto;color:#9b1c1c;cursor:pointer;white-space:nowrap}
+.sw-skillgrants .sw-grants-checks{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:4px}
+.sw-skillgrants .sw-grants-add{display:inline-block;margin-top:2px;text-decoration:underline;cursor:pointer}
+.sw-skillgrants .sw-grants-line{margin:2px 0}

@@ -660,6 +660,8 @@
         "Declaration": "Declaration",
         "Mainop": "Major Action",
         "Vag": "Vagrants",
+        "NonCombat": "Non-combat feat",
+        "NonCombatTip": "Shows this feat in the Non-Combat Feats box on the character sheet.",
         "Dancer": "Battle Dancer",
         "Premise": "Prerequisite",
         "Replace": "Replace",
@@ -1425,6 +1427,16 @@
         "Rule3": "3h sleep: HP +10% of max HP (rounded up), MP +50% of max MP (rounded up), never above max.",
         "Rule6": "6h sleep: HP +20% of max HP (rounded up), MP fully restored, never above max.",
         "Cap": "Sleeping more than 6 hours in a day gives no extra recovery."
+      },
+      "ClassGrants": {
+        "Title": "Skill checks",
+        "Box": "Grants skill checks",
+        "Pick": "— pick a skill pack —",
+        "Pack": "Skill pack",
+        "Remove": "remove",
+        "Add": "add another skill pack",
+        "Grants": "Grants",
+        "None": "no skill checks"
       },
       "AdvRolls": {
         "Title": "Adventurer Rolls",
