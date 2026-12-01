@@ -101,23 +101,25 @@ async function rollAdventurerCheck(actor, row, { combat = false } = {}) {
 }
 
 /** Initiative button: chat card AND combat tracker (adds the actor's token to the active combat if it is not in it yet). */
-export async function rollInitiativeButton(actor) {
+export async function rollInitiativeButton(actor, { combat: forCombat = null, combatant = null } = {}) {
   const info = initiativeModel(actor);
   const parts = info?.parts ?? [];
   const roll = await new Roll(info?.formula ?? "2d6").evaluate();
   await postCard(actor, { title: i18n("SW25.V2.Initiative.Title", "Initiative"), roll, parts, head: {
     checkId: "initiative", kind: "initiative", className: info?.className ?? null, classLevel: info?.classLevel ?? 0, grants: !!info?.className, none: !info?.className, calc: info?.calc ?? "2d6" } });
-  const combat = game.combat;
+  const combat = forCombat ?? game.combat;
   if (!combat) { ui.notifications.info(i18n("SW25.V2.Initiative.NoCombat")); return roll; }
   try {
-    let cbt = combat.combatants.find((c) => c.actorId === actor.id && (!actor.isToken || c.tokenId === actor.token?.id));
+    let cbt = combatant ?? combat.combatants.find((c) => c.actorId === actor.id && (!actor.isToken || c.tokenId === actor.token?.id));
     if (!cbt) {
       const tok = actor.getActiveTokens(false, true).find((t) => t.parent?.id === (combat.scene?.id ?? canvas?.scene?.id));
       if (!tok) { ui.notifications.info(i18n("SW25.V2.Initiative.NoToken")); return roll; }
       [cbt] = await combat.createEmbeddedDocuments("Combatant", [{ tokenId: tok.id, sceneId: tok.parent.id, actorId: actor.id, hidden: tok.hidden }]);
       ui.notifications.info(i18n("SW25.V2.Initiative.Added"));
     }
-    if (cbt) await combat.setInitiative(cbt.id, roll.total);
+    // sw25-ce: natural dice kept for the side-initiative lock (double 1 = automatic failure)
+    const dice = (roll.dice ?? []).flatMap((d) => (d.results ?? []).filter((r) => r.active !== false).map((r) => Number(r.result)));
+    if (cbt) await combat.updateEmbeddedDocuments("Combatant", [{ _id: cbt.id, initiative: roll.total, "flags.sw25-ce.initDice": dice }]);
   } catch (e) { console.warn("sw25 | initiative to tracker", e); ui.notifications.warn(i18n("SW25.V2.Initiative.Failed")); }
   return roll;
 }

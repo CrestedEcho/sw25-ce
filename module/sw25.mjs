@@ -12,6 +12,7 @@ import { syncGrants, resyncGrants, setChoice, resolveRef } from "./rules/grants.
 import { registerRulesUI } from "./rules/sheet-ui.mjs";
 import { registerStatBlockUI } from "./rules/statblock-ui.mjs";
 import { registerCombatUI } from "./rules/combat-ui.mjs";
+import { registerCombatTracker } from "./rules/combat-tracker.mjs";
 import { registerRaceHooks } from "./rules/race.mjs";
 import * as StatBlock from "./rules/statblock.mjs";
 import { shardFollowUpdate } from "./rules/sb-shards.mjs";
@@ -212,6 +213,7 @@ Hooks.once("init", function () {
   registerRulesUI();
   registerStatBlockUI();
   registerCombatUI();
+  registerCombatTracker();
   registerRaceHooks();
   registerLiveTargets();
   registerSpellCards();
