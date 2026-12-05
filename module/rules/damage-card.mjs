@@ -4,7 +4,7 @@
  * first roll = 0 damage. Defense is subtracted for physical damage only (magic / fixed skip it),
  * BEFORE the multiplier; fractions round up. ×−1 heals the amount (no Defense); ×0 does nothing.
  */
-import { partSelectHTML } from "./part-pick.mjs";
+import { partPickerHTML, partsFromChoice, partDefense } from "./part-pick.mjs";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -63,17 +63,35 @@ export function damageCardHTML(s) {
     + `</div>`;
 }
 
-/** Apply panel inner HTML. rows = [{ id, name, img, defense, parts?, part? }] (parts: multi-part stat block -> part picker); opts = { kind, pool, mults: {id: m} }. */
-export function applyPanelHTML(amount, rows, { kind = "physical", pool = "hp", mults = {}, empty = "Select tokens on the map (or set your character) to apply." } = {}) {
+/** Per-part apply preview (Defense / resistance separately). hits = [{ i, defense, weak }]. */
+function rowPreviews(amount, r, kind, mult) {
+  const ids = r.parts?.length > 1 ? partsFromChoice(r.parts, r.part) : [null];
+  return ids.map((i) => {
+    const hit = r.hits?.find((h) => h.i === i);
+    const def = i == null ? r.defense : (hit?.defense ?? partDefense(r.parts, i));
+    const weak = i == null ? (r.weak?.[kind] ?? 0) : (hit?.weak?.[kind] ?? r.weak?.[kind] ?? 0);
+    const a = applyRow(amount, def, { kind, mult, weak });
+    return { i, name: i == null ? null : (r.parts[i]?.name || "Part"), ...a };
+  });
+}
+
+/** Apply panel inner HTML. rows = [{ id, name, img, defense, parts?, part?, showHp?, hits? }] (parts: multi-part stat block -> part picker); opts = { kind, pool, mults: {id: m} }.
+ * Part labels include HP only when row.showHp is true (set at render time for the GM / owners). */
+export function applyPanelHTML(amount, rows, { kind = "physical", pool = "hp", mults = {}, empty = "Select tokens on the map (or set your character) to apply.", allLabel = "All parts" } = {}) {
   const opt = `<div class="sw25-dc-opts" data-tooltip="Damage type and pool">`
     + ["physical", "magic", "fixed"].map((k) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? "checked" : ""}> ${k[0].toUpperCase() + k.slice(1)}</label>`).join("")
     + ` · ` + ["hp", "mp"].map((p) => `<label><input type="radio" name="pool" value="${p}" ${p === pool ? "checked" : ""}> ${p.toUpperCase()}</label>`).join("") + `</div>`;
   if (!rows.length) return opt + `<div class="sw25-ac-hint">${esc(empty)}</div>`;
   const body = rows.map((r) => {
-    const m = mults[r.id] ?? 1; const a = applyRow(amount, r.defense, { kind, mult: m, weak: r.weak?.[kind] ?? 0 });
+    const m = mults[r.id] ?? 1; const previews = rowPreviews(amount, r, kind, m); const a = previews[0] ?? applyRow(amount, r.defense, { kind, mult: m, weak: r.weak?.[kind] ?? 0 });
+    const text = previews.length > 1 ? previews.map((p) => `${p.name}: ${p.text}`).join("; ") : a.text;
+    const final = previews.length > 1
+      ? previews.map((p) => `${p.heal ? "+" : p.final ? "−" : ""}${p.final}`).join(" / ")
+      : `${a.heal ? "+" : a.final ? "−" : ""}${a.final}`;
     const sel = MULTS.map((x) => `<button type="button" class="sw25-dc-m ${x.v === a.mult ? "on" : ""}" data-id="${esc(r.id)}" data-m="${x.v}" data-tooltip="${esc(x.tip)}">${x.label}</button>`).join("");
-    return `<div class="sw25-dc-target" data-id="${esc(r.id)}">${r.img ? `<img src="${esc(r.img)}" alt="">` : ""}<div class="sw25-dc-tinfo"><b>${esc(r.name)}</b>${r.parts?.length > 1 ? partSelectHTML(r.parts, r.part, { id: r.id }) : ""}<small>${esc(a.text)}</small><div class="sw25-dc-mults">${sel}</div></div>`
-      + `<span class="sw25-dc-final ${a.heal ? "heal" : ""}">${a.heal ? "+" : a.final ? "−" : ""}${a.final}</span></div>`;
+    const picker = r.parts?.length > 1 ? partPickerHTML(r.parts, r.part, { id: r.id, showHp: !!r.showHp, allOption: true, allLabel: r.allLabel ?? allLabel }) : "";
+    return `<div class="sw25-dc-target" data-id="${esc(r.id)}">${r.img ? `<img src="${esc(r.img)}" alt="">` : ""}<div class="sw25-dc-tinfo"><b>${esc(r.name)}</b>${picker}<small>${esc(text)}</small><div class="sw25-dc-mults">${sel}</div></div>`
+      + `<span class="sw25-dc-final ${a.heal ? "heal" : ""}">${final}</span></div>`;
   }).join("");
   return opt + body + `<button type="button" class="sw25-dc-go"><i class="fas fa-check"></i> Apply</button>`;
 }

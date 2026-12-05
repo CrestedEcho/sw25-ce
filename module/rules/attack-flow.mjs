@@ -12,9 +12,9 @@ import { pcWeaponBattle } from "./weapon-battle.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
 import { powerTableFor, parsePowerCommand } from "./power-command.mjs";
 import { resolveTargetTokens } from "../helpers/target-chips.mjs";
-import { targetDefense, weakBonus, applyFinalToActor } from "./apply-damage.mjs";
+import { targetDefense, weakBonus, applyHitsToActor, postApplyResults } from "./apply-damage.mjs";
 import { annotateAttackCard, afterWeaponDamage } from "./combat-ui.mjs";
-import { sbParts, isMultiPart, defaultPart, partIndex as clampPart, partSelectHTML, partPicksFrom, pickFor } from "./part-pick.mjs";
+import { sbParts, isMultiPart, defaultPart, partIndex as clampPart, partSelectHTML, partPicksFrom, pickFor, partsFromChoice, canSeePartHp, ALL_PARTS } from "./part-pick.mjs";
 
 const SYS = "sw25-ce";
 const SOCKET = "system.sw25-ce";
@@ -39,7 +39,7 @@ function evasionFor(actor, part = null) {
 export async function pickEvasionPart(actor, preferred) {
   const parts = sbParts(actor); const DV2 = foundry.applications?.api?.DialogV2;
   if (!DV2) return defaultPart(parts, preferred);
-  const content = `<p>${esc(actor.name)} has several parts. Which part rolls Evasion?</p><label>Part ${partSelectHTML(parts, preferred, { cls: "sw25-eva-part" })}</label>`;
+  const content = `<p>${esc(actor.name)} has several parts. Which part rolls Evasion?</p><label>Part ${partSelectHTML(parts, preferred, { cls: "sw25-eva-part", allOption: false, showHp: canSeePartHp(game.user, actor) })}</label>`;
   const v = await DV2.prompt({ window: { title: `Evasion: ${actor.name}` }, content,
     ok: { label: "Roll Evasion", callback: (_e, b) => Number(b.form.elements.part.value) }, rejectClose: false }).catch(() => null);
   return v == null || !Number.isInteger(v) ? null : clampPart(parts, v);
@@ -226,13 +226,22 @@ export async function postDamageCard(actor, f, { cardId = null } = {}) {
 /* ---------- damage card Apply panel (client-side state per message) ---------- */
 const UI = new Map(); // messageId -> { kind, pool, mults }
 const uiFor = (msg) => { const f = msg.getFlag(SYS, "dmgcard") ?? {}; if (!UI.has(msg.id)) UI.set(msg.id, { kind: f.kind ?? "physical", pool: f.pool ?? "hp", mults: {}, parts: {} }); return UI.get(msg.id); };
-/** Chosen part for one Apply row: this client's pick, else the part that rolled Evasion on the attack, else core / first alive. null for PCs and single-part blocks. */
-function rowPart(msg, st, r) {
+/** Chosen parts for one Apply row: this client's pick ("all" or an index), else the part that rolled Evasion, else core / first alive. null for PCs and single-part blocks. */
+function rowChoice(msg, st, r) {
   if (!isMultiPart(r.actor)) return null;
   const parts = sbParts(r.actor); const f = msg.getFlag(SYS, "dmgcard") ?? {};
   const picks = { ...(f.partPicks ?? {}), ...evasionPartPicks(f.cardId) }; // Evasion rolled after the damage card counts too
-  return clampPart(parts, st.parts?.[r.id] ?? pickFor(picks, { id: r.id, actorId: r.actor.id }));
+  const raw = st.parts?.[r.id] ?? pickFor(picks, { id: r.id, actorId: r.actor.id });
+  if (raw === ALL_PARTS || raw === "all") return ALL_PARTS;
+  if (Array.isArray(raw)) return raw;
+  return clampPart(parts, raw);
 }
+function rowPartIds(msg, st, r) {
+  const choice = rowChoice(msg, st, r);
+  if (choice == null) return [null];
+  return partsFromChoice(sbParts(r.actor), choice);
+}
+const allLabel = () => (game.i18n?.has?.("SW25.Card.AllParts") ? game.i18n.localize("SW25.Card.AllParts") : "All parts");
 /** Live selected (or targeted) tokens, else the user's assigned character. */
 export function applyTargets() {
   const toks = resolveTargetTokens().filter((t) => t.actor);
@@ -245,22 +254,34 @@ function fillPanel(msg, panel) {
   const f = msg.getFlag(SYS, "dmgcard"); if (!f) return;
   const st = uiFor(msg);
   const rows = applyTargets().map((r) => {
-    const part = rowPart(msg, st, r); const defense = targetDefense(r.actor, part);
-    return { ...r, defense, weak: weakBonus(r.actor, f.total, defense), parts: part == null ? null : sbParts(r.actor), part };
+    const choice = rowChoice(msg, st, r);
+    const ids = rowPartIds(msg, st, r);
+    const hits = ids.map((i) => { const defense = targetDefense(r.actor, i); return { i, defense, weak: weakBonus(r.actor, f.total, defense) }; });
+    const defense = hits[0]?.defense ?? targetDefense(r.actor, null);
+    return { ...r, defense, weak: hits[0]?.weak ?? weakBonus(r.actor, f.total, defense), parts: choice == null ? null : sbParts(r.actor), part: choice, hits, showHp: canSeePartHp(game.user, r.actor), allLabel: allLabel() };
   });
-  panel.innerHTML = applyPanelHTML(f.total, rows, { kind: st.kind, pool: st.pool, mults: st.mults });
+  panel.innerHTML = applyPanelHTML(f.total, rows, { kind: st.kind, pool: st.pool, mults: st.mults, allLabel: allLabel() });
 }
 async function onApply(msg) {
   const f = msg.getFlag(SYS, "dmgcard"); const st = uiFor(msg);
   const rows = applyTargets(); if (!rows.length) return ui.notifications.warn("Select tokens on the map first.");
-  const remote = [];
+  const remote = []; const results = []; const actors = [];
   for (const r of rows) {
-    const part = rowPart(msg, st, r); const defense = targetDefense(r.actor, part);
-    const a = applyRow(f.total, defense, { kind: st.kind, mult: st.mults[r.id] ?? 1, weak: weakBonus(r.actor, f.total, defense)[st.kind] ?? 0 });
-    if (!a.final) continue;
-    if (r.actor.isOwner) await applyFinalToActor(r.actor, a.final, { pool: st.pool, heal: a.heal, part });
-    else remote.push({ tokenId: r.token?.id ?? null, actorId: r.actor.id, amount: a.final, pool: st.pool, heal: a.heal, part });
+    const ids = rowPartIds(msg, st, r);
+    const mine = [];
+    for (const part of ids) {
+      const defense = targetDefense(r.actor, part);
+      const a = applyRow(f.total, defense, { kind: st.kind, mult: st.mults[r.id] ?? 1, weak: weakBonus(r.actor, f.total, defense)[st.kind] ?? 0 });
+      if (!a.final) continue;
+      if (r.actor.isOwner) mine.push({ part, amount: a.final, heal: a.heal, pool: st.pool });
+      else remote.push({ tokenId: r.token?.id ?? null, actorId: r.actor.id, amount: a.final, pool: st.pool, heal: a.heal, part, parts: [part] });
+    }
+    if (mine.length) {
+      const out = await applyHitsToActor(r.actor, mine, { pool: st.pool });
+      results.push(...out.results); actors.push(r.actor);
+    }
   }
+  if (results.length) await postApplyResults(results.every((x) => /healed/.test(x.publicLine)) ? "heal" : st.kind, results, actors);
   if (remote.length) {
     if (!gmOnline()) ui.notifications.warn("No GM is connected to apply damage to tokens you don't own.");
     else game.socket.emit(SOCKET, { method: "applyFinal", list: remote });
@@ -285,7 +306,7 @@ function bindDamage(msg, root) {
   });
   panel.addEventListener("change", (ev) => {
     const i = ev.target;
-    if (i.classList?.contains("sw25-dc-part")) { const v = Number(i.value); if (Number.isInteger(v)) { uiFor(msg).parts[i.dataset.id] = v; fillPanel(msg, panel); } return; }
+    if (i.classList?.contains("sw25-dc-part")) { const raw = i.value; const v = raw === ALL_PARTS ? ALL_PARTS : Number(raw); if (v === ALL_PARTS || Number.isInteger(v)) { uiFor(msg).parts[i.dataset.id] = v; fillPanel(msg, panel); } return; }
     if (i.name !== "kind" && i.name !== "pool") return;
     uiFor(msg)[i.name] = i.value; fillPanel(msg, panel);
   });

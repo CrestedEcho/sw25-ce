@@ -1387,7 +1387,10 @@ export async function chatButton(chatMessage, buttonType) {
       const targetActor = targetToken?.actor;
       if (!targetActor) return ui.notifications.warn("That token is not on this scene (or has no actor).");
       // Stat-block monsters/NPCs keep HP in their parts: use the shared Apply path (was writing system.hp.value, which they don't show).
-      if (targetActor.type !== "character" && targetActor.system?.sb) return applyLegacyToStatBlock(targetToken, Number(chatMessage.flags?.sw25?.total) || 0, buttonType);
+      if (targetActor.type !== "character" && targetActor.system?.sb) {
+        const root = globalThis.document?.querySelector?.(`.message[data-message-id="${chatMessage.id}"], [data-message-id="${chatMessage.id}"]`);
+        return applyLegacyToStatBlock(targetToken, Number(chatMessage.flags?.sw25?.total) || 0, buttonType, { root });
+      }
       let targetHP = targetActor.system.hp.value;
       let targetMP = targetActor.system.mp.value;
       let targetMaxHP = targetActor.system.hp.max;

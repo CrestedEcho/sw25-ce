@@ -84,6 +84,22 @@ export function spellInfo(item = {}) {
     status: statusOf(sys), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
   };
 }
+/**
+ * Best-effort single vs area vs multi from the spell's free-text target / range fields
+ * (system.target, flags.sw25-ce.data.target, range / rangeArea). There is no structured
+ * target-type field, so this is a classifier on English (and similar) text, used later if
+ * the card switches area spells from a dropdown to checkboxes. Returns "single" | "area" | "multi" | "unknown".
+ */
+export function spellTargetMode(target, range = "") {
+  const t = `${target ?? ""} ${range ?? ""}`.toLowerCase().replace(/[—–]/g, "-").trim();
+  if (!t || t === "-") return "unknown";
+  if (/\bradius\b|\bareae?\b|\bareas\b|\bsphere\b|\bline\b|\bexplosion\b|\bblast\b/.test(t)) return "area";
+  if (/\bany number\b|\bmultiple\b|\ball (allies|characters|targets|enemies|creatures)\b/.test(t)) return "multi";
+  const n = t.match(/\b(\d+)\s+characters?\b/);
+  if (n && Number(n[1]) > 1) return "multi";
+  if (/\b1 character\b|\bone character\b|\bcaster\b|\b1 target\b|\btouch\b/.test(t)) return "single";
+  return "unknown";
+}
 /** Short line under the name in the list: "Truespeech · Lv1 · resist: Half". */
 export function subLine(info) {
   return [info.school, info.level ? `Lv${info.level}` : "", info.resist ? `resist: ${info.resist}` : "", info.status ? `can cause ${info.status.label}` : ""].filter(Boolean).join(" · ");

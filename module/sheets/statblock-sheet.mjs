@@ -384,10 +384,12 @@ Hooks.on("renderChatMessageHTML", (_msg, el) => {
     ChatMessage.create({ content: `<div class="sw25-spelldmg"><b>Resisted</b>: no effect${names ? ` on ${names}` : ""}.</div>` });
   }));
   el.querySelectorAll?.("[data-sw25-heal]").forEach((b) => b.addEventListener("click", (ev) => {
-    ev.preventDefault(); applyDamageToTargets(Number(b.dataset.sw25Heal) || 0, "heal");
+    ev.preventDefault(); const root = b.closest(".chat-message, .message, [data-message-id], .sw25-spellcard, .sw25-sbcast") ?? el;
+    applyDamageToTargets(Number(b.dataset.sw25Heal) || 0, "heal", { root });
   }));
   el.querySelectorAll?.("[data-sw25-magic-dmg]").forEach((b) => b.addEventListener("click", (ev) => {
-    ev.preventDefault(); applyDamageToTargets(Number(b.dataset.sw25MagicDmg) || 0, "magic");
+    ev.preventDefault(); const root = b.closest(".chat-message, .message, [data-message-id], .sw25-spellcard, .sw25-sbcast") ?? el;
+    applyDamageToTargets(Number(b.dataset.sw25MagicDmg) || 0, "magic", { root });
   }));
 });
 export { ARRAY_FIELDS };

@@ -1,4 +1,5 @@
 import { isSelfCheck, stripTargetUI } from "../rules/self-check.mjs";
+import { isMultiPart, sbParts, partPickerHTML, canSeePartHp } from "../rules/part-pick.mjs";
 // Target picker markup for chat cards: one chip per target (small token portrait + name).
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -67,12 +68,50 @@ export function liveTargetsInner(tokens, label = LIVE_LABEL, empty = LIVE_EMPTY)
   return `<span class="chat-target-label">${esc(label)}</span>`
     + (chips ? `<span class="targetname">${chips}</span>` : `<span class="targetname target-empty"><i class="fa-solid fa-crosshairs"></i> ${esc(empty)}</span>`);
 }
-/** Refresh every live-targets line under `root` (chat log or one message). */
+/** Cards whose Apply buttons change HP/MP should show a part picker per multi-part target. */
+export function cardHasHpApply(root) {
+  return !!root?.querySelector?.("[data-sw25-heal], [data-sw25-magic-dmg], .sw-attack-apply, [data-buttontype='buttonpd'], [data-buttontype='buttonmd'], [data-buttontype='buttoncd'], [data-buttontype='buttonhr']");
+}
+function readSavedPicks(el) {
+  const out = { ...(el._sw25PartPicks ?? {}) };
+  for (const node of el.querySelectorAll?.("select.sw25-dc-part, .sw25-dc-parts") ?? []) {
+    const sel = node.matches?.("select") ? node : node.querySelector?.("select.sw25-dc-part");
+    const id = node.dataset?.id || sel?.dataset?.id;
+    if (id && sel) out[id] = sel.value;
+  }
+  el._sw25PartPicks = out;
+  return out;
+}
+function allPartsLabel() {
+  const i = globalThis.game?.i18n;
+  return i?.has?.("SW25.Card.AllParts") ? i.localize("SW25.Card.AllParts") : "All parts";
+}
+/** Append a part dropdown (same control as the attack damage card) for each multi-part target. HP labels only for the GM / owners. */
+export function appendPartPicks(el, tokens, saved = {}) {
+  const multi = (tokens ?? []).filter((t) => isMultiPart(t?.actor));
+  if (!multi.length) return 0;
+  const many = multi.length > 1;
+  for (const t of multi) {
+    const parts = sbParts(t.actor);
+    const choice = saved[t.id] ?? saved[`actor:${t.actor.id}`];
+    const showHp = canSeePartHp(globalThis.game?.user, t.actor);
+    const name = many ? `<span class="sw25-dc-part-name">${esc(t.document?.name ?? t.actor?.name ?? "")}</span> ` : "";
+    el.insertAdjacentHTML("beforeend", `${name}${partPickerHTML(parts, choice, { id: t.id, showHp, allOption: true, allLabel: allPartsLabel() })}`);
+  }
+  return multi.length;
+}
+/** Refresh every live-targets line under `root` (chat log or one message). Part pickers are re-rendered at view time so HP never lives in the stored message. */
 export function refreshLiveTargets(root = globalThis.document) {
   const els = root?.querySelectorAll?.(".sw25-live-targets") ?? [];
   if (!els.length) return 0;
-  const html = liveTargetsInner(resolveTargetTokens());
-  els.forEach((el) => { el.innerHTML = html; });
+  const tokens = resolveTargetTokens();
+  const html = liveTargetsInner(tokens);
+  els.forEach((el) => {
+    const saved = readSavedPicks(el);
+    el.innerHTML = html;
+    const card = el.closest?.(".sw25-spellcard, .sw25-sbcast, .sw25-spelldmg, .chat-message, .message, [data-message-id]") ?? el.parentElement;
+    if (cardHasHpApply(card ?? el) || cardHasHpApply(el.parentElement)) appendPartPicks(el, tokens, saved);
+  });
   return els.length;
 }
 /** Hooks: fill on render, update when the user selects or targets tokens. */

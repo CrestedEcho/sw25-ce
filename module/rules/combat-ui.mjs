@@ -71,7 +71,7 @@ export function renderAttackCard(msg, el, applyFn = applyDamageToTargets) {
   const box = `<div class="sw-attack-extras" style="border-top:1px dashed #999;margin-top:4px;padding-top:2px;font-size:0.85em">${lines}${links}${btns}${apply}</div>`;
   (el.querySelector(".message-content") ?? el).insertAdjacentHTML("beforeend", box);
   // Bind AFTER the box is in the DOM (binding before insert found no button: Apply damage did nothing).
-  el.querySelector(".sw-attack-apply")?.addEventListener("click", (ev) => { ev.preventDefault(); applyFn(d.applyDamage, "physical"); });
+  el.querySelector(".sw-attack-apply")?.addEventListener("click", (ev) => { ev.preventDefault(); applyFn(d.applyDamage, "physical", { root: el }); });
   el.querySelectorAll(".sw-attack-btn").forEach((b) => b.addEventListener("click", (ev) => { ev.preventDefault(); onAttackButton(msg, d, Number(b.dataset.i)); }));
 }
 /** Cover I (defense.coverAlly): text only. Lists other combatants whose cover declaration is still running. */

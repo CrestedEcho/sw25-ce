@@ -977,7 +977,7 @@ Hooks.once("ready", async function () {
 
     if (data.method == "applyFinal") { applyFinalRemote(Array.isArray(data.list) ? data.list.slice(0, 50) : []); return; }
     if (data.method == "applyStatus") { applyStatusToTokenIds(data.targetTokens, data.status); return; }
-    if (data.method == "applyDamage") { applyDamageToTokenIds(data.targetTokens, data.amount, ["physical", "magic", "fixed", "heal"].includes(data.kind) ? data.kind : "magic"); return; }
+    if (data.method == "applyDamage") { applyDamageToTokenIds(data.targetTokens, data.amount, ["physical", "magic", "fixed", "heal"].includes(data.kind) ? data.kind : "magic", data.partPicks ?? {}); return; }
     if (data.method == "revealWeakness") {
       const a = canvas.tokens.get(data.targetToken)?.actor; if (!a) return;
       const upd = knowledgeUpdates(data.total, a.system?.sb); if (Object.keys(upd).length) a.update(upd);

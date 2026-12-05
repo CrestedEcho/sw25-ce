@@ -1767,7 +1767,12 @@
       "mr": "Restore MP",
       "mrTip": "Restore: adds this amount to the target's MP (up to max). Not damage.",
       "ApplyDamage": "Apply damage {n}",
-      "ApplyDamageTip": "Physical damage: the target's Defense is subtracted. Applies to the tokens you have selected (or targeted, if none are selected) when you click."
+      "ApplyDamageTip": "Physical damage: the target's Defense is subtracted. Applies to the tokens you have selected (or targeted, if none are selected) when you click.",
+      "AllParts": "All parts",
+      "PartPickTip": "Which part this applies to",
+      "AppliedPublicDamage": "{name}: damage applied",
+      "AppliedPublicHeal": "{name}: healed",
+      "AppliedGm": "{name}: {sign}{amount} → {pool} {after}"
     },
     "AttackCard": {
       "Card": "Attack card",
