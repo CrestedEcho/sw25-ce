@@ -1,3 +1,4 @@
+import { canSeePartHp } from "./part-pick.mjs";
 /**
  * sw25-ce: Token bar attributes & multi-part HP/MP bar layout (PURE, unit-tested).
  *
@@ -144,7 +145,20 @@ export function statBlockBarUpdate(actor, attribute, value, isDelta = false) {
  *  1. All HP bars first (one per part, in stat-block order)
  *  2. All MP bars below them (only for parts with max MP > 0)
  */
-export function buildMultiPartBars(actor) {
+/** Whether a given user should see MP bars on this actor's token (PCs always allowed; NPCs/monsters require GM, owner, or showEnemyMpBars). */
+export function shouldShowMpBars(actor, user, { showEnemyMpBars = false } = {}) {
+  if (!actor) return false;
+  if (actor.type !== "npc" && actor.type !== "monster") return true;
+  if (showEnemyMpBars) return true;
+  return canSeePartHp(user, actor);
+}
+
+/** True when a token bar attribute path points to an MP pool. */
+export function isMpAttribute(attr) {
+  return /(?:^|\.)mp$/.test(String(attr ?? "").trim());
+}
+
+export function buildMultiPartBars(actor, { includeMp = true } = {}) {
   if (!actor || (actor.type !== "npc" && actor.type !== "monster")) return null;
   const parts = actor.system?.sbView?.parts;
   if (!Array.isArray(parts) || parts.length < 2) return null;
@@ -172,7 +186,7 @@ export function buildMultiPartBars(actor) {
       disabled,
     });
 
-    if (mpMax > 0) {
+    if (includeMp && mpMax > 0) {
       mpBars.push({
         kind: "mp",
         index: i,

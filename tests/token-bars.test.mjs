@@ -10,6 +10,8 @@ import {
   buildMultiPartBars,
   barFillColor,
   TRACKABLE_ATTRIBUTES,
+  shouldShowMpBars,
+  isMpAttribute,
 } from "../module/rules/token-bars.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -133,4 +135,37 @@ test("TRACKABLE_ATTRIBUTES and system wiring are registered", () => {
   const actor = fs.readFileSync(path.join(root, "module/documents/actor.mjs"), "utf8");
   assert.match(actor, /syncStatBlockTokenBars\(/);
   assert.match(actor, /async modifyTokenAttribute\(/);
+});
+
+test("enemy MP bars are hidden from non-GM/non-owner players by default unless showEnemyMpBars is enabled", () => {
+  const gm = { isGM: true };
+  const player = { isGM: false };
+  const enemy = {
+    type: "monster",
+    isOwner: false,
+    system: {
+      sbView: {
+        parts: [
+          { name: "Front (Core)", isCore: true, hp: 40, hpValue: 30, mp: 20, mpValue: 15 },
+          { name: "Rear", isCore: false, hp: 30, hpValue: 30, mp: 10, mpValue: 10 },
+        ],
+      },
+    },
+  };
+  const pc = { type: "character", isOwner: false };
+
+  assert.equal(shouldShowMpBars(enemy, player), false, "player cannot see enemy MP bars by default");
+  assert.equal(shouldShowMpBars(enemy, gm), true, "GM sees enemy MP bars");
+  assert.equal(shouldShowMpBars({ ...enemy, testUserPermission: () => true }, player), true, "owner sees MP bars");
+  assert.equal(shouldShowMpBars(enemy, player, { showEnemyMpBars: true }), true, "world setting enables player MP bars");
+  assert.equal(shouldShowMpBars(pc, player), true, "PC MP bars are unaffected by enemy-MP toggle");
+
+  const playerBars = buildMultiPartBars(enemy, { includeMp: false });
+  assert.equal(playerBars.length, 2, "only HP bars shown when includeMp is false");
+  assert.ok(playerBars.every((b) => b.kind === "hp"));
+
+  assert.equal(isMpAttribute("mp"), true);
+  assert.equal(isMpAttribute("partBars.p1.mp"), true);
+  assert.equal(isMpAttribute("hp"), false);
+  assert.equal(isMpAttribute("partBars.p0.hp"), false);
 });

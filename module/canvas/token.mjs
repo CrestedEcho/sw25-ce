@@ -9,7 +9,7 @@
  * - Numbers are shown only to GMs and actor owners (canSeePartHp); players see fill ratios
  *   and DISABLED states without exact HP/MP figures.
  */
-import { buildMultiPartBars, barFillColor } from "../rules/token-bars.mjs";
+import { buildMultiPartBars, barFillColor, shouldShowMpBars, isMpAttribute } from "../rules/token-bars.mjs";
 import { canSeePartHp } from "../rules/part-pick.mjs";
 
 const BaseToken = foundry?.canvas?.placeables?.Token ?? globalThis.Token;
@@ -27,10 +27,19 @@ export class SW25Token extends BaseToken {
       return;
     }
 
-    const entries = buildMultiPartBars(actor);
+    let showEnemyMpBars = false;
+    try { showEnemyMpBars = !!game.settings?.get?.(game.system?.id ?? "sw25-ce", "showEnemyMpBars"); } catch { /* setting not yet registered */ }
+    const includeMp = shouldShowMpBars(actor, game.user, { showEnemyMpBars });
+
+    const entries = buildMultiPartBars(actor, { includeMp });
     if (!entries) {
       this._clearMultiPartBars();
-      return super.drawBars();
+      const res = super.drawBars();
+      if (!includeMp && this.bars) {
+        if (isMpAttribute(this.document?.bar1?.attribute)) this.bars.bar1?.clear?.();
+        if (isMpAttribute(this.document?.bar2?.attribute)) this.bars.bar2?.clear?.();
+      }
+      return res;
     }
 
     if (!this.bars) return super.drawBars();

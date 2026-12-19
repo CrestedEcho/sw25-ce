@@ -184,6 +184,19 @@ Hooks.once("init", function () {
     onChange: () => setTimeout(() => sw25RerenderSheets(), 0),
   });
 
+  game.settings.register(game.system.id, "showEnemyMpBars", {
+    name: "Show Enemy MP Bars to Players",
+    hint: "When off (default), enemy/NPC MP token bars are hidden from non-GMs and non-owners so players do not see enemy MP pools.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => {
+      if (!globalThis.canvas?.ready) return;
+      for (const t of canvas.tokens?.placeables ?? []) t.drawBars?.();
+    },
+  });
+
   game.settings.register(game.system.id, "targetPriority", {
     name: "Damage Apply Target Priority",
     hint: "Choose whether Apply buttons prefer currently selected tokens (default) or targeted tokens first.",
