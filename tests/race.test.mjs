@@ -155,3 +155,59 @@ test("race appearance: portraits optional, default paths, missing files hidden",
   const card = fs.readFileSync(new URL("../templates/actor/parts/actor-ce7-feats.hbs", import.meta.url), "utf8");
   assert.ok(!card.includes("raceInfo.portraits") && !card.includes("raceInfo.appearance"));
 });
+
+test("race startingItems: auto-added on drop, replaced on swap, removed on delete, and excluded from racial-ability list", async () => {
+  const angel = {
+    id: "rMA", type: "race", name: "Magitech Angel",
+    system: {
+      dice: { dex: "2d", agi: "2d", str: "2d", vit: "2d", int: "2d", mnd: "2d" },
+      abilities: [{ uuid: "Item.dv", name: "Darkvision", level: 1 }],
+      enhanced: [],
+      startingItems: [
+        { uuid: "Compendium.sw25-compendium.sw-items.Item.spear1", name: "Magitech Angel Spear" },
+        { uuid: "Compendium.sw25-compendium.sw-items.Item.missing99", name: "Nonexistent Relic" },
+      ],
+    },
+  };
+  const spearDoc = { _id: "spear1", name: "Magitech Angel Spear", type: "weapon", system: { price: 0 } };
+  const localResolve = async (u) => {
+    if (u === "Compendium.sw25-compendium.sw-items.Item.spear1") return { toObject: () => JSON.parse(JSON.stringify(spearDoc)) };
+    return resolve(u);
+  };
+  const a = fakeActor();
+  a.items.push({ id: "mySword", name: "Shortsword", type: "weapon", system: {} });
+  a.items.push({ ...angel });
+  const count = await R.applyRace(a, angel, { resolve: localResolve, gameRef: { packs: [], items: [] } });
+  assert.equal(count, 2, "1 racial ability + 1 resolved starting item (missing item skipped)");
+  const spear = a.items.find((i) => i.name === "Magitech Angel Spear");
+  assert.ok(spear, "starting item added to actor");
+  assert.equal(spear.type, "weapon");
+  assert.equal(R.raceOf(spear), "rMA");
+  assert.equal(R.isRaceStartingItem(spear), true);
+  assert.ok(!a.items.some((i) => i.name === "Nonexistent Relic"), "unresolved starting item not created as broken placeholder");
+
+  // Swapping to Human cleans up Magitech Angel starting items but keeps hand-added items
+  a.items.push({ ...human });
+  await R.applyRace(a, human, { resolve: localResolve, gameRef: { packs: [], items: [] } });
+  assert.ok(!a.items.some((i) => i.name === "Magitech Angel Spear"), "old race starting item removed on swap");
+  assert.ok(a.items.some((i) => i.id === "mySword"), "hand-added weapon kept");
+
+  // Fallback lookup across Item packs when UUID pack prefix changed
+  const fallbackPack = {
+    documentName: "Item",
+    metadata: { name: "sw-items" },
+    async getDocument(id) { return id === "core1" ? { toObject: () => ({ _id: "core1", name: "Diablo Core", type: "item", system: {} }) } : null; },
+    async getIndex() { return [{ _id: "core1", name: "Diablo Core", type: "item" }]; },
+  };
+  const found = await R.resolveStartingItem(
+    { uuid: "Compendium.world.sw-items.Item.core1", name: "Diablo Core" },
+    { resolve: async () => null, gameRef: { packs: [fallbackPack], items: [] } },
+  );
+  assert.equal(found?.name, "Diablo Core");
+
+  // Schema & equipcard wiring
+  const t = JSON.parse(rd("template.json"));
+  assert.deepEqual(t.Item.race.startingItems, []);
+  const eq = rd("module/ce7/equipcard.mjs");
+  assert.ok(eq.includes("!isRaceStartingItem(i)"));
+});

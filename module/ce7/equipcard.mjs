@@ -1,4 +1,4 @@
-import { raceOf, raceLevelOf, raceCardActive } from "../rules/race.mjs";
+import { raceOf, raceLevelOf, raceCardActive, isRaceStartingItem } from "../rules/race.mjs";
 import { toggleBeltSlot, usesOf, consumePlan, hasFormula, slotsArray, isConsumable, isLimited, sanitizeBelt, beltPickList, assignBeltSlot, stackLabel } from "./belt-logic.mjs";
 /**
  * sw25-ce 3.0.0-ce.7 — Equipment Card, Combat-tab Feats / Consumables Belt,
@@ -172,7 +172,7 @@ export function prepareCe7Context(sheet, context) {
     slots: fslots,
     auto: feats.filter((f) => f.system.featSource === "auto").map(mini),
     // ce.21 F1: racial cards (incl. any a race added); enhanced ones show their level and stay inactive until it.
-    racial: actor.items.filter((i) => i.type === "raceability" || raceOf(i)).map((i) => {
+    racial: actor.items.filter((i) => i.type === "raceability" || (raceOf(i) && !isRaceStartingItem(i))).map((i) => {
       const lv = raceLevelOf(i);
       return { ...mini(i), raceLevel: lv > 1 ? lv : 0, inactive: !raceCardActive(i, adv) };
     }),

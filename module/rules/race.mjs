@@ -25,6 +25,14 @@ export function raceLinks(sys = {}) {
   return [...norm(sys.abilities, 1), ...norm(sys.enhanced, 6)];
 }
 
+/** Starting gear/items granted by a race on drop (e.g. Diablo Core, Eye of Stone, Magitech Angel gear). */
+export function raceStartingItems(sys = {}) {
+  const list = Array.isArray(sys?.startingItems) ? sys.startingItems : Object.values(sys?.startingItems ?? {});
+  return list
+    .filter((e) => e && (e.uuid || e.name))
+    .map((e) => ({ uuid: String(e.uuid ?? "").trim(), name: String(e.name ?? "").trim() }));
+}
+
 /** Actor update for a race drop: name and dice formulas only (scores are never touched). */
 export function raceActorUpdate(race) {
   const u = { "system.race": race?.name ?? "" };
@@ -53,6 +61,17 @@ export function raceCardData(src, link, raceId, raceName) {
 
 export const raceOf = (item) => item?.flags?.[FLAG]?.fromRace ?? item?.getFlag?.(FLAG, "fromRace") ?? null;
 export const raceLevelOf = (item) => Number(item?.flags?.[FLAG]?.raceLevel ?? item?.getFlag?.(FLAG, "raceLevel")) || 1;
+export const isRaceStartingItem = (item) => Boolean(item?.flags?.[FLAG]?.raceStartingItem ?? item?.getFlag?.(FLAG, "raceStartingItem"));
+
+/** Item data for one starting item granted by a race. Returns null if the source item could not be resolved. */
+export function raceStartingItemData(src, link, raceId) {
+  if (!src) return null;
+  const base = JSON.parse(JSON.stringify(src));
+  delete base._id;
+  base.flags ??= {};
+  base.flags[FLAG] = { ...(base.flags[FLAG] ?? {}), fromRace: raceId, raceStartingItem: true, ...(link?.uuid ? { raceLink: link.uuid } : {}) };
+  return base;
+}
 /** Ids of cards a given race added. */
 export function raceCardIds(items, raceId) {
   return [...(items ?? [])].filter((i) => raceId && raceOf(i) === raceId).map((i) => i.id ?? i._id);
@@ -115,6 +134,52 @@ export async function resolveRaceLink(link, raceName = "", { resolve = (u) => gl
   return null;
 }
 
+/**
+ * Resolve a race startingItem link by UUID, falling back to Item compendiums (matching pack name first, then any Item pack)
+ * and world items by ID or exact name so starting gear survives pack renames.
+ */
+export async function resolveStartingItem(link, { resolve = (u) => globalThis.fromUuid?.(u), gameRef = globalThis.game } = {}) {
+  if (link?.uuid) {
+    try {
+      const doc = await resolve(link.uuid);
+      if (doc) return doc.toObject?.() ?? doc;
+    } catch { /* fall through to pack/name lookup */ }
+  }
+  const m = /^Compendium\.[^.]+\.([^.]+)\.Item\.([^.]+)$/.exec(String(link?.uuid ?? ""));
+  const wantPack = m?.[1]?.toLowerCase() ?? "";
+  const wantId = m?.[2] ?? "";
+  const wantName = String(link?.name ?? "").trim().toLowerCase();
+
+  const packs = [...(gameRef?.packs ?? [])].filter((pk) => pk?.documentName === "Item");
+  const ranked = [
+    ...packs.filter((pk) => wantPack && String(pk.metadata?.name ?? "").toLowerCase() === wantPack),
+    ...packs.filter((pk) => !wantPack || String(pk.metadata?.name ?? "").toLowerCase() !== wantPack),
+  ];
+
+  for (const pk of ranked) {
+    try {
+      if (wantId) {
+        const byId = await pk.getDocument?.(wantId);
+        if (byId) return byId.toObject?.() ?? byId;
+      }
+      if (wantName) {
+        const idx = (await pk.getIndex?.({ fields: ["type"] })) ?? pk.index ?? [];
+        const pick = [...idx].find((e) => String(e?.name ?? "").trim().toLowerCase() === wantName);
+        if (pick?._id) {
+          const doc = await pk.getDocument?.(pick._id);
+          if (doc) return doc.toObject?.() ?? doc;
+        }
+      }
+    } catch { /* keep searching */ }
+  }
+
+  if (wantName && gameRef?.items) {
+    const pick = [...gameRef.items].find((i) => String(i?.name ?? "").trim().toLowerCase() === wantName);
+    if (pick) return pick.toObject?.() ?? pick;
+  }
+  return null;
+}
+
 /** Apply a race that is now owned by `actor`: replace any other race (and its cards), set name + dice, add cards. */
 export async function applyRace(actor, race, { resolve = (u) => globalThis.fromUuid?.(u), gameRef = globalThis.game } = {}) {
   const others = actor.items.filter((i) => i.type === "race" && i.id !== race.id);
@@ -125,6 +190,12 @@ export async function applyRace(actor, race, { resolve = (u) => globalThis.fromU
   for (const link of raceLinks(race.system)) {
     const src = await resolveRaceLink(link, race.name, { resolve, gameRef });
     cards.push(raceCardData(src, link, race.id, race.name));
+  }
+  for (const entry of raceStartingItems(race.system)) {
+    const src = await resolveStartingItem(entry, { resolve, gameRef });
+    const data = raceStartingItemData(src, entry, race.id);
+    if (data) cards.push(data);
+    else console.warn?.(`sw25-ce | race starting item not found: ${entry.name || entry.uuid}`);
   }
   if (cards.length) await actor.createEmbeddedDocuments("Item", cards, { sw25RaceCards: true });
   return cards.length;
@@ -172,6 +243,7 @@ export function raceSheetData(sys = {}) {
     raceDice: ABIL_KEYS.map((key) => ({ key, letter: ABIL_LETTERS[key], label: labels[key], value: sys.dice?.[key] ?? "" })),
     raceAbilities: list(sys.abilities),
     raceEnhanced: list(sys.enhanced),
+    raceStartingItems: list(sys.startingItems),
     racePortraits: racePortraits(sys),
   };
 }
