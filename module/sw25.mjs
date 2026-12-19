@@ -20,6 +20,8 @@ import { registerSkillCardHooks } from "./rules/sb-skill.mjs";
 import { SW25Item } from "./documents/item.mjs";
 import { SW25ActiveEffect } from "./documents/active-effect.mjs";
 import { SW25Combat } from "./documents/combat.mjs";
+import { SW25Token, refreshTokensForActor } from "./canvas/token.mjs";
+import { TRACKABLE_ATTRIBUTES } from "./rules/token-bars.mjs";
 // Import sheet classes.
 import { SW25ActorSheet } from "./sheets/actor-sheet.mjs";
 import { SW25StatBlockSheet } from "./sheets/statblock-sheet.mjs";
@@ -127,6 +129,8 @@ Hooks.once("init", function () {
   CONFIG.Item.documentClass = SW25Item;
   CONFIG.ActiveEffect.documentClass = SW25ActiveEffect;
   CONFIG.Combat.documentClass = SW25Combat;
+  CONFIG.Token.objectClass = SW25Token;
+  CONFIG.Actor.trackableAttributes = TRACKABLE_ATTRIBUTES;
 
   // Active Effects are never copied to the Actor,
   // but will still apply to the Actor from within the Item
@@ -1393,3 +1397,13 @@ function rollItemMacro(itemUuid) {
     item.roll();
   });
 }
+
+// Redraw multi-part token bars whenever stat-block parts change (including non-core parts & unlinked tokens)
+Hooks.on("updateActor", (actor, change) => {
+  if (change?.system?.sb) refreshTokensForActor(actor);
+});
+Hooks.on("updateActorDelta", (delta, change) => {
+  if (!change?.system?.sb) return;
+  const obj = delta?.parent?.object;
+  if (typeof obj?.drawBars === "function") obj.drawBars();
+});

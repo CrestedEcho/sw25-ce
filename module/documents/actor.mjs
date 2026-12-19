@@ -9,6 +9,7 @@ import { prepareStatBlock } from "../rules/statblock.mjs";
 import { bestClass, EVASION_CLASSES } from "../rules/class-pick.mjs";
 import { schoolSkillName, SCHOOLS as MAGIC_SCHOOL_CODES } from "../rules/school-class.mjs";
 import { pcWeaponBattle } from "../rules/weapon-battle.mjs";
+import { syncStatBlockTokenBars, statBlockBarUpdate } from "../rules/token-bars.mjs";
 /**
  * Extend the base Actor document by defining a custom roll data structure which is ideal for the Simple system.
  * @extends {Actor}
@@ -61,6 +62,8 @@ export class SW25Actor extends Actor {
     this._prepareCharacterData(actorData);
     this._prepareNpcData(actorData);
     this._prepareMonsterData(actorData);
+    // Mirror stat-block HP/MP (and ensure numeric PC HP/MP) for Foundry token bars & Token Configuration
+    syncStatBlockTokenBars(actorData.type, systemData);
   }
   /**
    * Prepare Character type specific data
@@ -1346,6 +1349,17 @@ export class SW25Actor extends Actor {
     });
 
     return modParams;
+  }
+
+  /**
+   * Route Token HUD / bar edits on stat-block monsters & NPCs back to system.sb.parts.
+   * Characters and non-statblock attributes fall back to Foundry's default behavior.
+   * @override
+   */
+  async modifyTokenAttribute(attribute, value, isDelta = false, isBar = true) {
+    const patch = statBlockBarUpdate(this, attribute, value, isDelta);
+    if (patch) return this.update(patch);
+    return super.modifyTokenAttribute(attribute, value, isDelta, isBar);
   }
 }
 
