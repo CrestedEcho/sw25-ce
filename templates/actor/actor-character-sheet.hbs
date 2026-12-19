@@ -43,12 +43,17 @@
       </div>
       <div class="bars">
         {{#unless system.toFellow}}
-        <div class="bar hp" data-tooltip="{{localize 'SW25.V2.Tip.HP'}}">
+        <div class="bar hp{{#if deathCheck.show}} downed{{/if}}" data-tooltip="{{localize 'SW25.V2.Tip.HP'}}">
           <i style="width:{{sw25pct system.hp.value system.hp.max}}%"></i>
           <span><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/hp.svg)"></span> {{localize "SW25.V2.HP"}}
           {{#if system.isEdit}}{{system.hp.max}} + <input type="number" name="system.hp.hpmod" value="{{system.hp.hpmod}}" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.Tip.MaxMod'}}"/>
           {{else}}<input type="number" name="system.hp.value" value="{{system.hp.value}}" data-dtype="Number"/> / {{system.hp.max}}{{/if}}</span>
         </div>
+        {{#if deathCheck.show}}
+        <a class="sw-death-check" data-tooltip="{{localize 'SW25.V2.DeathCheck.Tip'}}">
+          <i class="fa-solid fa-skull"></i> {{localize "SW25.V2.DeathCheck.Button"}} (TN {{deathCheck.tn}})
+        </a>
+        {{/if}}
         {{/unless}}
         <div class="bar mp" data-tooltip="{{localize 'SW25.V2.Tip.MP'}}">
           <i style="width:{{sw25pct system.mp.value system.mp.max}}%"></i>

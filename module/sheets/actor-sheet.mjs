@@ -29,6 +29,7 @@ import * as RACE from "../rules/race.mjs";
 import { buildClassCard } from "../rules/class-card.mjs";
 import { skillCheckModel, initiativeModel, bindSkillCheckListeners } from "./skill-check-ui.mjs";
 import { bindRestListeners } from "./rest-ui.mjs";
+import { deathCheckState, rollDeathCheck } from "../rules/death-check.mjs";
 import { sessionContext, bindSessionListeners } from "./session-ui.mjs";
 import { gripSwapUpdate } from "../rules/weapon-grip.mjs";
 import { SHEET_SCROLL_SELECTORS, captureScroll, restoreScroll, hasScroll } from "./scroll-keep.mjs";
@@ -800,6 +801,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     context.otherSpells = otherSpells;
     // ce.21 F1: race item (text notes) and creation dice (players roll them; never auto-rolled).
     const raceItem = this.actor.items.find((i) => i.type === "race");
+    context.deathCheck = deathCheckState(this.actor);
     context.raceInfo = raceItem ? { id: raceItem.id, name: raceItem.name, img: raceItem.img, languages: raceItem.system.languages ?? "", restricted: raceItem.system.restricted ?? "",
       portraits: RACE.racePortraits(raceItem.system), appearance: String(raceItem.system.appearance ?? "").trim(), description: String(raceItem.system.description ?? "").trim() } : null;   // enriched in getData
     if (context.raceInfo) context.raceInfo.hasAppearance = !!(context.raceInfo.appearance || context.raceInfo.portraits.length);
@@ -901,6 +903,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     // ce.25: Sleep 3h / 6h, Soulscars +/-, Session Notes tab, 1H/2H stance switch, quick-feat "more" link
     if (this.actor.type === "character") {
       bindRestListeners(this, html);
+      html.on("click", ".sw-death-check", (ev) => { ev.preventDefault(); rollDeathCheck(this.actor); });
       bindSessionListeners(this, html);
       html.on("click", ".sw-stance-opt", (ev) => {
         ev.preventDefault(); ev.stopPropagation();

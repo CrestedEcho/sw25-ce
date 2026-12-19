@@ -1603,6 +1603,10 @@
         "MoveParty": "Move to Party",
         "MoveEnemies": "Move to Enemies",
         "BackToToken": "Back to token side"
+      },
+      "DeathCheck": {
+        "Button": "Death Check",
+        "Tip": "Roll 2d6 + Fortitude vs TN = |HP| (SW2.5 Death Check)"
       }
     },
     "EquipCard": {
