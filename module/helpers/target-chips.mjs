@@ -31,9 +31,11 @@ export const NO_TOKENS_MSG = "Select tokens on the map first";
  */
 export function resolveTargetTokens(g = globalThis.game, c = globalThis.canvas) {
   const controlled = [...(c?.tokens?.controlled ?? [])];
-  if (controlled.length) return controlled;
   const targets = [...(g?.user?.targets ?? [])];
-  return targets;
+  let priority = "selected";
+  try { priority = g?.settings?.get?.(g?.system?.id ?? "sw25-ce", "targetPriority") || "selected"; } catch { /* setting not registered in tests */ }
+  if (priority === "targeted") return targets.length ? targets : controlled;
+  return controlled.length ? controlled : targets;
 }
 
 /** Same as resolveTargetTokens, but warns when nothing is selected or targeted. */

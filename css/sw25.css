@@ -2725,6 +2725,16 @@ body, .sw25cs__body__sidebar {
 
 .sw25item .header__subtitle {
   grid-area: subtitle;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sw25item .header__subtitle--overview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sw25item .header__activate {

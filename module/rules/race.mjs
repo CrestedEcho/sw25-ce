@@ -62,16 +62,68 @@ export function raceCardActive(item, adv) {
   return raceLevelOf(item) <= Math.max(1, Number(adv) || 0);
 }
 
+/**
+ * Fallback resolver for a racial ability link when its stored UUID fails to resolve
+ * (e.g. pack moved from `sw25-ce` to `sw25-ce-content` or a world compendium).
+ * Checks matching Item compendiums by document ID first, then by name (+ race), then world items.
+ */
+export async function resolveRaceLink(link, raceName = "", { resolve = (u) => globalThis.fromUuid?.(u), gameRef = globalThis.game } = {}) {
+  if (link?.uuid) {
+    try {
+      const doc = await resolve(link.uuid);
+      if (doc) return doc.toObject?.() ?? doc;
+    } catch { /* fall through to pack/name lookup */ }
+  }
+  const m = /^Compendium\.[^.]+\.([^.]+)\.Item\.([^.]+)$/.exec(String(link?.uuid ?? ""));
+  const wantPack = m?.[1]?.toLowerCase() ?? "";
+  const wantId = m?.[2] ?? "";
+  const wantName = String(link?.name ?? "").trim().toLowerCase();
+  const wantRace = String(raceName ?? "").trim().toLowerCase();
+
+  const packs = [...(gameRef?.packs ?? [])].filter((pk) => pk?.documentName === "Item");
+  // Prioritize packs whose name matches the UUID's pack name, then any pack with "race" in its id/name
+  const ranked = [
+    ...packs.filter((pk) => wantPack && String(pk.metadata?.name ?? "").toLowerCase() === wantPack),
+    ...packs.filter((pk) => (!wantPack || String(pk.metadata?.name ?? "").toLowerCase() !== wantPack) && /race/i.test(`${pk.collection ?? ""} ${pk.metadata?.name ?? ""}`)),
+  ];
+
+  for (const pk of ranked) {
+    try {
+      if (wantId) {
+        const byId = await pk.getDocument?.(wantId);
+        if (byId) return byId.toObject?.() ?? byId;
+      }
+      if (wantName) {
+        const idx = (await pk.getIndex?.({ fields: ["type", "system.race"] })) ?? pk.index ?? [];
+        const entries = [...idx].filter((e) => String(e?.name ?? "").trim().toLowerCase() === wantName);
+        const pick = entries.find((e) => wantRace && String(e?.system?.race ?? "").trim().toLowerCase() === wantRace)
+          ?? entries.find((e) => e?.type === "raceability")
+          ?? entries[0];
+        if (pick?._id) {
+          const doc = await pk.getDocument?.(pick._id);
+          if (doc) return doc.toObject?.() ?? doc;
+        }
+      }
+    } catch { /* keep searching */ }
+  }
+
+  if (wantName && gameRef?.items) {
+    const items = [...gameRef.items].filter((i) => i?.type === "raceability" && String(i.name ?? "").trim().toLowerCase() === wantName);
+    const pick = items.find((i) => wantRace && String(i.system?.race ?? "").trim().toLowerCase() === wantRace) ?? items[0];
+    if (pick) return pick.toObject?.() ?? pick;
+  }
+  return null;
+}
+
 /** Apply a race that is now owned by `actor`: replace any other race (and its cards), set name + dice, add cards. */
-export async function applyRace(actor, race, { resolve = (u) => globalThis.fromUuid?.(u) } = {}) {
+export async function applyRace(actor, race, { resolve = (u) => globalThis.fromUuid?.(u), gameRef = globalThis.game } = {}) {
   const others = actor.items.filter((i) => i.type === "race" && i.id !== race.id);
   const del = [...others.map((o) => o.id), ...others.flatMap((o) => raceCardIds(actor.items, o.id)), ...raceCardIds(actor.items, race.id)];
   if (del.length) await actor.deleteEmbeddedDocuments("Item", del, { sw25RaceSwap: true });
   await actor.update(raceActorUpdate(race));
   const cards = [];
   for (const link of raceLinks(race.system)) {
-    let src = null;
-    if (link.uuid) { try { src = (await resolve(link.uuid))?.toObject?.() ?? null; } catch { src = null; } }
+    const src = await resolveRaceLink(link, race.name, { resolve, gameRef });
     cards.push(raceCardData(src, link, race.id, race.name));
   }
   if (cards.length) await actor.createEmbeddedDocuments("Item", cards, { sw25RaceCards: true });

@@ -184,6 +184,19 @@ Hooks.once("init", function () {
     onChange: () => setTimeout(() => sw25RerenderSheets(), 0),
   });
 
+  game.settings.register(game.system.id, "targetPriority", {
+    name: "Damage Apply Target Priority",
+    hint: "Choose whether Apply buttons prefer currently selected tokens (default) or targeted tokens first.",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: {
+      selected: "Selected tokens first (default)",
+      targeted: "Targeted tokens first",
+    },
+    default: "selected",
+  });
+
   game.settings.register(game.system.id, "debugDrops", {
     name: "SW25.V2.SettingDebugDrops",
     hint: "SW25.V2.SettingDebugDropsHint",
