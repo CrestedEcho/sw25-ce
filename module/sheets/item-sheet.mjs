@@ -65,7 +65,7 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
     }
   }
 
-  _sw25GetData(options) {
+  async _sw25GetData(options) {
     // Retrieve base data structure.
     const context = super.getData();
 
@@ -354,6 +354,18 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
 
     // Retrieve the roll data for TinyMCE editors.
     context.rollData = this.item.getRollData();
+
+    // Enrich HTML descriptions/appearance so @UUID[...] links and inline rolls render as links instead of raw text
+    const TE = foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
+    if (TE?.enrichHTML) {
+      const enrichOpts = { secrets: this.item.isOwner, async: true, relativeTo: this.item, rollData: context.rollData };
+      if (typeof context.system?.description === "string" && context.system.description) {
+        try { context.system.description = await TE.enrichHTML(context.system.description, enrichOpts); } catch { /* keep raw */ }
+      }
+      if (typeof context.system?.appearance === "string" && context.system.appearance) {
+        try { context.system.appearance = await TE.enrichHTML(context.system.appearance, enrichOpts); } catch { /* keep raw */ }
+      }
+    }
 
     // Prepare active effects for easier access
     context.effects = prepareActiveEffectCategories(this.item.effects);

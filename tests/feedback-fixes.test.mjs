@@ -88,3 +88,11 @@ test("item sheet header subtitle overview is line-clamped in CSS", () => {
   const css = fs.readFileSync(path.join(root, "css/sw25.css"), "utf8");
   assert.match(css, /\.sw25item\s+\.header__subtitle--overview\s*\{[^}]*-webkit-line-clamp:\s*2/);
 });
+
+test("SW25ItemSheet enriches system.description and system.appearance with TextEditor.enrichHTML", () => {
+  const src = fs.readFileSync(new URL("../module/sheets/item-sheet.mjs", import.meta.url), "utf8");
+  assert.match(src, /async _sw25GetData\(options\)/);
+  assert.match(src, /TextEditor\?\.implementation/);
+  assert.match(src, /context\.system\.description = await TE\.enrichHTML/);
+  assert.match(src, /context\.system\.appearance = await TE\.enrichHTML/);
+});
