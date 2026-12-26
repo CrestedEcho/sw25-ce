@@ -699,7 +699,17 @@
       "Raceability": {},
       "Language": {
         "Conversation": "Speak",
-        "Reading": "Read"
+        "Reading": "Read",
+        "AddLanguage": "Add language",
+        "Preset": "Language",
+        "ChoosePreset": "Choose a language…",
+        "CustomName": "Name (including custom)",
+        "CustomHint": "Type a language or dialect",
+        "Proficiency": "Proficiency",
+        "ChoiceHint": "Choose or type the language's name. Select spoken and/or reading (read/write) proficiency. This does not automatically grant permissions or check class eligibility.",
+        "MissingName": "Enter a language name.",
+        "MissingProficiency": "Select at least one proficiency.",
+        "AlreadyKnown": "This language is already listed. Use the Speak and Read controls in its row to change its proficiency."
       },
       "Otherfeature": {
         "Type": "Feature Type"
@@ -1242,6 +1252,7 @@
       "MppMod": "Magic defense",
       "MoveMod": "Movement Mod",
       "LootMod": "Loot roll",
+      "RollLoot": "Roll Loot",
       "ColorHint": "Custom colours apply to the classic layout only; the new layout follows the Sheet theme setting.",
       "Tip": {
         "AbDex": "Dexterity — bonus (score ÷ 6, rounded down) adds to Accuracy and to Dexterity-based class checks (e.g. Scout lock-picking, Ranger first aid).",
@@ -1286,7 +1297,8 @@
         "PpMod": "Bonus to Defense.",
         "MppMod": "Bonus to magic damage reduction.",
         "MoveMod": "Bonus to Movement.",
-        "LootMod": "Bonus to loot rolls."
+        "LootMod": "Bonus to loot rolls.",
+        "RollLoot": "Roll 2d6 plus your total loot bonus, without selecting a target or consulting a loot table."
       },
       "NeedWeapon": "Select a weapon first",
       "SettingDebugDrops": "Debug drag & drop",

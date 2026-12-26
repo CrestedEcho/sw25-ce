@@ -1,3 +1,4 @@
+import { dispatchItemEffects, applyItemEffectCopies, itemEffectTemplates, currentEffectClock, sourceForItem } from "../rules/item-effect-transfer.mjs";
 import { nonCombatFeats } from "../rules/noncombat.mjs";
 import {
   onManageActiveEffect,
@@ -5,7 +6,7 @@ import {
 } from "../helpers/effects.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
 import { mpCost, hpCost } from "../helpers/mpcost.mjs";
-import { lootRoll } from "../helpers/lootroll.mjs";
+import { lootRoll, lootRollBonus, rollPlainLoot } from "../helpers/lootroll.mjs";
 import { growthCheck } from "../helpers/growthcheck.mjs";
 import { actionRoll } from "../helpers/actionroll.mjs";
 import { targetRollDialog } from "../helpers/dialogs.mjs";
@@ -30,6 +31,7 @@ import { buildClassCard } from "../rules/class-card.mjs";
 import { classGivesCheck } from "../rules/class-pick.mjs";
 import { skillCheckModel, initiativeModel, bindSkillCheckListeners } from "./skill-check-ui.mjs";
 import { bindRestListeners } from "./rest-ui.mjs";
+import { addLanguage } from "./language-ui.mjs";
 import { deathCheckState, rollDeathCheck } from "../rules/death-check.mjs";
 import { sessionContext, bindSessionListeners } from "./session-ui.mjs";
 import { gripSwapUpdate } from "../rules/weapon-grip.mjs";
@@ -849,6 +851,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       try { context.skillChecks = skillCheckModel(this.actor); } catch (e) { console.warn("sw25 | skill checks", e); context.skillChecks = null; }
       try { context.initiativeInfo = initiativeModel(this.actor); } catch (e) { console.warn("sw25 | initiative", e); context.initiativeInfo = null; }
       context.checkItems = checks;
+      context.lootRollBonus = lootRollBonus(this.actor.system);
       // ce.25: modifier "why" notes, Session Notes tab
       context.modWhy = this.actor.flags?.["sw25-ce"]?.modWhy ?? {};
       try { context.sessions = sessionContext(this); } catch (e) { console.warn("sw25 | sessions", e); context.sessions = null; }
@@ -910,6 +913,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     // ce.25: Sleep 3h / 6h, Soulscars +/-, Session Notes tab, 1H/2H stance switch, quick-feat "more" link
     if (this.actor.type === "character") {
       bindRestListeners(this, html);
+      html.on("click", ".sw25-plain-loot", (ev) => { ev.preventDefault(); return rollPlainLoot(this.actor); });
       html.on("click", ".sw-death-check", (ev) => { ev.preventDefault(); rollDeathCheck(this.actor); });
       bindSessionListeners(this, html);
       html.on("click", ".sw-stance-opt", (ev) => {
@@ -1096,6 +1100,8 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     const header = event.currentTarget;
     // Get the type of item to create.
     const type = header.dataset.type;
+    // Languages need a name and a mode of proficiency rather than a placeholder.
+    if (type === "language" && this.actor.type === "character") return addLanguage(this.actor);
     // Grab any data associated with this control.
     const data = foundry.utils.duplicate(header.dataset);
     // Initialize a default name.
@@ -1620,105 +1626,20 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
 
   async _onApplyEffect(event) {
     event.preventDefault();
-    const changeItem = $(event.currentTarget);
-    const item = this.actor.items.get(
-      changeItem.parents(".item")[0].dataset.itemId
-    );
-    const orgActor = this.actor.name;
-    const orgId = this.actor._id;
-    const targetEffects = item.effects;
-    const targetActorName = [];
-    const transferEffectName = [];
-    const targetTokens = item.system.selfbuff ? new Set(game.user.targets) : new Set(resolveTargetTokensOrWarn());
-    if (!item.system.selfbuff && !targetTokens.size) return;
-
-    // Effect name stock for chat message
-    targetEffects.forEach((effect) => {
-      const effectName = effect.name;
-      transferEffectName.push({ effectName });
+    const item = this.actor.items.get($(event.currentTarget).parents(".item")[0]?.dataset.itemId);
+    if (!item) return;
+    const tokens=item.system.selfbuff?[]:resolveTargetTokensOrWarn();
+    if(!item.system.selfbuff&&!tokens.length)return;
+    const {actors,templates}=await dispatchItemEffects(item,this.actor,tokens);
+    if(!actors.length||!templates.length)return;
+    const esc=foundry.utils.escapeHTML;
+    const content=await foundry.applications.handlebars.renderTemplate("systems/sw25-ce/templates/roll/effect-apply.hbs",{
+      targetActorName:actors.map(a=>">>> "+esc(a.name)+"<br>").join(""),
+      transferEffectName:templates.map(e=>esc(e.name)+"<br>").join("")
     });
-
-    let targetTokenId = Array.from(targetTokens, (target) => target.id);
-
-    // Target Actor
-    let targetActors = [];
-    if (item.system.selfbuff) {
-      if (game.user.isGM) {
-        const actorName = this.actor.name;
-        targetActorName.push({ actorName });
-        targetActors.push(this.actor);
-      } else {
-        const actorName = this.actor.name;
-        targetActorName.push({ actorName });
-        targetTokenId = this.actor.token
-          ? this.actor.token.id
-          : [this.actor.getActiveTokens()[0]?.id];
-      }
-    } else {
-      targetedToken.forEach((token) => {
-        targetActors.push(token.actor);
-
-        // Actor name stock for chat message
-        const actorName = token.actor.name;
-        targetActorName.push({ actorName });
-      });
-      targetTokenId = Array.from(targetTokens, (target) => target.id);
-    }
-
-    if (game.user.isGM) {
-      targetActors.forEach((targetActor) => {
-        targetEffects.forEach((effect) => {
-          const transferEffect = foundry.utils.duplicate(effect);
-          transferEffect.disabled = false;
-          transferEffect.sourceName = orgActor;
-          transferEffect.flags = {
-            sw25: {
-              sourceName: orgActor,
-              sourceId: `Actor.${orgId}`,
-            },
-          };
-          targetActor.createEmbeddedDocuments("ActiveEffect", [transferEffect]);
-        });
-      });
-    } else {
-      game.socket.emit("system.sw25-ce", {
-        method: "applyEffect",
-        targetTokens: targetTokenId,
-        targetEffects: targetEffects,
-        orgActor: orgActor,
-        orgId: orgId,
-      });
-    }
-
-    // reset target
-    game.user.targets.forEach((target) => target.setTarget(false));
-
-    // Chat message
-    const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-    let label = game.i18n.localize("SW25.Effectslong");
-    let chatActorName = "";
-    let chatEffectName = "";
-
-    for (let i = 0; i < targetActorName.length; i++) {
-      chatActorName += ">>> " + targetActorName[i].actorName + "<br>";
-    }
-    for (let i = 0; i < transferEffectName.length; i++) {
-      chatEffectName += transferEffectName[i].effectName + "<br>";
-    }
-
-    let chatData = {
-      speaker: speaker,
-      flavor: label,
-    };
-    chatData.content = await foundry.applications.handlebars.renderTemplate(
-      "systems/sw25-ce/templates/roll/effect-apply.hbs",
-      {
-        targetActorName: chatActorName,
-        transferEffectName: chatEffectName,
-      }
-    );
-
-    ChatMessage.create(chatData);
+    // Keep self-buffs from clearing unrelated targets. Targeted apply retains the legacy deselect behavior.
+    if(!item.system.selfbuff)game.user.targets.forEach(t=>t.setTarget(false));
+    return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:game.i18n.localize("SW25.Effectslong"),content});
   }
 
   async _onMpCost(event) {
@@ -2545,32 +2466,13 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
               (target) => target.id
             );
 
-            if (game.user.isGM) {
-              selectedTokens.forEach((targetActor) => {
-                targetEffects.forEach((effect) => {
-                  const transferEffect = foundry.utils.duplicate(effect);
-                  transferEffect.disabled = false;
-                  transferEffect.sourceName = orgActor;
-                  transferEffect.flags = {
-                    sw25: {
-                      sourceName: orgActor,
-                      sourceId: `Actor.${orgId}`,
-                    },
-                  };
-                  targetActor.actor.createEmbeddedDocuments("ActiveEffect", [
-                    transferEffect,
-                  ]);
-                });
-              });
-            } else {
-              game.socket.emit("system.sw25-ce", {
-                method: "applyEffect",
-                targetTokens: targetTokenId,
-                targetEffects: targetEffects,
-                orgActor: orgActor,
-                orgId: orgId,
-              });
+            const source={...sourceForItem(item),actorName:orgActor,actorUuid:item.actor?.uuid??("Actor."+orgId)};
+            const templates=targetEffects?Array.from(targetEffects).map(e=>e?.toObject?.()??e):itemEffectTemplates(item);
+            if(game.user.isGM){
+              return applyItemEffectCopies(selectedTokens.map(t=>t.actor),templates,{...source,...currentEffectClock()});
             }
+            game.socket.emit("system.sw25-ce", {method:"applyEffect",targetTokens:targetTokenId,targetEffects:templates,orgActor,orgId,sourceItemUuid:source.itemUuid,sourceActorUuid:source.actorUuid});
+
           },
         },
         cancel: {

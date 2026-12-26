@@ -587,7 +587,17 @@
       },
       "Language": {
         "Conversation": "会話",
-        "Reading": "読文"
+        "Reading": "読文",
+        "AddLanguage": "言語を追加",
+        "Preset": "言語",
+        "ChoosePreset": "言語を選択…",
+        "CustomName": "言語名（独自の言語も可）",
+        "CustomHint": "言語または方言を入力",
+        "Proficiency": "習得区分",
+        "ChoiceHint": "言語名を選択または入力し、会話および／または読文（読み書き）の習得を選んでください。自動的な習得や技能条件の判定は行いません。",
+        "MissingName": "言語名を入力してください。",
+        "MissingProficiency": "習得区分を1つ以上選択してください。",
+        "AlreadyKnown": "この言語は既に登録されています。行の会話・読文欄で習得区分を変更できます。"
       },
       "Otherfeature": {
         "Type": "特技種別"

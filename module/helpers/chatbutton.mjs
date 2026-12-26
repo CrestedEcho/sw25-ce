@@ -1,6 +1,8 @@
+import { dispatchItemEffects } from "../rules/item-effect-transfer.mjs";
 // Chat button handler
 import { spellCostOptions } from "../rules/spell-ui.mjs";
 import { powerRoll } from "./powerroll.mjs";
+import { lootDiceFormula } from "./lootroll.mjs";
 import { mpCost, hpCost } from "./mpcost.mjs";
 import { targetRollDialog } from "../helpers/dialogs.mjs";
 import { DamageSupporter } from "../helpers/damagesupport.mjs";
@@ -1518,84 +1520,17 @@ export async function chatButton(chatMessage, buttonType) {
   }
 
   if (buttonType == "buttoneffect") {
-    const orgActor = actor.name;
-    const orgId = actor._id;
-    const targetEffects = item.effects;
-    const targetActorName = [];
-    const transferEffectName = [];
-    const targetTokens = resolveTargetTokensOrWarn();
-    if (!targetTokens.length) return;
-
-    // Target Actor
-    const targetActors = [];
-    targetTokens.forEach((token) => {
-      targetActors.push(token.actor);
-
-      // Actor name stock for chat message
-      const actorName = token.actor.name;
-      targetActorName.push({ actorName });
+    if(!actor||!item)return;
+    const tokens=item.system?.selfbuff?[]:resolveTargetTokensOrWarn();
+    if(!item.system?.selfbuff&&!tokens.length)return;
+    const {actors,templates}=await dispatchItemEffects(item,actor,tokens);
+    if(!actors.length||!templates.length)return;
+    const esc=foundry.utils.escapeHTML;
+    const content=await foundry.applications.handlebars.renderTemplate("systems/sw25-ce/templates/roll/effect-apply.hbs",{
+      targetActorName:actors.map(a=>">>> "+esc(a.name)+"<br>").join(""),
+      transferEffectName:templates.map(e=>esc(e.name)+"<br>").join("")
     });
-
-    // Effect name stock for chat message
-    targetEffects.forEach((effect) => {
-      const effectName = effect.name;
-      transferEffectName.push({ effectName });
-    });
-
-    // Apply
-    const targetTokenId = Array.from(targetTokens, (target) => target.id);
-    if (game.user.isGM) {
-      targetActors.forEach((targetActor) => {
-        targetEffects.forEach((effect) => {
-          const transferEffect = foundry.utils.duplicate(effect);
-          transferEffect.disabled = false;
-          transferEffect.sourceName = orgActor;
-          transferEffect.flags = {
-            sw25: {
-              sourceName: orgActor,
-              sourceId: `Actor.${orgId}`,
-            },
-          };
-          targetActor.createEmbeddedDocuments("ActiveEffect", [transferEffect]);
-        });
-      });
-    } else {
-      game.socket.emit("system.sw25-ce", {
-        method: "applyEffect",
-        targetTokens: targetTokenId,
-        targetEffects: targetEffects,
-        orgActor: orgActor,
-        orgId: orgId,
-      });
-    }
-
-
-    // Chat message
-    const speaker = ChatMessage.getSpeaker({ actor: actor });
-    let label = game.i18n.localize("SW25.Effectslong");
-    let chatActorName = "";
-    let chatEffectName = "";
-
-    for (let i = 0; i < targetActorName.length; i++) {
-      chatActorName += ">>> " + targetActorName[i].actorName + "<br>";
-    }
-    for (let i = 0; i < transferEffectName.length; i++) {
-      chatEffectName += transferEffectName[i].effectName + "<br>";
-    }
-
-    let chatData = {
-      speaker: speaker,
-      flavor: label,
-    };
-    chatData.content = await foundry.applications.handlebars.renderTemplate(
-      "systems/sw25-ce/templates/roll/effect-apply.hbs",
-      {
-        targetActorName: chatActorName,
-        transferEffectName: chatEffectName,
-      }
-    );
-
-    ChatMessage.create(chatData);
+    return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),flavor:game.i18n.localize("SW25.Effectslong"),content});
   }
 
   if (
@@ -1858,12 +1793,7 @@ export async function chatButton(chatMessage, buttonType) {
       " (" +
       game.i18n.localize("SW25.Monster.Loot") +
       ")";
-    let formula = "2d6";
-    // Characters: sheet modifier + Active Effects + feat/item rules (loot.bonus). Others: sheet + effects.
-    let lootmod = lootActor.system.lootbonus != null
-      ? Number(lootActor.system.lootbonus) || 0
-      : (Number(lootActor.system.lootmod) || 0) + (Number(lootActor.system.eflootmod) || 0);
-    if (lootmod && lootmod != 0) formula = formula + "+" + lootmod;
+    const formula = lootDiceFormula(lootActor.system);
 
     let roll = new Roll(formula, rollData);
     await roll.evaluate();

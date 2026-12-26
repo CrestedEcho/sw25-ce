@@ -124,6 +124,8 @@ This tab displays items in your possession, including equipment.
 
 #### Description Tab
 This tab displays language, other settings, notes, etc.
+
+**Languages:** use **Add language** to select a known Raxia language from the dropdown or type a name (including a regional dialect or homebrew language). Choose Speak and/or Read (read/write). This creates the normal language item, with the same proficiencies used by Polyglot. Existing languages keep their original names; use their Speak/Read checkboxes or item sheet to edit them. The picker does not enforce race or class language restrictions, so check starting and learned languages against the rules as usual.
 - Language column (upper left)
   - Languages can be created, edited, and deleted.
   - You can check the "Conversation "Reading" checkbox.

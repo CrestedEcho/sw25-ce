@@ -6,6 +6,7 @@ import * as RE from "../rules/engine.mjs";
 import { weaponCritValue } from "../rules/crit-value.mjs";
 import * as CS from "../rules/combat-state.mjs";
 import { prepareStatBlock } from "../rules/statblock.mjs";
+import { applyTechniqueStats } from "../rules/technique-effects.mjs";
 import { classTotals, chooseEvasionClass, baseVitals, baseDefense, baseAbilities, baseEvasion, collectCharacterRules, validateEquipment } from "../rules/character-rules.mjs";
 import { schoolSkillName, SCHOOLS as MAGIC_SCHOOL_CODES } from "../rules/school-class.mjs";
 import { pcWeaponBattle } from "../rules/weapon-battle.mjs";
@@ -54,7 +55,7 @@ export class SW25Actor extends Actor {
     // NPC/monster stat block (system.sb -> derived, non-persisted system.sbView)
     if (actorData.type === "npc" || actorData.type === "monster") {
       try {
-        const view = prepareStatBlock(systemData.sb, systemData, actorData.type);
+        const view = applyTechniqueStats(prepareStatBlock(systemData.sb, systemData, actorData.type), actorData.effects);
         Object.defineProperty(systemData, "sbView", { value: view, enumerable: false, configurable: true, writable: true });
       } catch (err) { console.error("sw25-ce | stat block prepare failed", err); }
     }

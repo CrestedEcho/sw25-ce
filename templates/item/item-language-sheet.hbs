@@ -7,7 +7,8 @@
     <section class="header__title">
       <h1 class="charname">
         {{#if system.isEdit}}
-          <input name="name" type="text" value="{{item.name}}" placeholder="Name"/>
+          <input name="name" type="text" value="{{item.name}}" placeholder="{{localize 'SW25.Item.Language.CustomHint'}}" list="{{languageListId}}"/>
+          <datalist id="{{languageListId}}">{{#each languageOptions}}<option value="{{this}}"></option>{{/each}}</datalist>
         {{else}}
           {{item.name}}
         {{/if}}

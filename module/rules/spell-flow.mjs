@@ -142,9 +142,9 @@ export async function castSpellFlow(actor, item, opts = {}) {
   const cb = Number(item.system?.checkbase) || 0;
   const castRoll = await new Roll(`2d6 + ${cb}`).evaluate();
   const d = castRoll.dice?.[0]?.total ?? null;
-  const cast = { total: castRoll.total, formula: `2d6 (${d ?? "?"}) + Magic Power ${cb}`, note: d === 12 ? "Natural 12: automatic success" : d === 2 ? "Natural 2: automatic failure" : "" };
+  const cast = { total: castRoll.total, fumble:d===2, formula: `2d6 (${d ?? "?"}) + Magic Power ${cb}`, note: d === 12 ? "Natural 12: automatic success" : d === 2 ? "Natural 2: automatic failure" : "" };
   let damage = null; const dmgRolls = []; // power roll + every crit reroll, attached so they show as dice
-  if (hasPowerObject(item.system) || (isSb && spellHasPower(item.system))) {
+  if (!cast.fumble && (hasPowerObject(item.system) || (isSb && spellHasPower(item.system)))) {
     damage = await rollSpellDamage({ power: item.system.power, crit: Number(item.system.powerCrit) || 10, magicPower: Number(item.system.powerbase) || 0, fallbackRow: lookupRow(item.system.power) }, async () => { const x = await new Roll("2d6").evaluate(); dmgRolls.push(x); return x.total; });
     damage.rate = item.system.power?.rate ?? "?";
   }
@@ -182,8 +182,13 @@ async function applyStatusToActors(actors, st) {
   if (!st || !(st.id || st.label)) return;
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const eff = { ...st, label: st.label || (cond ? game.i18n.localize(`SW25.Condition.${cond.id}.Name`) : st.id) };
-  const data = effectData(eff, { spell: st.spell ?? "", combat: game.combat?.started ? game.combat : null });
-  for (const a of actors) await a.createEmbeddedDocuments("ActiveEffect", [foundry.utils.deepClone(data)]);
+  const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null });
+  for (const a of new Map(actors.map(a=>[a.uuid??a.id,a])).values()) {
+    // Same source and same effect refresh its timer instead of stacking an accidental second apply.
+    const existing=data.origin?a.effects.find(e=>e.origin===data.origin&&e.name===data.name&&e.flags?.["sw25-ce"]?.spellEffect):null;
+    if(existing)await a.updateEmbeddedDocuments("ActiveEffect",[{...foundry.utils.deepClone(data),_id:existing.id}]);
+    else await a.createEmbeddedDocuments("ActiveEffect",[foundry.utils.deepClone(data)]);
+  }
   const esc = foundry.utils.escapeHTML;
   return ChatMessage.create({ content: `<div class="sw25-spelldmg"><b>${st.buff ? "Buff" : "Effect"} applied: ${esc(data.name)}</b>${eff.rounds ? ` (${eff.rounds} rounds)` : ""}<br>${actors.map((a) => esc(a.name)).join(", ")}</div>` });
 }

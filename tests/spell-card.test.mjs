@@ -101,3 +101,10 @@ test("cast card: unreviewed hint, buff wording, effect JSON on the button, damag
   const plain = C.castCardHTML(C.spellInfo(spell({ status: { id: "stun", rounds: 1 } })), {}).html;
   assert.doesNotMatch(plain, /unreviewed/); assert.match(plain, /Apply Effect: Stunned/);
 });
+
+test("failed casting has no damage, healing, or status apply buttons",()=>{
+  const info={name:"Failed",status:{id:"stun",label:"Stun",rounds:1},tags:[],resist:"Half"};
+  const html=C.castCardHTML(info,{cast:{total:5,fumble:true,formula:"2d6+3",note:"Automatic failure"},damage:{total:10,half:5,rolls:[7],fumble:false}}).html;
+  assert.doesNotMatch(html,/data-sw25-(magic-dmg|heal|status)=/);
+  assert.match(html,/Automatic failure/);
+});

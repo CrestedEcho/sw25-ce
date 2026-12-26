@@ -262,6 +262,11 @@
             <a class="adjustment-button" data-action="increase" data-property="system.attributes.fumble"><i class="fas fa-plus"></i></a>
           </label>
         </div>
+        {{#if editable}}
+        <div class="base">
+          <button type="button" class="chip sw25-plain-loot" data-tooltip="{{localize 'SW25.V2.Tip.RollLoot'}}"><i class="fa-solid fa-coins"></i> {{localize "SW25.V2.RollLoot"}} ({{numberFormat lootRollBonus decimals=0 sign=true}})</button>
+        </div>
+        {{/if}}
         {{#if system.evasionWarning}}<p class="hint"><i class="fas fa-triangle-exclamation"></i> {{system.evasionWarning}}</p>{{/if}}
         <details class="advanced" data-sw25-adv="combat" {{#if sw25Adv.combat}}open{{/if}}>
           <summary>{{localize "SW25.V2.Advanced"}}</summary>

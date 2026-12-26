@@ -4,6 +4,7 @@
  */
 import * as CS from "./combat-state.mjs";
 import * as AU from "./ability-use.mjs";
+import { isTechnique } from "./techniques.mjs";
 import * as RE from "./engine.mjs";
 import { applyDamageToTargets } from "./apply-damage.mjs";
 
@@ -169,6 +170,7 @@ function declareChips(actor, root) {
 
 /** Use: pay the listed MP/HP cost, then post the item's card (description + roll buttons). */
 export async function useAbility(actor, item) {
+  if (isTechnique(item)) { const {postTechnique}=await import("./technique-ui.mjs"); return postTechnique(actor,item); }
   const cost = AU.useCost(item);
   if (cost.mp || cost.hp) {
     const r = AU.spendPatch(actor.system, cost);
@@ -181,7 +183,7 @@ export async function useAbility(actor, item) {
 function useButtons(actor, root) {
   for (const li of itemRows(root)) {
     const item = actor.items.get(li.dataset.itemId);
-    if (!AU.showUse(item) || li.querySelector(".sw-use") || li.classList.contains("sw-inactive")) continue;
+    if (isTechnique(item) || !AU.showUse(item) || li.querySelector(".sw-use") || li.classList.contains("sw-inactive")) continue;
     const c = AU.useCost(item);
     const cost = [c.mp ? `${c.mp} MP` : "", c.hp ? `${c.hp} HP` : ""].filter(Boolean).join(" + ");
     actsOf(li).insertAdjacentHTML("beforeend",

@@ -48,16 +48,16 @@ export function changesText(changes = []) {
   return changes.map((c) => `${STAT_WORDS[c.key] ?? c.key} ${sign(c.value)}`).join(", ");
 }
 /** ActiveEffect create data for a spell effect (pure). img = status icon or fallback. */
-export function effectData(st, { img = null, origin = null, spell = "", combat = null } = {}) {
+export function effectData(st, { img = null, origin = null, spell = "", combat = null, worldTime = null } = {}) {
   // Matching SW2.5 condition (by id, then by label e.g. "Petrifaction") -> statuses, so it shows on the token.
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const statuses = cond ? [cond.id] : (st.id ? [st.id] : []);
   img = img ?? cond?.icon ?? (st.buff ? "icons/svg/upgrade.svg" : "icons/svg/aura.svg");
-  const dur = st.rounds ? { rounds: st.rounds, ...(combat ? { combat: combat.id, startRound: combat.round, startTurn: combat.turn ?? 0 } : {}) } : {};
+  const dur = st.rounds ? { rounds: st.rounds, ...(combat ? { combat: combat.id, startRound: combat.round, startTurn: combat.turn ?? 0 } : {}), ...(worldTime!==null&&Number.isFinite(Number(worldTime))?{startTime:Number(worldTime),...(!combat?{seconds:st.rounds*10}:{})}:{}) } : {};
   const changes = (st.changes ?? []).map((c) => ({ key: EFFECT_KEYS[c.key] ?? c.key, mode: 2, value: String(c.value), priority: 20 }));
   const desc = [st.description, changesText(st.changes)].filter(Boolean).map(esc).join("<br>");
-  return { name: st.label || cond?.name || "Effect", img, statuses, changes, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
-    duration: dur, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review } } } };
+  return { name: st.label || cond?.name || "Effect", img, statuses, changes, system:{changes:changes.map(c=>({key:c.key,type:"add",value:c.value,priority:c.priority}))}, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
+    duration: dur, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review } } } };
 }
 /** Damage-type tags (poison, curse...) are labels, not statuses. */
 export function tagsOf(sys = {}) {
@@ -70,7 +70,7 @@ export function spellInfo(item = {}) {
   const sys = item.system ?? {}; const data = item.flags?.["sw25-ce"]?.data ?? {};
   const mp = spellMpValue(sys);
   return {
-    id: item.id ?? item._id, name: item.name ?? "", img: item.img ?? "",
+    id: item.id ?? item._id, name: item.name ?? "", img: item.img ?? "", origin: item.uuid ?? "",
     school: txt(sys.typename) || txt(sys.type), level: txt(sys.level ?? data.level),
     mp: mp == null || mp === "" ? "" : Number(mp), mpText: txt(sys.mpcostText),
     // Imported spells keep their range only in flags.sw25-ce.data.rangeArea (system.range/rangeshape are empty).
@@ -126,7 +126,7 @@ export function castCardHTML(info, { cast = null, damage = null, pay = null, act
   const rows = [];
   if (cast) rows.push(rollRow("Casting roll", cast.formula, cast.total, cast.note));
   const btns = [];
-  if (damage && !damage.fumble) {
+  if (damage && !damage.fumble && !cast?.fumble) {
     const kind = info.heal ? "Healing" : "Damage";
     rows.push(rollRow(`${kind}${info.element ? ` (${info.element})` : ""}`, `Power ${damage.rate ?? "?"} · rolls ${(damage.rolls ?? []).join(" → ")}${damage.crits ? ` (crit ×${damage.crits})` : ""} · table ${damage.table} + Magic Power ${damage.magicPower}`, damage.total));
     if (info.heal) btns.push(`<button type="button" class="sw25-sc-btn heal" data-sw25-heal="${damage.total}" data-tooltip="Heals the tokens shown on the Applies to line (capped at max HP).">Apply Healing ${damage.total}</button>`);
@@ -135,7 +135,7 @@ export function castCardHTML(info, { cast = null, damage = null, pay = null, act
       if (/half/i.test(info.resist)) btns.push(`<button type="button" class="sw25-sc-btn alt" data-sw25-magic-dmg="${damage.half}" data-tooltip="Use this for targets that resisted: half damage, rounded up.">Apply Half ${damage.half} (resisted)</button>`);
     }
   } else if (damage?.fumble) rows.push(`<div class="sw25-sc-roll fumble">${esc(info.heal ? "Healing" : "Damage")}: rolled ${damage.rolls?.[0]}: automatic failure.</div>`);
-  if (info.status) btns.push(statusButtonHTML(info.status));
+  if (info.status && !cast?.fumble) btns.push(statusButtonHTML({...info.status,spell:info.name,origin:info.origin}));
   const pl = pay ? `<div class="sw25-sc-mp" data-tooltip="Where the MP for this cast came from.">${esc(mpLine(pay))}</div>` : "";
   const sl = pay && shortLine(pay) ? `<div class="sw25-sc-short">⚠ ${esc(shortLine(pay))}</div>` : "";
   const live = btns.length ? `<div class="sw25-live-targets" data-tooltip="The buttons below affect these tokens: whatever you have selected or targeted when you click."></div>` : "";

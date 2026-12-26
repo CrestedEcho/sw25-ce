@@ -5,6 +5,7 @@ import {
 } from "../helpers/effects.mjs";
 import { SW25 } from "../helpers/config.mjs";
 import { isNonCombatFeat } from "../rules/noncombat.mjs";
+import { actorLanguageOptions } from "./language-ui.mjs";
 
 /**
  * Extend the basic ItemSheet with some very simple modifications
@@ -393,7 +394,10 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
   _prepareEssenceweaveData(context) {}
   _prepareOtherFeatureData(context) {}
   _prepareRaceabilityData(context) {}
-  _prepareLanguageData(context) {}
+  _prepareLanguageData(context) {
+    context.languageOptions = actorLanguageOptions(this.item.parent);
+    context.languageListId = `sw25-lang-item-${this.appId}`;
+  }
   _prepareSpellData(context) {}
   _prepareMonsterabilityData(context) {}
   _prepareActionData(context) {}

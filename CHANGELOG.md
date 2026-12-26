@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## CE.44 candidate (QA, not a release)
+
+- Unified Post → Resolve → Apply class technique cards with themed class resource displays, manual resource/expiry controls, optional native Status Effects Rings styling and existing recovery integration.
+- Canonical fallback metadata for 308 technique documents; verified numeric, rank, Qi and Finale outcomes; explicit manual adjudication for complex contextual and section-specific effects.
+- Correct shared major Essence Weaving check/HP roll and audience-safe technique cards.
+- Canonical/searchable language picker with custom names and independent read/speak proficiency.
+- Plain Combat-tab Roll Loot: 2d6 + prepared modifier, no table lookup or inventory changes.
+- Native ordinary item/spell effect copying retains author flags and fresh durations, prevents accidental same-source stacking, and carries/ends timed effects through combat and sleep.
+- See `docs/TECHNIQUES-ENGINE-QA.md` for private v14 tests and candidate limits.
+
+
 sw25-ce (Crested Echo Edition) is a fork of [sw25-fvtt](https://github.com/jeannjeann/sw25-fvtt) by Jean.N. Versions 2.4.1 and
 older are the original system's history, kept as it was written. The 3.0.0-ce.* entries are sw25-ce's changes.
 Builds ce.10 to ce.18 were **test pre-releases** (`-test` tags on GitHub). **ce.19 is the first full release.**

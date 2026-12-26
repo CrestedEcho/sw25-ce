@@ -2060,6 +2060,10 @@ export class SW25Item extends Item {
    * @private
    */
   async roll() {
+    if (this.actor?.type === "character") {
+      const { isTechnique } = await import("../rules/techniques.mjs");
+      if (isTechnique(this)) { const { postTechnique } = await import("../rules/technique-ui.mjs"); return postTechnique(this.actor,this); }
+    }
     // Compendium spells carry power as {rate, table}: cast via the shared spell card (MP deduction, damage, apply/half).
     // Spells on an actor: the cast window (metamagic, MP / Mako Stone payment) and the spell cast card.
     if (this.type === "spell" && this.actor) return this.castSpell();

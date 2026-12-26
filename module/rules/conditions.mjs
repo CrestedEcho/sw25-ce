@@ -55,7 +55,9 @@ export function registerConditions() {
   CONFIG.statusEffects = statusEffectsConfig();
   // Markers only: keep "dead" as the defeated status; stop core vision/flight side effects from these markers.
   if (CONFIG.specialStatusEffects) Object.assign(CONFIG.specialStatusEffects, { DEFEATED: "dead", BLIND: "sw25-none-blind", INVISIBLE: "sw25-none-invisible", FLY: "sw25-none-fly", HOVER: "sw25-none-hover", BURROW: "sw25-none-burrow" });
-  Hooks.on("updateCombat", (combat, changes) => { if (changes.turn !== undefined || changes.round !== undefined) expireSpellEffects(combat); });
+  Hooks.on("updateCombat", (combat, changes) => { if (changes.turn === undefined && changes.round === undefined) return; if(changes.round===0&&combat.previous?.round>0){void carryAppliedEffectsAfterCombat(combat,{round:combat.previous.round,turn:combat.previous.turn});} else void expireSpellEffects(combat); });
+  Hooks.on("deleteCombat", combat=>{void carryAppliedEffectsAfterCombat(combat)});
+  Hooks.on("updateWorldTime", time=>{void expireAppliedEffectsAtTime(time)});
   // Tooltip on the HUD palette: name + plain-words description.
   Hooks.on("renderTokenHUD", (_hud, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
@@ -83,17 +85,85 @@ export function isEffectExpired(d = {}, now = {}) {
   return now.round === endRound && (Number(now.turn) || 0) >= (Number(d.startTurn) || 0);
 }
 
-/** Active GM: delete spell-applied effects (flag sw25-ce.spellEffect) whose rounds are up. */
-export async function expireSpellEffects(combat) {
-  if (!game.user.isGM || game.user.id !== game.users.activeGM?.id) return;
-  const now = { round: combat.round, turn: combat.turn };
-  for (const c of combat.combatants) {
-    const a = c.actor; if (!a) continue;
-    const ids = a.effects.filter((e) => e.flags?.["sw25-ce"]?.spellEffect && (!e.duration?.combat || e.duration.combat === combat.id) && isEffectExpired(e.duration ?? {}, now)).map((e) => e.id);
-    if (ids.length) {
-      const names = ids.map((id) => a.effects.get(id)?.name).filter(Boolean);
-      await a.deleteEmbeddedDocuments("ActiveEffect", ids);
-      ChatMessage.create({ content: `<div class="sw25-spelldmg">${foundry.utils.escapeHTML(a.name)}: ${names.map((n) => foundry.utils.escapeHTML(n)).join(", ")} ended</div>`, whisper: ChatMessage.getWhisperRecipients("GM") });
+/** Only effects explicitly applied by our spell/item workflows. Never clear unrelated statuses,
+ * permanent equipment buffs or player-created manual effects. Techniques use their own ledger. */
+const isApplied = e => !!(e?.flags?.["sw25-ce"]?.spellEffect||e?.flags?.["sw25-ce"]?.appliedItemEffect);
+const activeGM = () => !!game.user?.isGM&&game.user.id===game.users.activeGM?.id;
+function effectActors(combat=null) {
+  const a=[...Array.from(game.actors??[]),...Array.from(combat?.combatants??[]).map(c=>c.actor),
+    ...Array.from(globalThis.canvas?.tokens?.placeables??[]).map(t=>t.actor)].filter(Boolean);
+  return [...new Map(a.map(x=>[x.uuid??x.id,x])).values()];
+}
+const durationFor = e => e?._source?.duration??e.duration??{};
+async function removeExpired(a,ids) {
+  if(!ids.length)return[];
+  const names=ids.map(id=>a.effects.get(id)?.name).filter(Boolean);
+  await a.deleteEmbeddedDocuments("ActiveEffect",ids);
+  if(names.length)await ChatMessage.create({content:`<div class="sw25-spelldmg">${foundry.utils.escapeHTML(a.name)}: ${names.map(n=>foundry.utils.escapeHTML(n)).join(", ")} ended</div>`,whisper:ChatMessage.getWhisperRecipients("GM")});
+  return names;
+}
+export function isAppliedTimeExpired(e,worldTime) {
+  if(!isApplied(e))return false;
+  const d=durationFor(e);
+  if(d.combat&&Number(d.rounds)>0)return false; // combat turns are authoritative until it ends
+  const seconds=Number(d.seconds)||0, start=d.startTime;
+  return seconds>0&&start!=null&&Number.isFinite(Number(start))&&
+    Math.max(Number(worldTime)||0,Number(e.flags?.["sw25-ce"]?.appliedRestThrough)||0)>=Number(start)+seconds;
+}
+/** Time durations on copied effects, not all actor effects. */
+export async function expireAppliedEffectsAtTime(worldTime) {
+  if(!activeGM())return;
+  for(const a of effectActors()){
+    const ids=a.effects.filter(e=>isAppliedTimeExpired(e,worldTime)).map(e=>e.id);
+    await removeExpired(a,ids);
+  }
+}
+/** Preserve unexpired combat durations as elapsed seconds after the encounter, rather than clearing every buff. */
+export function carriedDuration(d={},now={},worldTime=0) {
+  const rounds=Number(d.rounds)||0;
+  if(!rounds||d.startRound==null)return null;
+  if(isEffectExpired(d,now))return {expired:true};
+  const elapsed=Math.max(0,Number(now.round)-Number(d.startRound)-(Number(now.turn)<Number(d.startTurn??0)?1:0));
+  return {seconds:Math.max(1,rounds-elapsed)*10,startTime:Number(worldTime)||0,rounds:null,turns:null,combat:null,startRound:null,startTurn:null};
+}
+export async function carryAppliedEffectsAfterCombat(combat,previous=null) {
+  if(!activeGM()||!combat?.id)return;
+  for(const a of effectActors(combat)){
+    const updates=[],ids=[];
+    for(const e of a.effects){
+      const d=durationFor(e);
+      if(!isApplied(e)||d.combat!==combat.id)continue;
+      const rem=carriedDuration(d,previous??{round:combat.round,turn:combat.turn},game.time?.worldTime??0);
+      if(rem?.expired)ids.push(e.id);
+      else if(rem)updates.push({_id:e.id,duration:rem});
     }
+    if(updates.length)await a.updateEmbeddedDocuments("ActiveEffect",updates);
+    await removeExpired(a,ids);
+  }
+}
+/** Individual sleep has no world-calendar advance. Track a virtual per-effect time floor
+ * so advancing the world clock afterwards doesn't count the same sleep twice. */
+export async function expireAppliedEffectsAfterRest(actor,hours,worldTime=game.time?.worldTime??0) {
+  const ids=[],updates=[],ended=[];
+  for(const e of actor.effects??[]){
+    if(!isApplied(e))continue;
+    const d=durationFor(e);
+    if(d.combat&&Number(d.rounds)>0)continue; // do not manipulate an active encounter
+    if(!(Number(d.seconds)>0)||d.startTime==null)continue;
+    const through=Math.max(Number(worldTime)||0,Number(d.startTime)||0,Number(e.flags?.["sw25-ce"]?.appliedRestThrough)||0)+Math.max(0,Number(hours)||0)*3600;
+    if(through>=Number(d.startTime)+Number(d.seconds)){ids.push(e.id);ended.push(e.name)}
+    else updates.push({_id:e.id,"flags.sw25-ce.appliedRestThrough":through});
+  }
+  if(updates.length)await actor.updateEmbeddedDocuments("ActiveEffect",updates);
+  if(ids.length)await actor.deleteEmbeddedDocuments("ActiveEffect",ids);
+  return ended;
+}
+/** Active GM: expire spell/item effects whose combat rounds are up. */
+export async function expireSpellEffects(combat) {
+  if(!activeGM())return;
+  const now={round:combat.round,turn:combat.turn};
+  for(const a of effectActors(combat)){
+    const ids=a.effects.filter(e=>isApplied(e)&&(!durationFor(e).combat||durationFor(e).combat===combat.id)&&isEffectExpired(durationFor(e),now)).map(e=>e.id);
+    await removeExpired(a,ids);
   }
 }

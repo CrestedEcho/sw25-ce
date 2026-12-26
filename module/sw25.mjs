@@ -1,3 +1,4 @@
+import { applyItemEffectCopies, currentEffectClock } from "./rules/item-effect-transfer.mjs";
 import { registerLiveTargets } from "./helpers/target-chips.mjs";
 import { applyDamageToTokenIds } from "./rules/apply-damage.mjs";
 import { registerSpellCards, applyStatusToTokenIds } from "./rules/spell-flow.mjs";
@@ -11,6 +12,8 @@ import * as RulesEngine from "./rules/engine.mjs";
 import { syncGrants, resyncGrants, setChoice, resolveRef } from "./rules/grants.mjs";
 import { registerRulesUI } from "./rules/sheet-ui.mjs";
 import { registerStatBlockUI } from "./rules/statblock-ui.mjs";
+import { registerTechniqueUI, handleTechniqueSocket, postTechnique, resetTechniques } from "./rules/technique-ui.mjs";
+import * as Techniques from "./rules/techniques.mjs";
 import { registerCombatUI } from "./rules/combat-ui.mjs";
 import { registerCombatTracker } from "./rules/combat-tracker.mjs";
 import { registerRaceHooks, applyRace } from "./rules/race.mjs";
@@ -112,6 +115,8 @@ Hooks.once("init", function () {
     dropLog: (...a) => globalThis.sw25DropLog?.(...a),
     rules: { ...RulesEngine, syncGrants, resyncGrants, setChoice, resolveRef, characterBuilder: characterRules },
     characterRules,
+    techniques: { ...Techniques, postTechnique, resetTechniques },
+    referencePowerTable: rpt,
     statblock: StatBlock,
     SW25Actor,
     SW25Item,
@@ -246,6 +251,7 @@ Hooks.once("init", function () {
   registerRulesUI();
   registerStatBlockUI();
   registerCombatUI();
+  registerTechniqueUI();
   registerCombatTracker();
   registerRaceHooks();
   registerLiveTargets();
@@ -1009,6 +1015,7 @@ Hooks.once("ready", async function () {
       .sort();
     if (activeGMs.length > 1 && game.user.id !== activeGMs[0]) return;
 
+    if (["techniqueApply","techniqueAspectApply","techniqueAspectRandom","techniqueAspectCancel"].includes(data.method)) { handleTechniqueSocket(data); return; }
     if (data.method == "applyFinal") { applyFinalRemote(Array.isArray(data.list) ? data.list.slice(0, 50) : []); return; }
     if (data.method == "applyStatus") { applyStatusToTokenIds(data.targetTokens, data.status); return; }
     if (data.method == "applyDamage") { applyDamageToTokenIds(data.targetTokens, data.amount, ["physical", "magic", "fixed", "heal"].includes(data.kind) ? data.kind : "magic", data.partPicks ?? {}); return; }
@@ -1048,29 +1055,14 @@ Hooks.once("ready", async function () {
       });
     }
 
-    // Apply effect
+    // Apply effect. Keep manual item/ring flags and refresh a reapplication of the same template.
     if (data.method == "applyEffect") {
-      const targetTokens = data.targetTokens.map((tokenId) =>
-        canvas.tokens.get(tokenId)
-      );
-      const target = targetTokens.map((token) => token.actor);
-      const targetEffects = data.targetEffects;
-      const orgActor = data.orgActor;
-      const orgId = data.orgId;
-      target.forEach((targetActor) => {
-        targetEffects.forEach((effect) => {
-          const transferEffect = foundry.utils.duplicate(effect);
-          transferEffect.disabled = false;
-          transferEffect.sourceName = orgActor;
-          transferEffect.flags = {
-            sw25: {
-              sourceName: orgActor,
-              sourceId: `Actor.${orgId}`,
-            },
-          };
-          targetActor.createEmbeddedDocuments("ActiveEffect", [transferEffect]);
-        });
-      });
+      const ids=Array.isArray(data.targetTokens)?data.targetTokens:[data.targetTokens].filter(Boolean);
+      const actors=ids.map(id=>canvas.tokens.get(id)?.actor).filter(Boolean);
+      void applyItemEffectCopies(actors,data.targetEffects,{
+        actorName:data.orgActor,actorUuid:data.sourceActorUuid??("Actor."+data.orgId),
+        itemUuid:data.sourceItemUuid??"",...currentEffectClock()
+      }).catch(err=>console.warn("sw25-ce | Could not apply item effect",err));
     }
 
     // Update chat

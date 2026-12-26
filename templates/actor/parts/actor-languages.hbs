@@ -3,11 +3,13 @@
     <div class='item-name'>{{localize "TYPES.Item.language"}}</div>
     <div class='item-element' style="flex: 0 0 30px;">{{localize "SW25.Item.Language.Conversation"}}</div>
     <div class='item-element' style="flex: 0 0 30px;">{{localize "SW25.Item.Language.Reading"}}</div>
-    <div class='item-controls' style="flex: 0 0 60px;">
-      <a class='item-control item-create' title='{{localize "DOCUMENT.Create" type=(localize "TYPES.Item.language")}}' data-type='language'>
+    <div class='item-controls' style="flex: 0 0 86px;">
+      {{#if isOwner}}
+      <a class='item-control item-create' title='{{localize "SW25.Item.Language.AddLanguage"}}' data-type='language'>
         <i class='fas fa-plus'></i>
-        {{localize 'DOCUMENT.New' type=''}}
+        {{localize 'SW25.Item.Language.AddLanguage'}}
       </a>
+      {{/if}}
     </div>
   </li>
   {{#each languages as |item id|}}
@@ -15,10 +17,10 @@
       <div class="flexrow flex-group-center">
         <div class='item-name' style="flex: 3;"><h4>{{item.name}}</h4></div>
         <div class="flex-group-center" style="flex: 0 0 30px;">
-          <input class="cv-change" type="checkbox" name="system.conversation" data-dtype="Boolean" {{#if system.conversation}} checked {{/if}}{{#unless ../system.isEdit}} disabled{{/unless}}/>
+          <input class="cv-change" type="checkbox" aria-label="{{localize 'SW25.Item.Language.Conversation'}}" {{#if system.conversation}} checked {{/if}}{{#unless ../system.isEdit}} disabled{{/unless}}/>
         </div>
         <div class="flex-group-center" style="flex: 0 0 30px;">
-          <input class="rd-change" type="checkbox" name="system.reading" data-dtype="Boolean" {{#if system.reading}} checked {{/if}}{{#unless ../system.isEdit}} disabled{{/unless}}/>
+          <input class="rd-change" type="checkbox" aria-label="{{localize 'SW25.Item.Language.Reading'}}" {{#if system.reading}} checked {{/if}}{{#unless ../system.isEdit}} disabled{{/unless}}/>
         </div>
         {{#if ../isOwner}}
           <div class='item-controls'>

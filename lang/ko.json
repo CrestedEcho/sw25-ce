@@ -587,7 +587,17 @@
       },
       "Language": {
         "Conversation": "대화",
-        "Reading": "독문"
+        "Reading": "독문",
+        "AddLanguage": "언어 추가",
+        "Preset": "언어",
+        "ChoosePreset": "언어 선택…",
+        "CustomName": "언어 이름 (사용자 정의 가능)",
+        "CustomHint": "언어 또는 방언 입력",
+        "Proficiency": "숙련",
+        "ChoiceHint": "언어 이름을 선택하거나 입력한 후 대화 및/또는 독문(읽기·쓰기)을 선택하세요. 자동으로 언어를 습득하거나 클래스 조건을 검사하지 않습니다.",
+        "MissingName": "언어 이름을 입력하세요.",
+        "MissingProficiency": "숙련 항목을 하나 이상 선택하세요.",
+        "AlreadyKnown": "이미 등록된 언어입니다. 해당 행의 대화 및 독문 항목에서 숙련을 변경할 수 있습니다."
       },
       "Otherfeature": {
         "Type": "특기 종류"
