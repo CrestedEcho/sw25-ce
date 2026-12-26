@@ -39,10 +39,12 @@ function overridesPanel(actor, open) {
   const checks = (sd.classRules?.checkMods ?? []).map((c) => `<li>${esc(c.source)}: ${esc(c.checks?.join(", ") ?? c.key)} ${c.value > 0 ? "+" : ""}${esc(c.value)} ${c.active ? "" : "<i>(inactive)</i>"}</li>`).join("");
   const flags = Object.entries(sd.ruleFlags ?? {}).filter(([, v]) => v).map(([k]) => `<li>${esc(FLAG_LABELS[k] ?? k)}</li>`).join("");
   const ranks = (sd.rankWarnings ?? []).map((w) => `<li style="color:#a33"><i class="fas fa-triangle-exclamation"></i> ${esc(w.name)}: rank ${esc(w.needed)} needs a matching Proficiency feat</li>`).join("");
+  const equipment = (sd.equipmentWarnings ?? []).filter(w => !w.id?.startsWith("equip-rank-")).map(w=>`<li>${esc(w.message)}</li>`).join("");
   return `<details class="advanced sw-overrides" data-sw25-adv="overrides" ${open ? "open" : ""}>
     <summary>${quill("Overrides")} Overrides &amp; class rules</summary>
     <table style="font-size:0.85em"><thead><tr><th>Target</th><th>Value</th><th>Misc</th><th>Lock</th><th>Manual</th></tr></thead><tbody>${rows}</tbody></table>
     ${ranks ? `<h4>Equipment rank</h4><ul>${ranks}</ul>` : ""}
+    ${equipment ? `<h4>Equipment warnings (RAW; homebrew allowed)</h4><ul>${equipment}</ul>` : ""}
     ${flags ? `<h4>Passive effects</h4><ul>${flags}</ul>` : ""}
     ${checks ? `<h4>Check modifiers</h4><ul>${checks}</ul>` : ""}
     ${notes ? `<h4>Rule notes (not automated)</h4><ul>${notes}</ul>` : ""}

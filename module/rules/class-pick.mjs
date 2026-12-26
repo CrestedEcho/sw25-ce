@@ -51,7 +51,7 @@ export function bestClass(items, want, limit = null) {
 export const EVASION_CLASSES = "evasion";
 /** Weapon category -> accuracy limit used in class data. */
 export function weaponLimit(weapon) {
-  const cat = String(weapon?.system?.type ?? weapon?.system?.category ?? "");
+  const cat = [weapon?.system?.type, weapon?.system?.category].filter(Boolean).join(" ");
   if (RANGED_CATEGORIES.test(cat)) return "ranged";
   if (THROWN_CATEGORIES.test(cat)) return "thrown";
   if (WRESTLING_CATEGORIES.test(cat)) return "wrestling";
@@ -59,7 +59,7 @@ export function weaponLimit(weapon) {
 }
 /** Accuracy/damage class for a weapon with no class chosen: the best class whose data rolls Accuracy for this weapon kind. */
 export function defaultWeaponClass(items, weapon) {
-  return bestClass(items, "accuracy", weaponLimit(weapon)) || bestClass(items, "accuracy");
+  return bestClass(items, "accuracy", weaponLimit(weapon));
 }
 
 /** Default class + ability for the auto-created PC checks (core rule): Initiative + Agi, Monster Knowledge + Int; classes come from data. */

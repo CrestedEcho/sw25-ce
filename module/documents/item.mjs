@@ -1,6 +1,7 @@
 import { whyOf, withWhy } from "../rules/mod-why.mjs";
 import { defaultCheckFor, checkClassList, classMatches, defaultWeaponClass } from "../rules/class-pick.mjs";
 import { abNum, abilityMod } from "../rules/ability-num.mjs";
+import { cumulativeClassXp, racialWillpowerBonus } from "../rules/character-rules.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
 import { hasPowerObject, planPcCast, rollSpellDamage } from "../rules/spell-power.mjs";
 import { castChatHTML } from "../rules/sb-cast.mjs";
@@ -294,24 +295,9 @@ export class SW25Item extends Item {
       Number(mndmod) +
       Number(systemData.skillmod);
 
-    // Calculate Exp
-    if (systemData.exptable == "-") {
-      systemData.skillexp = 0;
-    }
-    if (systemData.exptable == "A") {
-      const expA = [
-        0, 1000, 2000, 3500, 5000, 7000, 9500, 12500, 16500, 21500, 27500,
-        35000, 44000, 54500, 66500, 80000,
-      ];
-      systemData.skillexp = expA[systemData.skilllevel];
-    }
-    if (systemData.exptable == "B") {
-      const expB = [
-        0, 500, 1500, 2500, 4000, 5500, 7500, 10000, 13000, 17000, 22000, 28000,
-        35500, 44500, 55000, 67000,
-      ];
-      systemData.skillexp = expB[systemData.skilllevel];
-    }
+    // Shared cumulative XP table, also used by actor preparation and builder.
+    if (["A","B","-"].includes(systemData.exptable))
+      systemData.skillexp = cumulativeClassXp(systemData.exptable, systemData.skilllevel);
 
     // Sheet refresh
   }
@@ -438,6 +424,14 @@ export class SW25Item extends Item {
       Number(systemData.efallacmod ?? 0) +
       Number(levelmod) +
       Number(abimod);
+
+    // Newly created guided characters opt into this derived racial check bonus.
+    // Legacy actors retain their checkmod unchanged (e.g. the manually entered Shadow +4).
+    if (actor.type === "character" && (itemData.name === effectMndResPC || itemData.name === game.i18n.localize("SW25.Config.ResMnd"))) {
+      systemData.checkbase += racialWillpowerBonus(actorData, actor.items, {
+        managed: actor.flags?.["sw25-ce"]?.managedRacialChecks === true
+      });
+    }
 
     // prepare apply button
     systemData.checkTypesButton = [];

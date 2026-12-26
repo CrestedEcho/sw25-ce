@@ -226,7 +226,7 @@ export async function rollAllScores(actor, opts) {
 
 export function registerRaceHooks() {
   Hooks.on("createItem", (item, options, userId) => {
-    if (item.type !== "race" || userId !== game.user.id || item.parent?.documentName !== "Actor") return;
+    if (item.type !== "race" || options?.sw25SkipRaceApply || userId !== game.user.id || item.parent?.documentName !== "Actor") return;
     applyRace(item.parent, item).catch((e) => { console.error("sw25-ce | race drop failed", e); ui.notifications?.error(`SW2.5: race drop failed: ${e.message}`); });
   });
   Hooks.on("deleteItem", (item, options, userId) => {

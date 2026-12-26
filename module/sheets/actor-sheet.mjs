@@ -27,6 +27,7 @@ import { spellTypeOf, SPELL_TYPES } from "../rules/spell-school.mjs";
 import * as RE from "../rules/engine.mjs";
 import * as RACE from "../rules/race.mjs";
 import { buildClassCard } from "../rules/class-card.mjs";
+import { classGivesCheck } from "../rules/class-pick.mjs";
 import { skillCheckModel, initiativeModel, bindSkillCheckListeners } from "./skill-check-ui.mjs";
 import { bindRestListeners } from "./rest-ui.mjs";
 import { deathCheckState, rollDeathCheck } from "../rules/death-check.mjs";
@@ -738,6 +739,12 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     
     // Assign and return
     context.skills = skills;
+    const dodgeSelection = context.system?.dodgeskill ?? "";
+    context.dodgeSkills = skills.filter(i=>Number(i.system?.skilllevel)>0 && classGivesCheck(i,"evasion"))
+      .map(i=>({name:i.name,label:i.name}));
+    // Keep existing unsupported values visible, rather than silently replacing a legacy/homebrew choice.
+    if (dodgeSelection && dodgeSelection !== "-" && !context.dodgeSkills.some(i=>i.name===dodgeSelection))
+      context.dodgeSkills.push({name:dodgeSelection,label:`${dodgeSelection} (legacy/homebrew)`});
     context.checks = checks;
     // sw25-ce: Classes card (Classes & Feats tab): die-button cells with breakdown tooltips.
     context.classCard = buildClassCard({ system: context.system, skills, checks, localize: (k) => game.i18n.localize(k) });

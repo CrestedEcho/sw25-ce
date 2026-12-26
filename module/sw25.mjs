@@ -13,7 +13,9 @@ import { registerRulesUI } from "./rules/sheet-ui.mjs";
 import { registerStatBlockUI } from "./rules/statblock-ui.mjs";
 import { registerCombatUI } from "./rules/combat-ui.mjs";
 import { registerCombatTracker } from "./rules/combat-tracker.mjs";
-import { registerRaceHooks } from "./rules/race.mjs";
+import { registerRaceHooks, applyRace } from "./rules/race.mjs";
+import * as CharacterRules from "./rules/character-rules.mjs";
+import { ensureDefaultChecks } from "./rules/character-checks.mjs";
 import * as StatBlock from "./rules/statblock.mjs";
 import { shardFollowUpdate } from "./rules/sb-shards.mjs";
 import { registerSkillCardHooks } from "./rules/sb-skill.mjs";
@@ -47,7 +49,7 @@ import { targetRollDialog } from "./helpers/dialogs.mjs";
 import { preparePolyglot } from "./helpers/sw25languageprovider.mjs";
 import { Migrator } from "./helpers/migrator.mjs";
 import { registerNoAutoEquip } from "./rules/no-autoequip.mjs";
-import { registerCe7Settings, registerCe7Hooks, runCe7Migration, runBeltConsumableMigration } from "./ce7/equipcard.mjs";
+import { registerCe7Settings, registerCe7Hooks, runCe7Migration, runBeltConsumableMigration, equipToSlot, slotAccepts, unequipItem } from "./ce7/equipcard.mjs";
 import { tokenDefaultsFor, registerTokenLinkSettings, runCharacterTokenLinkFix } from "./rules/token-link.mjs";
 import { registerMaxFollowHooks, recordInitialMax } from "./rules/max-follow.mjs";
 import { formatDamage, formatDamageFormula } from "./rules/damage-display.mjs";
@@ -105,9 +107,11 @@ export let effectVitResPC,
 Hooks.once("init", function () {
   // Add utility classes to the global game object so that they're more easily
   // accessible in global contexts.
+  const characterRules = { ...CharacterRules, applyRace, equipToSlot, slotAccepts, unequipItem, ensureDefaultChecks };
   game.sw25 = {
     dropLog: (...a) => globalThis.sw25DropLog?.(...a),
-    rules: { ...RulesEngine, syncGrants, resyncGrants, setChoice, resolveRef },
+    rules: { ...RulesEngine, syncGrants, resyncGrants, setChoice, resolveRef, characterBuilder: characterRules },
+    characterRules,
     statblock: StatBlock,
     SW25Actor,
     SW25Item,
@@ -1172,85 +1176,13 @@ Hooks.once("ready", async function () {
     if (Object.keys(update).length) actor.updateSource(update);
   });
 
-  // createActor hook
+  // A guided creator can explicitly request the same default checks and wait for completion.
   Hooks.on("createActor", async (actor, options, userId) => {
-    if (!game.user.isGM) return;
-
-    // multiple GM treatment
-    const isActiveGM =
-      game.user.isGM && game.user.id === game.users.activeGM?.id;
+    if (options?.sw25SkipDefaultChecks) return;
+    const isActiveGM = game.user.isGM && game.user.id === game.users.activeGM?.id;
     if (!isActiveGM) return;
-
-    // Default item data
-    let itemData = [];
-    let resvit = false;
-    let resmnd = false;
-    let init = false;
-    let mknow = false;
-    if (actor.type == "character") {
-      actor.items.forEach((item) => {
-        if (item.name == game.i18n.localize("SW25.Config.ResVit"))
-          resvit = true;
-        if (item.name == game.i18n.localize("SW25.Config.ResMnd"))
-          resmnd = true;
-        if (item.name == game.i18n.localize("SW25.Config.Init")) init = true;
-        if (item.name == game.i18n.localize("SW25.Config.MKnow")) mknow = true;
-      });
-      if (!resvit) {
-        itemData.push({
-          name: game.i18n.localize("SW25.Config.ResVit"),
-          type: "check",
-          system: {
-            description: "",
-            checkskill: "adv",
-            checkabi: "vit",
-            showbtcheck: true,
-          },
-        });
-      }
-      if (!resmnd) {
-        itemData.push({
-          name: game.i18n.localize("SW25.Config.ResMnd"),
-          type: "check",
-          system: {
-            description: "",
-            checkskill: "adv",
-            checkabi: "mnd",
-            showbtcheck: true,
-          },
-        });
-      }
-      if (!init) {
-        itemData.push({
-          name: game.i18n.localize("SW25.Config.Init"),
-          type: "check",
-          system: {
-            description: "",
-            checkskill: "",
-            checkabi: "",
-            showbtcheck: true,
-          },
-        });
-      }
-      if (!mknow) {
-        itemData.push({
-          name: game.i18n.localize("SW25.Config.MKnow"),
-          type: "check",
-          system: {
-            description: "",
-            checkskill: "",
-            checkabi: "",
-            showbtcheck: true,
-          },
-        });
-      }
-    }
-    // Monsters/NPCs: no default "Resist"/"Attack" monsterability items any more. The stat block has its own
-    // Accuracy/Damage/Evasion/Fortitude/Willpower buttons, and resist requests read the stat block (rules/sb-resist.mjs).
-    // Existing actors keep any legacy items they already have.
-
-    // Set default item
-    if (itemData.length) await Item.create(itemData, { parent: actor });
+    // NPC/monster checks belong to their stat blocks.
+    if (actor.type === "character") await ensureDefaultChecks(actor);
   });
 
   // Power-roll chat commands (/rp, /powerroll, /r p10 ...) are handled natively in rules/attack-flow.mjs

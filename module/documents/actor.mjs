@@ -6,7 +6,7 @@ import * as RE from "../rules/engine.mjs";
 import { weaponCritValue } from "../rules/crit-value.mjs";
 import * as CS from "../rules/combat-state.mjs";
 import { prepareStatBlock } from "../rules/statblock.mjs";
-import { bestClass, EVASION_CLASSES } from "../rules/class-pick.mjs";
+import { classTotals, chooseEvasionClass, baseVitals, baseDefense, baseAbilities, baseEvasion, collectCharacterRules, validateEquipment } from "../rules/character-rules.mjs";
 import { schoolSkillName, SCHOOLS as MAGIC_SCHOOL_CODES } from "../rules/school-class.mjs";
 import { pcWeaponBattle } from "../rules/weapon-battle.mjs";
 import { syncStatBlockTokenBars, statBlockBarUpdate } from "../rules/token-bars.mjs";
@@ -31,6 +31,8 @@ export class SW25Actor extends Actor {
     // "Cannot set properties of undefined (setting 'initial')" and
     // "phase … has already completed" on every re-preparation.
     super.prepareBaseData();
+    // The finalized marker is only valid for this prepare cycle.
+    if (this.type === "character" && this.system?._abilitiesPrepared) this.system._abilitiesPrepared = false;
     // Data modifications in this step occur before processing embedded
     // documents or derived data.
   }
@@ -74,30 +76,12 @@ export class SW25Actor extends Actor {
     // Make modifications to data here. For example:
     const systemData = actorData.system;
 
-    //Calcurate Exp & AdvLevel & MgLevel
-    this.items.forEach((item) => {
-      if (item.type == "skill") {
-        // Exp
-        systemData.attributes.useexp += item.system.skillexp;
-        // AdvLevel & MgLevel
-        if (item.system.skilltype == "fighterskill") {
-          if (item.system.skilllevel > systemData.attributes.advlevel.value)
-            systemData.attributes.advlevel.value = item.system.skilllevel;
-        }
-        if (item.system.skilltype == "magicuserskill") {
-          if (item.system.skilllevel > systemData.attributes.advlevel.value) {
-            systemData.attributes.advlevel.value = item.system.skilllevel;
-          }
-          systemData.attributes.mglevel.value =
-            Number(systemData.attributes.mglevel.value) +
-            Number(item.system.skilllevel);
-        }
-        if (item.system.skilltype == "otherskill") {
-          if (item.system.skilllevel > systemData.attributes.advlevel.value)
-            systemData.attributes.advlevel.value = item.system.skilllevel;
-        }
-      }
-    });
+    // Derived cumulative class XP and levels must be initialized every preparation cycle.
+    // Older modules sometimes persisted useexp; that source number must never accumulate.
+    const totals = classTotals(this.items);
+    systemData.attributes.useexp = totals.xpSpent;
+    systemData.attributes.advlevel.value = totals.advLevel;
+    systemData.attributes.mglevel.value = totals.magicLevel;
 
     // Calculate Skill check & Action check
     if (systemData.effect?.allsc) systemData.efallscmod = Number(systemData.effect.allsc);
@@ -115,14 +99,10 @@ export class SW25Actor extends Actor {
       systemData.efallskadvmod = Number(systemData.effect.allsk);
     else systemData.efallskadvmod = 0;
 
+    const base = baseAbilities(systemData);
     for (let [key, ability] of Object.entries(systemData.abilities)) {
-      ability.value =
-        Number(ability.racevalue) +
-        Number(ability.valuebase) +
-        Number(ability.valuegrowth) +
-        Number(ability.valuemodify) +
-        Number(ability.efvaluemodify);
-      ability.mod = Math.floor(ability.value / 6) + Number(ability.efmodify);
+      ability.value = base[key]?.value ?? 0;
+      ability.mod = base[key]?.mod ?? 0;
       ability.advbase =
         Number(ability.mod) +
         Number(systemData.attributes.advlevel.value) +
@@ -150,17 +130,10 @@ export class SW25Actor extends Actor {
       if (typeof item._prepareItemRollData === "function") item._prepareItemRollData(item, this);
     }
 
-    //Calculate HP & MP & Move
-    systemData.hp.max =
-      Number(systemData.abilities.vit.value) +
-      Number(systemData.attributes.advlevel.value) * 3 +
-      Number(systemData.hp.hpmod) +
-      Number(systemData.hp.efhpmod);
-    systemData.mp.max =
-      Number(systemData.abilities.mnd.value) +
-      Number(systemData.attributes.mglevel.value) * 3 +
-      Number(systemData.mp.mpmod) +
-      Number(systemData.mp.efmpmod);
+    // Native ability scores and shared character rules determine maxima.
+    const vitals = baseVitals(systemData, this.items, systemData.abilities, totals);
+    systemData.hp.max = vitals.hp;
+    systemData.mp.max = vitals.mp;
     systemData.attributes.move.limited = 3;
     systemData.armorDedicated = this.items.some(item =>
       item.type === "armor" &&
@@ -168,11 +141,7 @@ export class SW25Actor extends Actor {
       item.system.dedicated === true &&
       (item.system.category === "nonmetalarmor" || item.system.category === "metalarmor")
     );
-    systemData.attributes.move.normal =
-      Number(systemData.abilities.agi.value) +
-      Number(systemData.attributes.move.movemod) +
-      Number(systemData.attributes.move.efmovemod) +
-      (systemData.armorDedicated ? 2 : 0);
+    systemData.attributes.move.normal = vitals.move;
     systemData.attributes.move.max =
       Number(systemData.attributes.move.normal) * 3;
     if (systemData.attributes.move.normal < 3) {
@@ -254,8 +223,11 @@ export class SW25Actor extends Actor {
       item.system.dedicated === true &&
       item.system.category === "shield"
     );
-    // sw25-ce: no Evasion class chosen -> best fighter class (Fighter/Grappler/Fencer/Battle Dancer), in memory only.
-    const dodgeskill = systemData.dodgeskill || bestClass(this.items, EVASION_CLASSES)?.name || "";
+    // A saved unsupported choice is kept as an explicit legacy/homebrew override, with a warning.
+    // Blank uses the best data-driven evasion class; "-" deliberately selects no class.
+    const evasion = chooseEvasionClass(this.items, systemData.dodgeskill);
+    systemData.evasionWarning = evasion.warning;
+    const dodgeskill = evasion.item?.name ?? "";
     this.items.forEach((item) => {
       if (item.type == "skill") {
         if (dodgeskill && item.name == dodgeskill) {
@@ -279,19 +251,8 @@ export class SW25Actor extends Actor {
         }
       }
     });
-    systemData.dodgebase =
-      Number(systemData.skillagidodge) +
-      Number(systemData.itemdodge) +
-      Number(systemData.attributes.dodgemod) +
-      Number(systemData.attributes.efdodgemod) +
-      (Number(systemData.effect?.allsc) || 0) +
-      (Number(systemData.effect?.allac) || 0);
-    systemData.attributes.protectionpoint =
-      Number(systemData.itempp) +
-      Number(systemData.attributes.ppmod) +
-      Number(systemData.attributes.efppmod) +
-      Number(systemData.attributes.dreduce) +
-      Number(systemData.attributes.efdreduce);
+    systemData.dodgebase = baseEvasion(systemData, this.items, evasion);
+    systemData.attributes.protectionpoint = baseDefense(systemData, this.items);
     systemData.barepp =
       Number(systemData.itempp) +
       Number(systemData.attributes.ppmod) +
@@ -1384,35 +1345,12 @@ export function sw25AggregateClassRules(actor) {
 }
 
 /* ---------------- rule engine glue (pure logic lives in module/rules/engine.mjs) ---------------- */
-function sw25RuleSources(actor) {
-  const adv = Number(actor.system?.attributes?.advlevel?.value) || 0;
-  const out = [];
-  for (const item of actor.items) {
-    const raw = item.system?.rules;
-    const level = RE.ruleSourceLevel(item, { adv, actorType: actor.type });
-    if (level == null) continue;
-    const choices = item.flags?.["sw25-ce"]?.choices ?? {};
-    out.push({ id: item.id, name: item.name, type: item.type, level, rules: raw, choices, selectors: { ...choices } });
-  }
-  return out;
-}
-function sw25RuleCtx(actor) {
-  const armors = actor.items.filter((i) => i.type === "armor" && i.system.equip === true)
-    .map((a) => ({ category: a.system.category, reqstr: a.system.reqstr }));
-  const decl = CS.declState(actor.flags?.["sw25-ce"]?.declare);
-  return { armors, declared: decl.active, lingering: decl.lingering };
-}
 export function sw25CollectRules(actor, systemData) {
   const sd = systemData;
-  const data = {
-    advlevel: Number(sd.attributes?.advlevel?.value) || 0,
-    mglevel: Number(sd.attributes?.mglevel?.value) || 0,
-    abilities: Object.fromEntries(Object.entries(sd.abilities ?? {}).map(([k, a]) => [k, { value: Number(a.value) || 0, mod: Number(a.mod) || 0 }])),
-  };
-  for (const [k, a] of Object.entries(data.abilities)) { data[k] = a.value; data[`${k}mod`] = a.mod; }
-  data.counters = { ...(actor.flags?.["sw25-ce"]?.counters ?? {}) };
-  const { active, notes } = RE.collectRules(sw25RuleSources(actor), { data });
-  const ctx = sw25RuleCtx(actor);
+  const decl = CS.declState(actor.flags?.["sw25-ce"]?.declare);
+  const {active, notes, ctx} = collectCharacterRules(sd, actor.items, {
+    declared:decl.active, lingering:decl.lingering, counters:{...(actor.flags?.["sw25-ce"]?.counters ?? {})}
+  });
   const eng = { active, notes, ctx, checkMods: RE.checkMods(active, ctx), flags: RE.ruleFlags(active, ctx), counters: RE.counterDefs(active), report: {} };
   Object.defineProperty(sd, "_rules", { value: eng, enumerable: false, configurable: true, writable: true });
   return eng;
@@ -1457,6 +1395,10 @@ function sw25ApplyFinalTargets(actor, sd) {
     const d = (Number(sd.attributes?.[`${s}power`]) || 0) - powers[s];
     if (d && sd.attributes[`${s}cast`] != null) sd.attributes[`${s}cast`] = Number(sd.attributes[`${s}cast`]) + d;
   }
+  // Movement modifiers are applied after the base movement calculation.
+  sd.attributes.move.normal = Math.max(0, Number(sd.attributes.move.normal) || 0);
+  sd.attributes.move.limited = Math.min(3, sd.attributes.move.normal);
+  sd.attributes.move.max = sd.attributes.move.normal * 3;
   if (Number(sd.hp.value) > sd.hp.max) sd.hp.value = sd.hp.max;
   if (Number(sd.mp.value) > sd.mp.max) sd.mp.value = sd.mp.max;
   Object.assign(eng.report, rep);
@@ -1465,6 +1407,7 @@ function sw25ApplyFinalTargets(actor, sd) {
   sd.rankWarnings = actor.items.filter((i) => ["weapon", "armor"].includes(i.type) && i.system.equip === true)
     .map((i) => ({ name: i.name, ...RE.rankCheck(eng.active, { type: i.type, category: i.system.category, rank: i.system.rank }) }))
     .filter((r) => !r.ok);
+  sd.equipmentWarnings = validateEquipment(actor.items, sd.abilities, {className:chooseEvasionClass(actor.items,sd.dodgeskill).item?.name ?? "-"});
   sd.rulesNotes = eng.notes.map((n) => ({ key: n.key, label: n.label || n.key, source: n.source.name, value: n.rawValue, reason: n.reason }));
 }
 

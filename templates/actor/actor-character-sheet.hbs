@@ -255,13 +255,14 @@
         <div class="selects">
           <label data-tooltip="{{localize 'SW25.V2.Tip.HitWeapon'}}"><i class="mgc_knife_fill"></i><select name="system.hitweapon"><option value="-">{{localize "SW25.Selecthitweapon"}}</option>{{selectOptions battleweapons selected=system.itemid valueAttr="_id" labelAttr="name"}}</select></label>
           <label data-tooltip="{{localize 'SW25.V2.Tip.AttackSkill'}}"><i class="fa-solid fa-bullseye"></i><select name="system.attackskill"><option value="-">{{localize "SW25.Selectattackskill"}}</option>{{selectOptions skills selected=system.attackskill valueAttr="name" labelAttr="name"}}</select></label>
-          <label data-tooltip="{{localize 'SW25.V2.Tip.DodgeSkill'}}"><i class="fa-solid fa-wind"></i><select name="system.dodgeskill"><option value="-">{{localize "SW25.Selectdodgeskill"}}</option>{{selectOptions skills selected=system.dodgeskill valueAttr="name" labelAttr="name"}}</select></label>
+          <label data-tooltip="{{localize 'SW25.V2.Tip.DodgeSkill'}}"><i class="fa-solid fa-wind"></i><select name="system.dodgeskill"><option value="" {{#unless system.dodgeskill}}selected{{/unless}}>Auto (best eligible)</option><option value="-" {{#if (eq system.dodgeskill "-")}}selected{{/if}}>No Evasion class</option>{{selectOptions dodgeSkills selected=system.dodgeskill valueAttr="name" labelAttr="label"}}</select></label>
           <label class="fumble" data-tooltip="{{localize 'SW25.V2.Tip.Fumble'}}">{{localize "SW25.Attributes.Fumble"}}
             <a class="adjustment-button" data-action="decrease" data-property="system.attributes.fumble"><i class="fas fa-minus"></i></a>
             <input type="number" name="system.attributes.fumble" value="{{system.attributes.fumble}}" data-dtype="Number"/>
             <a class="adjustment-button" data-action="increase" data-property="system.attributes.fumble"><i class="fas fa-plus"></i></a>
           </label>
         </div>
+        {{#if system.evasionWarning}}<p class="hint"><i class="fas fa-triangle-exclamation"></i> {{system.evasionWarning}}</p>{{/if}}
         <details class="advanced" data-sw25-adv="combat" {{#if sw25Adv.combat}}open{{/if}}>
           <summary>{{localize "SW25.V2.Advanced"}}</summary>
           <div class="mods sw-mods-why"><div class="modf-head"><span>{{localize "SW25.V2.Why.Modifier"}}</span><span>{{localize "SW25.V2.Why.Why"}}</span></div>

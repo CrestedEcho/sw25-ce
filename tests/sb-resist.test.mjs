@@ -24,10 +24,13 @@ test("formula: fixed value or 2d6 + value", () => {
 
 test("createActor no longer adds default Resist/Attack monsterabilities", () => {
   const src = readFileSync(new URL("../module/sw25.mjs", import.meta.url), "utf8");
-  const hook = src.slice(src.indexOf('Hooks.on("createActor"'), src.indexOf("// Set default item"));
+  const hook = src.slice(src.indexOf('Hooks.on("createActor"'), src.indexOf("// Power-roll chat commands"));
   assert.doesNotMatch(hook, /type: "monsterability"/);
   assert.doesNotMatch(hook, /SW25\.Config\.MonRes"|SW25\.Config\.MonWp/);
-  assert.match(hook, /actor\.type == "character"/);
+  assert.match(hook, /actor\.type ===? "character"/);
+  assert.match(hook, /ensureDefaultChecks\(actor\)/);
+  const helper = readFileSync(new URL("../module/rules/character-checks.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(helper, /type: "monsterability"/);
 });
 
 test("dodge: chosen part's Evasion on multi-part monsters; single part auto-picks", () => {
