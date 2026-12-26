@@ -1,6 +1,6 @@
 import { whyOf, withWhy } from "../rules/mod-why.mjs";
 import { defaultCheckFor, checkClassList, classMatches, defaultWeaponClass } from "../rules/class-pick.mjs";
-import { abNum } from "../rules/ability-num.mjs";
+import { abNum, abilityMod } from "../rules/ability-num.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
 import { hasPowerObject, planPcCast, rollSpellDamage } from "../rules/spell-power.mjs";
 import { castChatHTML } from "../rules/sb-cast.mjs";
@@ -216,15 +216,7 @@ export class SW25Item extends Item {
       systemData.efallskmod = Number(actorData.effect.allsk);
     else systemData.efallskmod = 0;
 
-    const dexmod = Math.floor(
-      (abNum(actorData.abilities.dex.racevalue) +
-        abNum(actorData.abilities.dex.valuebase) +
-        abNum(actorData.abilities.dex.valuegrowth) +
-        abNum(actorData.abilities.dex.valuemodify) +
-        abNum(actorData.abilities.dex.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.dex.efmodify)
-    );
+    const dexmod = abilityMod(actorData, "dex");
     systemData.skillbase.dex =
       Number(systemData.skilllevel) +
       Number(dexmod) +
@@ -236,15 +228,7 @@ export class SW25Item extends Item {
       Number(systemData.skilllevel) +
       Number(dexmod) +
       Number(systemData.skillmod);
-    const agimod = Math.floor(
-      (abNum(actorData.abilities.dex.racevalue) +
-        abNum(actorData.abilities.agi.valuebase) +
-        abNum(actorData.abilities.agi.valuegrowth) +
-        abNum(actorData.abilities.agi.valuemodify) +
-        abNum(actorData.abilities.agi.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.agi.efmodify)
-    );
+    const agimod = abilityMod(actorData, "agi");
     systemData.skillbase.agi =
       Number(systemData.skilllevel) +
       Number(agimod) +
@@ -256,15 +240,7 @@ export class SW25Item extends Item {
       Number(systemData.skilllevel) +
       Number(agimod) +
       Number(systemData.skillmod);
-    const strmod = Math.floor(
-      (abNum(actorData.abilities.str.racevalue) +
-        abNum(actorData.abilities.str.valuebase) +
-        abNum(actorData.abilities.str.valuegrowth) +
-        abNum(actorData.abilities.str.valuemodify) +
-        abNum(actorData.abilities.str.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.str.efmodify)
-    );
+    const strmod = abilityMod(actorData, "str");
     systemData.skillbase.str =
       Number(systemData.skilllevel) +
       Number(strmod) +
@@ -276,15 +252,7 @@ export class SW25Item extends Item {
       Number(systemData.skilllevel) +
       Number(strmod) +
       Number(systemData.skillmod);
-    const vitmod = Math.floor(
-      (abNum(actorData.abilities.str.racevalue) +
-        abNum(actorData.abilities.vit.valuebase) +
-        abNum(actorData.abilities.vit.valuegrowth) +
-        abNum(actorData.abilities.vit.valuemodify) +
-        abNum(actorData.abilities.vit.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.vit.efmodify)
-    );
+    const vitmod = abilityMod(actorData, "vit");
     systemData.skillbase.vit =
       Number(systemData.skilllevel) +
       Number(vitmod) +
@@ -296,25 +264,8 @@ export class SW25Item extends Item {
       Number(systemData.skilllevel) +
       Number(vitmod) +
       Number(systemData.skillmod);
-    const intmod = Math.floor(
-      (abNum(actorData.abilities.int.racevalue) +
-        abNum(actorData.abilities.int.valuebase) +
-        abNum(actorData.abilities.int.valuegrowth) +
-        abNum(actorData.abilities.int.valuemodify) +
-        abNum(actorData.abilities.int.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.int.efmodify)
-    );
-    const invokemod = Math.floor(
-      (abNum(actorData.abilities.int.racevalue) +
-        abNum(actorData.abilities.int.valuebase) +
-        abNum(actorData.abilities.int.valuegrowth) +
-        abNum(actorData.abilities.int.valuemodify) +
-        abNum(actorData.abilities.int.efvaluemodify) +
-        (systemData.dedicated ? 2 : 0)) /
-        6 +
-        Number(actorData.abilities.int.efmodify)
-    );
+    const intmod = abilityMod(actorData, "int");
+    const invokemod = abilityMod(actorData, "int", systemData.dedicated ? 2 : 0);
     systemData.skillbase.int =
       Number(systemData.skilllevel) +
       Number(intmod) +
@@ -330,15 +281,7 @@ export class SW25Item extends Item {
       Number(systemData.skilllevel) +
       Number(invokemod) +
       Number(systemData.skillmod);
-    const mndmod = Math.floor(
-      (abNum(actorData.abilities.int.racevalue) +
-        abNum(actorData.abilities.mnd.valuebase) +
-        abNum(actorData.abilities.mnd.valuegrowth) +
-        abNum(actorData.abilities.mnd.valuemodify) +
-        abNum(actorData.abilities.mnd.efvaluemodify)) /
-        6 +
-        Number(actorData.abilities.mnd.efmodify)
-    );
+    const mndmod = abilityMod(actorData, "mnd");
     systemData.skillbase.mnd =
       Number(systemData.skilllevel) +
       Number(mndmod) +
@@ -418,66 +361,7 @@ export class SW25Item extends Item {
       }
     });
     let abimod = 0;
-    if (checkabi == "dex")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.dex.racevalue) +
-          abNum(actorData.abilities.dex.valuebase) +
-          abNum(actorData.abilities.dex.valuegrowth) +
-          abNum(actorData.abilities.dex.valuemodify) +
-          abNum(actorData.abilities.dex.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.dex.efmodify)
-      );
-    if (checkabi == "agi")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.dex.racevalue) +
-          abNum(actorData.abilities.agi.valuebase) +
-          abNum(actorData.abilities.agi.valuegrowth) +
-          abNum(actorData.abilities.agi.valuemodify) +
-          abNum(actorData.abilities.agi.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.agi.efmodify)
-      );
-    if (checkabi == "str")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.str.racevalue) +
-          abNum(actorData.abilities.str.valuebase) +
-          abNum(actorData.abilities.str.valuegrowth) +
-          abNum(actorData.abilities.str.valuemodify) +
-          abNum(actorData.abilities.str.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.str.efmodify)
-      );
-    if (checkabi == "vit")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.str.racevalue) +
-          abNum(actorData.abilities.vit.valuebase) +
-          abNum(actorData.abilities.vit.valuegrowth) +
-          abNum(actorData.abilities.vit.valuemodify) +
-          abNum(actorData.abilities.vit.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.vit.efmodify)
-      );
-    if (checkabi == "int")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.int.racevalue) +
-          abNum(actorData.abilities.int.valuebase) +
-          abNum(actorData.abilities.int.valuegrowth) +
-          abNum(actorData.abilities.int.valuemodify) +
-          abNum(actorData.abilities.int.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.int.efmodify)
-      );
-    if (checkabi == "mnd")
-      abimod = Math.floor(
-        (abNum(actorData.abilities.int.racevalue) +
-          abNum(actorData.abilities.mnd.valuebase) +
-          abNum(actorData.abilities.mnd.valuegrowth) +
-          abNum(actorData.abilities.mnd.valuemodify) +
-          abNum(actorData.abilities.mnd.efvaluemodify)) /
-          6 +
-          Number(actorData.abilities.mnd.efmodify)
-      );
+    if (["dex", "agi", "str", "vit", "int", "mnd"].includes(checkabi)) abimod = abilityMod(actorData, checkabi);
 
     if (!actorData.effect) systemData.efckmod = 0;
     else {
@@ -829,344 +713,24 @@ export class SW25Item extends Item {
     let powerabimod = 0;
     let dedicatedDex =
       itemData.type === "weapon" && itemData.system.dedicated ? 2 : 0;
+    const ABIL_SET = new Set(["dex", "agi", "str", "vit", "int", "mnd"]);
     if (actor.type == "character" || actor.type == "monster") {
-      if (systemData.checkabi == "dex")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.dex?.valuebase) +
-            abNum(actorData.abilities?.dex?.valuegrowth) +
-            abNum(actorData.abilities?.dex?.valuemodify) +
-            abNum(actorData.abilities?.dex?.efvaluemodify) +
-            dedicatedDex +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.dex?.efmodify ?? 0)
-        );
-      if (systemData.checkabi == "agi")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.agi?.valuebase) +
-            abNum(actorData.abilities?.agi?.valuegrowth) +
-            abNum(actorData.abilities?.agi?.valuemodify) +
-            abNum(actorData.abilities?.agi?.efvaluemodify) +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.agi?.efmodify ?? 0)
-        );
-      if (systemData.checkabi == "str")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.str?.valuebase) +
-            abNum(actorData.abilities?.str?.valuegrowth) +
-            abNum(actorData.abilities?.str?.valuemodify) +
-            abNum(actorData.abilities?.str?.efvaluemodify) +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.str?.efmodify ?? 0)
-        );
-      if (systemData.checkabi == "vit")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.vit?.valuebase) +
-            abNum(actorData.abilities?.vit?.valuegrowth) +
-            abNum(actorData.abilities?.vit?.valuemodify) +
-            abNum(actorData.abilities?.vit?.efvaluemodify) +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.vit?.efmodify ?? 0)
-        );
-      if (systemData.checkabi == "int")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.int?.valuebase) +
-            abNum(actorData.abilities?.int?.valuegrowth) +
-            abNum(actorData.abilities?.int?.valuemodify) +
-            abNum(actorData.abilities?.int?.efvaluemodify) +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.int?.efmodify ?? 0)
-        );
-      if (systemData.checkabi == "mnd")
-        checkabimod = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.mnd?.valuebase) +
-            abNum(actorData.abilities?.mnd?.valuegrowth) +
-            abNum(actorData.abilities?.mnd?.valuemodify) +
-            abNum(actorData.abilities?.mnd?.efvaluemodify) +
-            (checkDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.mnd?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "dex")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.dex?.valuebase) +
-            abNum(actorData.abilities?.dex?.valuegrowth) +
-            abNum(actorData.abilities?.dex?.valuemodify) +
-            abNum(actorData.abilities?.dex?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.dex?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "agi")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.agi?.valuebase) +
-            abNum(actorData.abilities?.agi?.valuegrowth) +
-            abNum(actorData.abilities?.agi?.valuemodify) +
-            abNum(actorData.abilities?.agi?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.agi?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "str")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.str?.valuebase) +
-            abNum(actorData.abilities?.str?.valuegrowth) +
-            abNum(actorData.abilities?.str?.valuemodify) +
-            abNum(actorData.abilities?.str?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.str?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "vit")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.vit?.valuebase) +
-            abNum(actorData.abilities?.vit?.valuegrowth) +
-            abNum(actorData.abilities?.vit?.valuemodify) +
-            abNum(actorData.abilities?.vit?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.vit?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "int")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.int?.valuebase) +
-            abNum(actorData.abilities?.int?.valuegrowth) +
-            abNum(actorData.abilities?.int?.valuemodify) +
-            abNum(actorData.abilities?.int?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.int?.efmodify ?? 0)
-        );
-      if (systemData.powerabi == "mnd")
-        powerabimod = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.mnd?.valuebase) +
-            abNum(actorData.abilities?.mnd?.valuegrowth) +
-            abNum(actorData.abilities?.mnd?.valuemodify) +
-            abNum(actorData.abilities?.mnd?.efvaluemodify) +
-            (powerDedicated ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.mnd?.efmodify ?? 0)
-        );
+      if (ABIL_SET.has(systemData.checkabi)) {
+        const extra = (systemData.checkabi === "dex" ? dedicatedDex : 0) + (checkDedicated ? 2 : 0);
+        checkabimod = abilityMod(actorData, systemData.checkabi, extra);
+      }
+      if (ABIL_SET.has(systemData.powerabi)) {
+        powerabimod = abilityMod(actorData, systemData.powerabi, powerDedicated ? 2 : 0);
+      }
     }
     if (
       actor.type == "character" ||
       actor.type == "npc" ||
       actor.type == "monster"
     ) {
-      if (systemData.checkabi1 == "dex")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.dex?.valuebase) +
-            abNum(actorData.abilities?.dex?.valuegrowth) +
-            abNum(actorData.abilities?.dex?.valuemodify) +
-            abNum(actorData.abilities?.dex?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.dex?.efmodify ?? 0)
-        );
-      if (systemData.checkabi1 == "agi")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.agi?.valuebase) +
-            abNum(actorData.abilities?.agi?.valuegrowth) +
-            abNum(actorData.abilities?.agi?.valuemodify) +
-            abNum(actorData.abilities?.agi?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.agi?.efmodify ?? 0)
-        );
-      if (systemData.checkabi1 == "str")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.str?.valuebase) +
-            abNum(actorData.abilities?.str?.valuegrowth) +
-            abNum(actorData.abilities?.str?.valuemodify) +
-            abNum(actorData.abilities?.str?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.str?.efmodify ?? 0)
-        );
-      if (systemData.checkabi1 == "vit")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.vit?.valuebase) +
-            abNum(actorData.abilities?.vit?.valuegrowth) +
-            abNum(actorData.abilities?.vit?.valuemodify) +
-            abNum(actorData.abilities?.vit?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.vit?.efmodify ?? 0)
-        );
-      if (systemData.checkabi1 == "int")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.int?.valuebase) +
-            abNum(actorData.abilities?.int?.valuegrowth) +
-            abNum(actorData.abilities?.int?.valuemodify) +
-            abNum(actorData.abilities?.int?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.int?.efmodify ?? 0)
-        );
-      if (systemData.checkabi1 == "mnd")
-        checkabimod1 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.mnd?.valuebase) +
-            abNum(actorData.abilities?.mnd?.valuegrowth) +
-            abNum(actorData.abilities?.mnd?.valuemodify) +
-            abNum(actorData.abilities?.mnd?.efvaluemodify) +
-            (checkDedicated1 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.mnd?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "dex")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.dex?.valuebase) +
-            abNum(actorData.abilities?.dex?.valuegrowth) +
-            abNum(actorData.abilities?.dex?.valuemodify) +
-            abNum(actorData.abilities?.dex?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.dex?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "agi")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.agi?.valuebase) +
-            abNum(actorData.abilities?.agi?.valuegrowth) +
-            abNum(actorData.abilities?.agi?.valuemodify) +
-            abNum(actorData.abilities?.agi?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.agi?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "str")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.str?.valuebase) +
-            abNum(actorData.abilities?.str?.valuegrowth) +
-            abNum(actorData.abilities?.str?.valuemodify) +
-            abNum(actorData.abilities?.str?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.str?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "vit")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.vit?.valuebase) +
-            abNum(actorData.abilities?.vit?.valuegrowth) +
-            abNum(actorData.abilities?.vit?.valuemodify) +
-            abNum(actorData.abilities?.vit?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.vit?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "int")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.int?.valuebase) +
-            abNum(actorData.abilities?.int?.valuegrowth) +
-            abNum(actorData.abilities?.int?.valuemodify) +
-            abNum(actorData.abilities?.int?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.int?.efmodify ?? 0)
-        );
-      if (systemData.checkabi2 == "mnd")
-        checkabimod2 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.mnd?.valuebase) +
-            abNum(actorData.abilities?.mnd?.valuegrowth) +
-            abNum(actorData.abilities?.mnd?.valuemodify) +
-            abNum(actorData.abilities?.mnd?.efvaluemodify) +
-            (checkDedicated2 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.mnd?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "dex")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.dex?.valuebase) +
-            abNum(actorData.abilities?.dex?.valuegrowth) +
-            abNum(actorData.abilities?.dex?.valuemodify) +
-            abNum(actorData.abilities?.dex?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.dex?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "agi")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.dex?.racevalue) +
-            abNum(actorData.abilities?.agi?.valuebase) +
-            abNum(actorData.abilities?.agi?.valuegrowth) +
-            abNum(actorData.abilities?.agi?.valuemodify) +
-            abNum(actorData.abilities?.agi?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.agi?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "str")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.str?.valuebase) +
-            abNum(actorData.abilities?.str?.valuegrowth) +
-            abNum(actorData.abilities?.str?.valuemodify) +
-            abNum(actorData.abilities?.str?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.str?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "vit")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.str?.racevalue) +
-            abNum(actorData.abilities?.vit?.valuebase) +
-            abNum(actorData.abilities?.vit?.valuegrowth) +
-            abNum(actorData.abilities?.vit?.valuemodify) +
-            abNum(actorData.abilities?.vit?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.vit?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "int")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.int?.valuebase) +
-            abNum(actorData.abilities?.int?.valuegrowth) +
-            abNum(actorData.abilities?.int?.valuemodify) +
-            abNum(actorData.abilities?.int?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.int?.efmodify ?? 0)
-        );
-      if (systemData.checkabi3 == "mnd")
-        checkabimod3 = Math.floor(
-          (abNum(actorData.abilities?.int?.racevalue) +
-            abNum(actorData.abilities?.mnd?.valuebase) +
-            abNum(actorData.abilities?.mnd?.valuegrowth) +
-            abNum(actorData.abilities?.mnd?.valuemodify) +
-            abNum(actorData.abilities?.mnd?.efvaluemodify) +
-            (checkDedicated3 ? 2 : 0)) /
-            6 +
-            Number(actorData.abilities?.mnd?.efmodify ?? 0)
-        );
+      if (ABIL_SET.has(systemData.checkabi1)) checkabimod1 = abilityMod(actorData, systemData.checkabi1, checkDedicated1 ? 2 : 0);
+      if (ABIL_SET.has(systemData.checkabi2)) checkabimod2 = abilityMod(actorData, systemData.checkabi2, checkDedicated2 ? 2 : 0);
+      if (ABIL_SET.has(systemData.checkabi3)) checkabimod3 = abilityMod(actorData, systemData.checkabi3, checkDedicated3 ? 2 : 0);
     }
 
     let allscMod = Number(actorData.effect?.allsc) || 0;

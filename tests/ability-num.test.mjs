@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { abNum } from "../module/rules/ability-num.mjs";
+import { abNum, abilityTotal, abilityMod } from "../module/rules/ability-num.mjs";
 
 test("abNum turns blank, null, undefined and junk into 0 and keeps numbers", () => {
   for (const v of ["", null, undefined, "abc", NaN, Infinity]) assert.equal(abNum(v), 0);
@@ -37,6 +37,41 @@ test("item.mjs and actor.mjs never add raw ability parts", () => {
         assert.ok(/(abNum|Number)\($/.test(before), `${f}:${i + 1} adds ${m[0]} without abNum(): ${line.trim()}`);
       }
     });
-    assert.match(src, /import \{ abNum \} from "\.\.\/rules\/ability-num\.mjs";/);
+    assert.match(src, /import \{[^}]*\babNum\b[^}]*\} from "\.\.\/rules\/ability-num\.mjs";/);
   }
+});
+
+test("abilityTotal/abilityMod reflect Active Effect and Rule Engine +1 INT (17 -> 18 raises mod +2 -> +3)", () => {
+  const actorData = {
+    abilities: {
+      int: { racevalue: 10, valuebase: 7, valuegrowth: 0, valuemodify: 0, efvaluemodify: 0, efmodify: 0, value: 17, mod: 2 },
+    },
+  };
+  assert.equal(abilityTotal(actorData, "int"), 17);
+  assert.equal(abilityMod(actorData, "int"), 2);
+
+  // Case 1: Active Effect adds +1 to efvaluemodify (e.g. equipped +1 INT item)
+  actorData.abilities.int.efvaluemodify = 1;
+  assert.equal(abilityTotal(actorData, "int"), 18);
+  assert.equal(abilityMod(actorData, "int"), 3);
+
+  // Case 2: Rule Engine adds +1 directly to abilities.int.value after actor ability prep
+  actorData.abilities.int.efvaluemodify = 0;
+  actorData.abilities.int.value = 18;
+  actorData._abilitiesPrepared = true;
+  assert.equal(abilityTotal(actorData, "int"), 18);
+  assert.equal(abilityMod(actorData, "int"), 3);
+  // Dedicated caster gear (+2 INT) stacks on top of finalized INT 18 -> floor(20/6) = 3; at INT 16 -> floor(18/6) = 3
+  actorData.abilities.int.value = 16;
+  assert.equal(abilityMod(actorData, "int"), 2);
+  assert.equal(abilityMod(actorData, "int", 2), 3);
+});
+
+test("actor.mjs re-prepares embedded skill/check/roll items after sw25ApplyAbilityTargets so Magic Power uses final INT", () => {
+  const src = fs.readFileSync(new URL("../module/documents/actor.mjs", import.meta.url), "utf8");
+  const applyIdx = src.indexOf("sw25ApplyAbilityTargets(systemData);");
+  const reprepIdx = src.indexOf("item._prepareSkillData(item, this)");
+  const scbaseIdx = src.indexOf("systemData.scbase = item.system.skillbase.invoke;");
+  assert.ok(applyIdx > 0 && reprepIdx > applyIdx && scbaseIdx > reprepIdx,
+    "actor.mjs must re-run _prepareSkillData after sw25ApplyAbilityTargets and before reading skillbase.invoke");
 });

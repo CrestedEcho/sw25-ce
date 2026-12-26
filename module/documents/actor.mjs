@@ -1,6 +1,6 @@
 const SW25_AE_MODES = { CUSTOM: 0, MULTIPLY: 1, ADD: 2, DOWNGRADE: 3, UPGRADE: 4, OVERRIDE: 5 };
 import { effectInitPC } from "../sw25.mjs";
-import { abNum } from "../rules/ability-num.mjs";
+import { abNum, abilityMod } from "../rules/ability-num.mjs";
 import { PT } from "../helpers/powerroll.mjs";
 import * as RE from "../rules/engine.mjs";
 import { weaponCritValue } from "../rules/crit-value.mjs";
@@ -135,6 +135,20 @@ export class SW25Actor extends Actor {
     // Rule engine: collect class/item rules, then apply ability targets (base -> AE -> rules -> misc -> override)
     sw25CollectRules(this, systemData);
     sw25ApplyAbilityTargets(systemData);
+    // Embedded items prepared during prepareEmbeddedDocuments() ran before Active Effects and Rule Engine ability
+    // bonuses applied. Mark abilities finalized and refresh ability-dependent item data (skillbase.invoke / Magic Power,
+    // skill checks, check items, weapon/spell roll data) so item-granted ability bonuses take effect everywhere.
+    Object.defineProperty(systemData, "_abilitiesPrepared", {
+      value: true,
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    });
+    for (const item of this.items) {
+      if (typeof item._prepareSkillData === "function") item._prepareSkillData(item, this);
+      if (typeof item._prepareCheckData === "function") item._prepareCheckData(item, this);
+      if (typeof item._prepareItemRollData === "function") item._prepareItemRollData(item, this);
+    }
 
     //Calculate HP & MP & Move
     systemData.hp.max =
@@ -245,15 +259,10 @@ export class SW25Actor extends Actor {
     this.items.forEach((item) => {
       if (item.type == "skill") {
         if (dodgeskill && item.name == dodgeskill) {
-          const dodgeAgimod = Math.floor(
-            (abNum(systemData.abilities.dex.racevalue) +
-              abNum(systemData.abilities.agi.valuebase) +
-              abNum(systemData.abilities.agi.valuegrowth) +
-              abNum(systemData.abilities.agi.valuemodify) +
-              abNum(systemData.abilities.agi.efvaluemodify) +
-              (systemData.shieldDedicated ? 2 : 0)) /
-              6 +
-              Number(systemData.abilities.agi.efmodify)
+          const dodgeAgimod = abilityMod(
+            systemData,
+            "agi",
+            systemData.shieldDedicated ? 2 : 0
           );
           systemData.skillagidodge = Number(item.system.skilllevel) +
             Number(dodgeAgimod) +
