@@ -1,3 +1,4 @@
+import {nativeEffectTiming,readEffectClock} from "./effect-clock.mjs";
 /* sw25-ce: Sword World 2.5 conditions for the token HUD "Assign Status Effect" palette.
  * Tracking markers ONLY: no `changes`, so they never alter any calculation. Spell effects that define
  * their own modifiers (system.status.changes) carry those on the spell's ActiveEffect, not here.
@@ -94,7 +95,7 @@ function effectActors(combat=null) {
     ...Array.from(globalThis.canvas?.tokens?.placeables??[]).map(t=>t.actor)].filter(Boolean);
   return [...new Map(a.map(x=>[x.uuid??x.id,x])).values()];
 }
-const durationFor = e => e?._source?.duration??e.duration??{};
+const durationFor = readEffectClock;
 async function removeExpired(a,ids) {
   if(!ids.length)return[];
   const names=ids.map(id=>a.effects.get(id)?.name).filter(Boolean);
@@ -105,7 +106,7 @@ async function removeExpired(a,ids) {
 export function isAppliedTimeExpired(e,worldTime) {
   if(!isApplied(e))return false;
   const d=durationFor(e);
-  if(d.combat&&Number(d.rounds)>0)return false; // combat turns are authoritative until it ends
+  if(d.combat&&(Number(d.rounds)>0||Number(d.turns)>0))return false; // combat turns are authoritative until it ends
   const seconds=Number(d.seconds)||0, start=d.startTime;
   return seconds>0&&start!=null&&Number.isFinite(Number(start))&&
     Math.max(Number(worldTime)||0,Number(e.flags?.["sw25-ce"]?.appliedRestThrough)||0)>=Number(start)+seconds;
@@ -135,7 +136,7 @@ export async function carryAppliedEffectsAfterCombat(combat,previous=null) {
       if(!isApplied(e)||d.combat!==combat.id)continue;
       const rem=carriedDuration(d,previous??{round:combat.round,turn:combat.turn},game.time?.worldTime??0);
       if(rem?.expired)ids.push(e.id);
-      else if(rem)updates.push({_id:e.id,duration:rem});
+      else if(rem)updates.push({_id:e.id,...nativeEffectTiming({units:"seconds",value:rem.seconds,expiry:d.expiry},null,rem.startTime)});
     }
     if(updates.length)await a.updateEmbeddedDocuments("ActiveEffect",updates);
     await removeExpired(a,ids);
@@ -148,7 +149,7 @@ export async function expireAppliedEffectsAfterRest(actor,hours,worldTime=game.t
   for(const e of actor.effects??[]){
     if(!isApplied(e))continue;
     const d=durationFor(e);
-    if(d.combat&&Number(d.rounds)>0)continue; // do not manipulate an active encounter
+    if(d.combat&&(Number(d.rounds)>0||Number(d.turns)>0))continue; // do not manipulate an active encounter
     if(!(Number(d.seconds)>0)||d.startTime==null)continue;
     const through=Math.max(Number(worldTime)||0,Number(d.startTime)||0,Number(e.flags?.["sw25-ce"]?.appliedRestThrough)||0)+Math.max(0,Number(hours)||0)*3600;
     if(through>=Number(d.startTime)+Number(d.seconds)){ids.push(e.id);ended.push(e.name)}
@@ -163,7 +164,13 @@ export async function expireSpellEffects(combat) {
   if(!activeGM())return;
   const now={round:combat.round,turn:combat.turn};
   for(const a of effectActors(combat)){
-    const ids=a.effects.filter(e=>isApplied(e)&&(!durationFor(e).combat||durationFor(e).combat===combat.id)&&isEffectExpired(durationFor(e),now)).map(e=>e.id);
+    const ids=a.effects.filter(e=>{
+      if(!isApplied(e))return false;
+      const d=durationFor(e);
+      if(d.combat&&d.combat!==combat.id)return false;
+      // Other explicit native expiry events (e.g. Turn End) are handled by core.
+      return d.expired===true||((!d.expiry||d.expiry==="turnStart")&&isEffectExpired(d,now));
+    }).map(e=>e.id);
     await removeExpired(a,ids);
   }
 }

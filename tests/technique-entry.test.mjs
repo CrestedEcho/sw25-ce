@@ -37,7 +37,7 @@ test("real entrypoints: Post costs nothing, resolve once, apply native effect on
  await applyCard(m,[{tokenId:null,part:null,outcome:"full"}]);
  assert.equal(m.flags[sys].techniqueCard.stage,"applied");
  assert.equal(effects.size,1);
- const e=[...effects][0];assert.equal(e.changes[0].value,"2");assert.equal(e.duration.rounds,3);assert.equal(e.flags["status-effects-rings"].label,"Beetleskin");
+ const e=[...effects][0];assert.equal(e.changes[0].value,"2");assert.equal(e.duration.units,"rounds");assert.equal(e.duration.value,3);assert.equal(e.start.round,2);assert.equal(e.flags["status-effects-rings"].label,"Beetleskin");
  await applyCard(m,[{tokenId:null,part:null,outcome:"full"}]);assert.equal(effects.size,1);
  assert.deepEqual(notices,[]);
  // Posting a blind preview cannot reveal a result, and a later change of mode cannot

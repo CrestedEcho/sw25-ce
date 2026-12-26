@@ -38,7 +38,8 @@ test("conditionId: aliases from old/core ids", () => {
 test("spell Apply Effect: matching condition via statuses, spell duration, combat start", () => {
   const e = effectData(statusOf({ time: "10 seconds (1 round)", status: { id: "stun" } }), { combat: { id: "c1", round: 3, turn: 2 } });
   assert.deepEqual(e.statuses, ["stun"]); assert.equal(e.img, "icons/svg/daze.svg"); assert.equal(e.name, "Stunned");
-  assert.deepEqual(e.duration, { rounds: 1, combat: "c1", startRound: 3, startTurn: 2 });
+  assert.deepEqual(e.duration, { units:"rounds",value:1,expiry:"turnStart",expired:false });
+  assert.deepEqual(e.start,{time:0,combat:"c1",combatant:null,initiative:null,round:3,turn:2});
   assert.deepEqual(e.changes, []);
   const p = effectData({ id: "", label: "Petrifaction", rounds: 18, description: "Dexterity or Agility -6", changes: [] });
   assert.deepEqual(p.statuses, ["petrified"]); assert.equal(p.img, "icons/svg/stoned.svg");

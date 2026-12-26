@@ -1,3 +1,4 @@
+import {nativeEffectTiming} from "./effect-clock.mjs";
 /* sw25-ce: spell list rows, description card, cast window and cast chat card (pure HTML builders, unit-tested).
  * Buttons on the cast card read the tokens selected/targeted at click time (live "Applies to:" line):
  *   data-sw25-magic-dmg / data-sw25-heal (existing handlers), data-sw25-status (Apply Effect, from spell data).
@@ -53,11 +54,11 @@ export function effectData(st, { img = null, origin = null, spell = "", combat =
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const statuses = cond ? [cond.id] : (st.id ? [st.id] : []);
   img = img ?? cond?.icon ?? (st.buff ? "icons/svg/upgrade.svg" : "icons/svg/aura.svg");
-  const dur = st.rounds ? { rounds: st.rounds, ...(combat ? { combat: combat.id, startRound: combat.round, startTurn: combat.turn ?? 0 } : {}), ...(worldTime!==null&&Number.isFinite(Number(worldTime))?{startTime:Number(worldTime),...(!combat?{seconds:st.rounds*10}:{})}:{}) } : {};
+  const timing=nativeEffectTiming(st.rounds?{units:"rounds",value:st.rounds,expiry:"turnStart"}:{},combat,worldTime);
   const changes = (st.changes ?? []).map((c) => ({ key: EFFECT_KEYS[c.key] ?? c.key, mode: 2, value: String(c.value), priority: 20 }));
   const desc = [st.description, changesText(st.changes)].filter(Boolean).map(esc).join("<br>");
   return { name: st.label || cond?.name || "Effect", img, statuses, changes, system:{changes:changes.map(c=>({key:c.key,type:"add",value:c.value,priority:c.priority}))}, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
-    duration: dur, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review } } } };
+    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review }, appliedRestThrough:null } } };
 }
 /** Damage-type tags (poison, curse...) are labels, not statuses. */
 export function tagsOf(sys = {}) {

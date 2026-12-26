@@ -88,7 +88,7 @@ test("effectData: custom label, mapped ADD changes, duration, review flag, no st
   const e = C.effectData({ id: "", label: "Venom", rounds: 18, review: true, description: "Choose Dexterity or Agility -6", changes: [{ key: "damage", value: 5 }] }, { spell: "X" });
   assert.equal(e.name, "Venom"); assert.deepEqual(e.statuses, []);
   assert.deepEqual(e.changes, [{ key: "system.attributes.efdmod", mode: 2, value: "5", priority: 20 }]);
-  assert.deepEqual(e.duration, { rounds: 18 }); assert.equal(e.flags["sw25-ce"].spellEffect.review, true);
+  assert.deepEqual(e.duration, { units:"seconds", value:180, expiry:"turnStart", expired:false }); assert.equal(e.flags["sw25-ce"].spellEffect.review, true);
   assert.match(e.description, /Choose Dexterity or Agility -6/);
   assert.deepEqual(C.effectData({ id: "stun", label: "Stun", rounds: 0, changes: [] }).statuses, ["stun"]);
 });

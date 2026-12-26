@@ -1,3 +1,4 @@
+import {nativeEffectTiming} from "./effect-clock.mjs";
 import { SYS, TECHNIQUE_CLASSES, MODIFIER_KEYS, expiryFor, effectExpired } from "./techniques.mjs";
 const n=v=>Number(v)||0;
 export const SB_MODIFIERS=Object.freeze({
@@ -22,7 +23,7 @@ export function techniqueEffectData({item,actor,result,part=null,combat=null,wor
   return {name:item.name,img:item.img||"icons/svg/aura.svg",origin:item.uuid??null,disabled:false,transfer:false,
     changes:supported.map(c=>({key:c.key,mode:2,value:String(c.value),priority:20})),
     system:{changes:supported.map(c=>({key:c.key,type:"add",value:String(c.value),priority:20}))},
-    statuses:[`sw25-technique-${slug}`],duration:expiry.duration,
+    statuses:[`sw25-technique-${slug}`],...nativeEffectTiming(expiry.duration,combat,worldTime),
     description:`<p>${safe(changesSummary(supported))}</p>${manual?`<p>${safe(manual)}</p>`:""}`,
     flags:{[SYS]:{techniqueEffect:meta},sw25:{sourceName:actor.name,sourceId:source},...(ringEnabled?{"status-effects-rings":{label:item.name,color:/^#[0-9a-f]{6}$/i.test(ringColor??"")?ringColor:TECHNIQUE_CLASSES[type]?.ring??"#bfae88"}}:{})}};
 }

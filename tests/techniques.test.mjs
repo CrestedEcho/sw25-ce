@@ -127,7 +127,7 @@ test("Statblock derived overlay applies selected part only, leaves stored source
  const raw={parts:[{name:"A",evasion:{value:3}},{name:"B",evasion:{value:4}}]};
  const view=E.applyTechniqueStats(prepareStatBlock(raw),[e]);
  assert.equal(view.parts[0].evasion.value,3);assert.equal(view.parts[1].evasion.value,3);assert.equal(view.parts[1].evasion.fixed,10);assert.equal(raw.parts[1].evasion.value,4);
- assert.equal(e.duration.rounds,1);
+ assert.equal(e.duration.units,"rounds");assert.equal(e.duration.value,1);
 });
 test("Battle and sleep resets do not restore MP, HP, or consumed cards; daily separate",()=>{
  const items=[res(T.rhythmSelector("up"),2),res(T.edgeSelector(),3),res(T.cardSelector("red","a"),1),res(T.qiSelector("ten"),2)];

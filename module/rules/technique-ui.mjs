@@ -3,6 +3,7 @@
  * Existing PC spell/weapon and belt flows are unchanged.
  */
 import * as T from "./techniques.mjs";
+import {nativeEffectTiming} from "./effect-clock.mjs";
 import { techniqueEffectData, techniqueEffect, replacementEffects, expiredTechniqueEffects, remainingSeconds, changesSummary } from "./technique-effects.mjs";
 import { applyHitsToActor } from "./apply-damage.mjs";
 import { rollSpellDamage, magicDamageTaken } from "./spell-power.mjs";
@@ -16,7 +17,7 @@ const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"
 const stateOf=a=>T.techniqueState(a.flags?.[SYS]?.techniqueState);
 const now=()=>n(game.time?.worldTime);
 const combatOf=()=>game.combat?.started?game.combat:null;
-const combatData=c=>c?{id:c.id,round:c.round,turn:c.turn}:null;
+const combatData=c=>c?{id:c.id,round:c.round,turn:c.turn,started:c.started,combatant:c.combatant,current:c.current}:null;
 const owner=(a)=>!!a?.isOwner;
 const gm=()=>!!game.user?.isGM&&game.user?.id===game.users?.activeGM?.id;
 const alert=s=>ui.notifications.warn(s);
@@ -376,8 +377,8 @@ export async function onTechniqueRest(actor,hours) {
       // Sleep is actor-local, not a world calendar advancement. A monotonic virtual
       // floor avoids counting the same hours twice when the GM later advances time.
       const floor=Math.max(n(m.virtualTimeFloor),now())+hours*3600;
-      const duration={seconds:remaining-hours*3600,startTime:now(),rounds:null,combat:null,startRound:null,startTurn:null};
-      durationUpdates.push({_id:e.id,duration,[`flags.${SYS}.techniqueEffect`]:{...m,virtualTimeFloor:floor,combatId:null,rounds:null}});
+      const timing=nativeEffectTiming({units:"seconds",value:remaining-hours*3600},null,now());
+      durationUpdates.push({_id:e.id,...timing,[`flags.${SYS}.techniqueEffect`]:{...m,virtualTimeFloor:floor,combatId:null,rounds:null}});
     }
   }
   if(ids.length)await actor.deleteEmbeddedDocuments("ActiveEffect",ids);
@@ -524,7 +525,7 @@ function hookSheet(app,html) {
       e.preventDefault();e.stopPropagation();const m=techniqueEffect(effect);
       const value=await foundry.applications.api.DialogV2.prompt({window:{title:"Technique duration"},content:`<label>Remaining rounds (0 ends the effect) <input type="number" name="rounds" min="0" value="${Math.ceil((remainingSeconds(m,combatData(combatOf()),now())??10)/10)}"></label>`,ok:{label:"Apply",callback:(_e,b)=>Math.max(0,Math.floor(n(b.form.elements.rounds.value)))},rejectClose:false}).catch(()=>null);
       if(value==null)return;
-      if(value===0)await effect.delete();else{const expiry=T.expiryFor({rounds:value},combatData(combatOf()),now());await effect.update({duration:expiry.duration,[`flags.${SYS}.techniqueEffect`]:{...m,...expiry}});}
+      if(value===0)await effect.delete();else{const clock=combatData(combatOf()),time=now(),expiry=T.expiryFor({rounds:value},clock,time);await effect.update({...nativeEffectTiming(expiry.duration,clock,time),[`flags.${SYS}.techniqueEffect`]:{...m,...expiry,virtualTimeFloor:null}});}
       await postLog(actor,`${effect.name}: duration manually adjusted to ${value} round(s).`);
     });
   }
@@ -557,8 +558,9 @@ async function endCombat(combat) {
     // A timed effect should not disappear just because the tracker closes. Convert remaining combat rounds to world seconds.
     for(const e of Array.from(a.effects??[])){
       const m=techniqueEffect(e);if(!m||m.combatId!==combat.id||m.sustained||m.condition)continue;
-      const remaining=remainingSeconds(m,combatData(combat),now());
-      if(remaining===0)await e.delete();else if(remaining!=null)await e.update({duration:{seconds:remaining,startTime:now()},[`flags.${SYS}.techniqueEffect`]:{...m,combatId:null,expiresAt:now()+remaining,rounds:null}});
+      const clock=Number(combat.round)>0?combatData(combat):Number(combat.previous?.round)>0?{id:combat.id,round:combat.previous.round,turn:combat.previous.turn}:null;
+      const remaining=remainingSeconds(m,clock,now());
+      if(remaining===0)await e.delete();else if(remaining!=null)await e.update({...nativeEffectTiming({units:"seconds",value:remaining},null,now()),[`flags.${SYS}.techniqueEffect`]:{...m,combatId:null,expiresAt:now()+remaining,rounds:null}});
     }
   }
 }

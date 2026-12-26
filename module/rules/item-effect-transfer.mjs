@@ -1,9 +1,9 @@
+import {nativeEffectTiming} from "./effect-clock.mjs";
 /** Copy explicitly applied item effects onto actor documents. Learned/equipped item
  * effects are not modified; only the new, non-transferring actor ActiveEffect is.
  * Preserve native status ids, user flags and optional Status Effects Rings flags. */
 const SYS = "sw25-ce";
 const copy = x => JSON.parse(JSON.stringify(x ?? {}));
-const num = x => Number.isFinite(Number(x)) && Number(x)>0 ? Number(x) : 0;
 function array(iterable) {
   if (!iterable) return [];
   if (Array.isArray(iterable)) return iterable;
@@ -18,17 +18,11 @@ export function itemEffectCopy(template, { actorName="", actorUuid="", itemUuid=
   const templateId=String(data._id??template?.id??data.name??"");
   // Do not carry source document identity, stale duration metadata or ownership.
   delete data._id; delete data.id; delete data._stats; delete data.folder; delete data.ownership; delete data.sourceName;
-  const duration=copy(data.duration);
-  delete duration.remaining; delete duration.label; delete duration.type; delete duration.startRound; delete duration.startTurn; delete duration.startTime; delete duration.combat;
-  if(num(duration.rounds)&&combat?.started&&combat.id) {
-    duration.combat=combat.id; duration.startRound=combat.round??0; duration.startTurn=combat.turn??0;
-  }
-  if((num(duration.seconds)||num(duration.rounds))&&worldTime!==null&&Number.isFinite(Number(worldTime))) {
-    duration.startTime=Number(worldTime);
-    // Round lengths in SW25 are ten seconds. Outside combat, retain a native time duration.
-    if(!combat?.started&&num(duration.rounds)&&!num(duration.seconds))duration.seconds=num(duration.rounds)*10;
-  }
-  data.duration=duration; data.disabled=false; data.transfer=false;
+  // Native v14 data: overwrite the template's start even when it is null.
+  // Creating an effect can initialize its start in core; refreshing it cannot
+  // rely on that create hook. Both paths must explicitly set the new clock.
+  Object.assign(data,nativeEffectTiming(data.duration,combat,worldTime));
+  data.disabled=false; data.transfer=false;
   // V14 stores typed changes in system.changes. Preserve native modern templates;
   // upgrade a legacy template's numeric modes without affecting the source document.
   if(!Array.isArray(data.system?.changes)&&Array.isArray(data.changes)){
@@ -37,7 +31,7 @@ export function itemEffectCopy(template, { actorName="", actorUuid="", itemUuid=
   }
   if(itemUuid)data.origin=itemUuid;
   data.flags={...data.flags,sw25:{...data.flags?.sw25,sourceName:actorName,sourceId:actorUuid},
-    [SYS]:{...data.flags?.[SYS],appliedItemEffect:{templateId,itemUuid}}};
+    [SYS]:{...data.flags?.[SYS],appliedItemEffect:{templateId,itemUuid},appliedRestThrough:null}};
   return data;
 }
 export function effectCopyPlan(existing, templates, source) {
