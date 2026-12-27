@@ -1,0 +1,105 @@
+{
+  "id": "sw25-ce-test",
+  "title": "Sword World 2.5 (CE Testing)",
+  "description": "EXPERIMENTAL testing channel for CE. Install only for separate test worlds. Not a stable update.",
+  "authors": [
+    {
+      "name": "Jean.N"
+    },
+    {
+      "name": "CrestedEcho"
+    }
+  ],
+  "url": "https://github.com/CrestedEcho/sw25-ce",
+  "license": "LICENSE.txt",
+  "readme": "README.md",
+  "changelog": "CHANGELOG.md",
+  "media": [
+    {
+      "type": "setup",
+      "url": "systems/sw25-ce-test/assets/sw25-ce-background.webp",
+      "thumbnail": "systems/sw25-ce-test/assets/sw25-ce-thumb-960x540.webp"
+    }
+  ],
+  "version": "3.0.0-testing.1",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14"
+  },
+  "esmodules": [
+    "module/sw25.mjs"
+  ],
+  "styles": [
+    "css/sw25.css",
+    "fonts/MingCute/MingCute.css",
+    "css/sw25-sheet-v2.css",
+    "css/sw25-statblock.css",
+    "css/sw25-techniques.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "ja",
+      "name": "日本語(Japanese)",
+      "path": "lang/ja.json"
+    },
+    {
+      "lang": "ko",
+      "name": "한국어(Korean)",
+      "path": "lang/ko.json"
+    }
+  ],
+  "packs": [
+    {
+      "name": "manual",
+      "label": "Manual",
+      "type": "JournalEntry",
+      "path": "packs/manual"
+    },
+    {
+      "name": "reference",
+      "label": "Reference",
+      "type": "JournalEntry",
+      "path": "packs/reference"
+    },
+    {
+      "name": "macro",
+      "label": "Macros",
+      "type": "Macro",
+      "path": "packs/macro"
+    }
+  ],
+  "packFolders": [
+    {
+      "name": "Sword World 2.5",
+      "sorting": "m",
+      "packs": [
+        "manual"
+      ],
+      "folders": [
+        {
+          "name": "Tools",
+          "sorting": "m",
+          "packs": [
+            "reference"
+          ]
+        }
+      ]
+    }
+  ],
+  "socket": true,
+  "manifest": "https://raw.githubusercontent.com/CrestedEcho/sw25-ce/testing-manifest/system.json",
+  "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/testing-v3.0.0-testing.1/sw25-ce-test.zip",
+  "background": "systems/sw25-ce-test/assets/sw25-ce-background.webp",
+  "grid": {
+    "distance": 1,
+    "units": "m"
+  },
+  "primaryTokenAttribute": "hp",
+  "secondaryTokenAttribute": "mp",
+  "type": "system"
+}
