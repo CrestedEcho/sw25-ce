@@ -7,7 +7,7 @@ instead of changing the canonical source namespace. Its tests are run twice
 needed to release a testing build.
 
 **Foundry V14 installation manifest:**
-https://raw.githubusercontent.com/CrestedEcho/sw25-ce/testing-manifest/system.json
+https://raw.githubusercontent.com/CrestedEcho/sw25-ce/refs/heads/testing-manifest/system.json
 
 Install as a new system, then create a new world selecting **Sword World 2.5
 (CE Testing)**. Do not modify the system ID of an existing stable campaign.

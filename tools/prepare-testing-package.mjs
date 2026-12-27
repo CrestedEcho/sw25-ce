@@ -17,7 +17,7 @@ const stage=path.resolve(destination);
 if (fs.existsSync(stage) || stage === root) throw new Error('Choose a new staging directory');
 const id='sw25-ce-test';
 const base='https://github.com/CrestedEcho/sw25-ce';
-const channel='https://raw.githubusercontent.com/CrestedEcho/sw25-ce/testing-manifest/system.json';
+const channel='https://raw.githubusercontent.com/CrestedEcho/sw25-ce/refs/heads/testing-manifest/system.json';
 const tag='testing-v'+version;
 const dirs=['assets','css','fonts','lang','module','templates','pack-src','tests'];
 const files=['template.json','LICENSE.txt','README.md','CHANGELOG.md','CREDITS.md'];

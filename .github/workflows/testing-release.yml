@@ -97,7 +97,7 @@ jobs:
               assert not any(n.startswith(('tests/','tools/','pack-src/','.git/','sw25-ce/','sw25-ce-test/')) for n in names)
               m=json.loads(z.read('system.json'))
               assert m['id']=='sw25-ce-test' and m['version']==version
-              assert m['manifest']=='https://raw.githubusercontent.com/CrestedEcho/sw25-ce/testing-manifest/system.json'
+              assert m['manifest']=='https://raw.githubusercontent.com/CrestedEcho/sw25-ce/refs/heads/testing-manifest/system.json'
               assert m['download']==f'https://github.com/CrestedEcho/sw25-ce/releases/download/testing-v{version}/sw25-ce-test.zip'
               for p in m['packs']:
                   assert 'system' not in p or p['system']=='sw25-ce-test'
