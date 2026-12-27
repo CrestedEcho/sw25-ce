@@ -1,0 +1,162 @@
+name: Test and publish isolated CE Testing channel
+
+on:
+  push:
+    branches:
+      - testing
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sw25-ce-testing-release
+  cancel-in-progress: false
+
+jobs:
+  test-package-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install project tooling
+        working-directory: tools
+        run: npm ci
+
+      - name: Test canonical source
+        working-directory: tools
+        run: |
+          npm test
+          npm run check
+
+      - name: Calculate independent testing version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node --input-type=module <<'NODE'
+          import {execFileSync} from 'node:child_process';
+          const tags=execFileSync('git',['tag','--list','testing-v3.0.0-testing.*'],{encoding:'utf8'}).split('\n');
+          let highest=0;
+          for(const t of tags){
+            const m=t.match(/^testing-v3\.0\.0-testing\.(\d+)$/);
+            if(m)highest=Math.max(highest,Number(m[1]));
+          }
+          process.stdout.write('3.0.0-testing.'+(highest+1));
+          NODE
+          )"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=testing-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare namespaced testing sources
+        env:
+          TEST_VERSION: ${{ steps.version.outputs.version }}
+        run: node tools/prepare-testing-package.mjs "$RUNNER_TEMP/sw25-testing-source" "$TEST_VERSION"
+
+      - name: Test transformed runtime and build fresh packs
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/sw25-testing-source"
+          node --test "$SOURCE"/tests/*.test.mjs
+          node "$SOURCE/tools/check-syntax.mjs"
+          node "$SOURCE/tools/packs.mjs" build --out "$RUNNER_TEMP/sw25-testing-packs"
+
+      - name: Assemble isolated package
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/sw25-testing-source"
+          STAGE="$RUNNER_TEMP/sw25-testing-release"
+          mkdir "$STAGE"
+          cp -a "$SOURCE"/{assets,css,fonts,lang,module,templates} "$STAGE/"
+          cp -a "$RUNNER_TEMP/sw25-testing-packs" "$STAGE/packs"
+          cp "$SOURCE"/{system.json,template.json,LICENSE.txt,README.md,CHANGELOG.md,CREDITS.md} "$STAGE/"
+          (cd "$STAGE" && zip -qr "$RUNNER_TEMP/sw25-ce-test.zip" .)
+          unzip -t "$RUNNER_TEMP/sw25-ce-test.zip" >/dev/null
+
+      - name: Verify namespace isolation and package contents
+        env:
+          TEST_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - "$RUNNER_TEMP/sw25-ce-test.zip" "$TEST_VERSION" <<'PY'
+          import json, re, sys, zipfile
+          archive, version=sys.argv[1:]
+          with zipfile.ZipFile(archive) as z:
+              names=set(z.namelist())
+              assert z.testzip() is None
+              for name in ['system.json','template.json','module/sw25.mjs','css/sw25.css','lang/en.json','templates/actor/actor-character-sheet.hbs']:
+                  assert name in names, name
+              assert not any(n.startswith(('tests/','tools/','pack-src/','.git/','sw25-ce/','sw25-ce-test/')) for n in names)
+              m=json.loads(z.read('system.json'))
+              assert m['id']=='sw25-ce-test' and m['version']==version
+              assert m['manifest']=='https://raw.githubusercontent.com/CrestedEcho/sw25-ce/testing-manifest/system.json'
+              assert m['download']==f'https://github.com/CrestedEcho/sw25-ce/releases/download/testing-v{version}/sw25-ce-test.zip'
+              for p in m['packs']:
+                  assert 'system' not in p or p['system']=='sw25-ce-test'
+                  assert any(n.startswith(p['path']+'/') for n in names)
+              for n in names:
+                  if n.startswith(('module/','templates/','css/','lang/')) and n.endswith(('.mjs','.js','.hbs','.css','.json')):
+                      text=z.read(n).decode('utf8')
+                      # Permit canonical project URLs; no unnamespaced runtime paths, flags, sockets, or UUID scopes.
+                      text=text.replace('https://github.com/CrestedEcho/sw25-ce','')
+                      assert not re.search(r'(?<![\w-])sw25-ce(?![\w-])',text),n
+              assert b'system.sw25-ce-test' in z.read('module/rules/attack-flow.mjs')
+              assert b'game.sw25' in z.read('module/sw25.mjs')
+          print('Verified isolated test system package')
+          PY
+
+      - name: Create separate prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG"             "$RUNNER_TEMP/sw25-testing-release/system.json"             "$RUNNER_TEMP/sw25-ce-test.zip"             --draft --prerelease --latest=false             --target "$GITHUB_SHA"             --title "Sword World 2.5 CE Testing $RELEASE_VERSION"             --notes "Independent experimental system sw25-ce-test. Install only in a separate testing world. Stable CE is unaffected."
+          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | sort | join(",")')"
+          test "$assets" = "sw25-ce-test.zip,system.json"
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+
+      - name: Atomically update testing channel manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - "$RUNNER_TEMP/sw25-testing-release/system.json" <<'PY'
+          import json,os,subprocess,sys
+          repo=os.environ['GH_REPO']
+          channel='testing-manifest'
+          def api(route, method='GET', payload=None):
+              cmd=['gh','api','--method',method,f'repos/{repo}/{route}']
+              kwargs={'capture_output':True,'text':True}
+              if payload is not None:
+                  cmd += ['--input','-']; kwargs['input']=json.dumps(payload)
+              result=subprocess.run(cmd,**kwargs)
+              if result.returncode: raise RuntimeError(result.stderr)
+              return json.loads(result.stdout)
+          try:
+              parent=api(f'git/ref/heads/{channel}')['object']['sha']
+          except RuntimeError as exc:
+              if '404' not in str(exc): raise
+              parent=None
+          with open(sys.argv[1],encoding='utf8') as f:
+              contents=f.read()
+          tree=api('git/trees','POST',{'tree':[{'path':'system.json','mode':'100644','type':'blob','content':contents}]})['sha']
+          commit=api('git/commits','POST',{'message':'Update CE Testing manifest to '+os.environ['RELEASE_VERSION'],'tree':tree,'parents':[parent] if parent else []})['sha']
+          if parent:
+              api(f'git/refs/heads/{channel}','PATCH',{'sha':commit,'force':False})
+          else:
+              api('git/refs','POST',{'ref':f'refs/heads/{channel}','sha':commit})
+          assert api(f'git/ref/heads/{channel}')['object']['sha']==commit
+          print('Testing channel manifest updated. Stable release channel untouched.')
+          PY
