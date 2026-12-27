@@ -13,6 +13,8 @@ export const SHEET_SCROLL_SELECTORS = Object.freeze([
   ".sw25v2-form",
   ".eqc-main",
   ".sw-equipcard",
+  ".sw-cp-sidebar",
+  ".sw-cp-main .sheet-body",
   ".sheet-body",
 ]);
 

@@ -35,6 +35,7 @@ import { addLanguage } from "./language-ui.mjs";
 import { deathCheckState, rollDeathCheck } from "../rules/death-check.mjs";
 import { sessionContext, bindSessionListeners } from "./session-ui.mjs";
 import { gripSwapUpdate } from "../rules/weapon-grip.mjs";
+import { prepareCompactContext, bindCompactListeners } from "./compact-ui.mjs";
 import { SHEET_SCROLL_SELECTORS, captureScroll, restoreScroll, hasScroll } from "./scroll-keep.mjs";
 
 /** Convert embedded Documents to source data before Foundry deep-merges sheet options. */
@@ -76,7 +77,17 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
   }
 
   /** @override */
+  get compactLayout() {
+    return this.actor?.type === "character" && !this.actor.system?.toFellow &&
+      game.user?.getFlag("sw25-ce", "compactPlayerSheet") !== false;
+  }
+
+  get equipCardOpen() {
+    return game.user?.getFlag("sw25-ce", "equipCardOpen") ?? !this.compactLayout;
+  }
+
   get template() {
+    if (this.compactLayout) return "systems/sw25-ce/templates/actor/actor-character-compact.hbs";
     return `systems/sw25-ce/templates/actor/actor-${this.actor.type}-sheet.hbs`;
   }
 
@@ -91,9 +102,13 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     if (this.actor?.type === "character" && this.actor.system?.toFellow && this._tabs?.[0])
       this._tabs[0].active = "fellowAction";
     this._sw25Adv = {};
-    // ce.7: make room for the Equipment Card on first open
-    if (this.actor?.type === "character" && !this.actor.system?.toFellow && (game.user.getFlag("sw25-ce", "equipCardOpen") ?? true))
-      this.position.width = Math.max(this.position.width ?? 0, 1180);
+    // Compact player sheet fits an ordinary game window. Keep the legacy card opt-in.
+    if (this.compactLayout) {
+      this.position.width = 960;
+      this.position.height = 780;
+    }
+    if (this.actor?.type === "character" && !this.actor.system?.toFellow && this.equipCardOpen)
+      this.position.width = Math.max(this.position.width ?? 0, this.compactLayout ? 1280 : 1180);
   }
 
   /** ce.7: Equipment Card header toggle */
@@ -101,13 +116,25 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     const buttons = super._getHeaderButtons();
     if (this.actor?.type === "character" && !this.actor.system?.toFellow) {
       buttons.unshift({
+        label: this.compactLayout ? "Classic layout" : "Compact layout",
+        class: "sw-compact-toggle",
+        icon: "fas fa-table-columns",
+        onclick: async () => {
+          const compact = !this.compactLayout;
+          await game.user.setFlag("sw25-ce", "compactPlayerSheet", compact);
+          if (!compact && this._tabs?.[0]?.active === "skills") this._tabs[0].active = "classes";
+          this.setPosition({width: compact ? (this.equipCardOpen ? 1280 : 960) : (this.equipCardOpen ? 1180 : 840), height: compact ? 780 : 860});
+          this.render(false);
+        },
+      });
+      buttons.unshift({
         label: game.i18n.localize("SW25.EquipCard.Toggle"),
         class: "sw-equipcard-toggle",
         icon: "fas fa-id-card",
         onclick: async () => {
-          const open = !(game.user.getFlag("sw25-ce", "equipCardOpen") ?? true);
+          const open = !this.equipCardOpen;
           await game.user.setFlag("sw25-ce", "equipCardOpen", open);
-          if (open && (this.position.width ?? 0) < 1100) this.setPosition({ width: (this.position.width ?? 840) + 340 });
+          if (open && (this.position.width ?? 0) < (this.compactLayout ? 1280 : 1100)) this.setPosition({ width: (this.position.width ?? 840) + 340 });
           this.render(false);
         },
       });
@@ -134,6 +161,10 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       context.sw25Theme = game.settings.get("sw25-ce", "sheetTheme") ?? "parchment";
       context.sw25Adv = this._sw25Adv ?? {};
       prepareCe7Context(this, context);
+      if (this.compactLayout) {
+        if (context.equipCard) context.equipCard.open = this.equipCardOpen;
+        prepareCompactContext(this, context);
+      }
       return context;
     } catch (err) {
       console.error(`sw25-ce | ${this.constructor.name}.getData failed`, err);
@@ -865,6 +896,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     RACE.hideMissingPortraits(html);
     super.activateListeners(html);
     bindCe7Listeners(this, html);
+    if (this.compactLayout) bindCompactListeners(this, html);
 
     // ce.4: remember open/closed state of collapsible "Advanced" sections across re-renders
     html.find("details[data-sw25-adv]").on("toggle", (ev) => {

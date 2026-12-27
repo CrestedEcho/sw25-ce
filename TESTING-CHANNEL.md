@@ -25,3 +25,30 @@ To merge a tested feature into stable, review/promote the canonical source
 changes, excluding testing-specific workflow, tooling and documentation. The
 testing packaging transform is deliberately not embedded into the actual
 mechanics source.
+
+## Compact player sheet experiment
+
+The default character sheet in this testing channel is now the compact layout. Use the
+window header's **Classic layout** button to return to the original sheet, or **Compact
+layout** to switch back. The preference and favorites are per user; actors, items and
+mechanics are unchanged. Fellow and NPC/monster sheets still use their original layouts.
+An existing explicitly enabled Equipment Card stays available, and can be toggled from
+the sheet header.
+
+Actions use existing CE attack cards, item rolls and spell/technique workflows; the
+**Use** button on consumables uses the existing belt consumption behavior. For a free
+reference, expand the row and choose **Post reference**. Spells retain both Post
+(description only) and Cast (existing metamagic/Mako dialog). Individual skill rolls
+continue to post check results directly and do not apply a target effect.
+
+The original Journal/session history, biography, language fields, gear slots, wallet,
+all spell schools, class techniques, feat management, equipment, resource and manual
+modifier controls remain available. Core package values are base references; each
+actual skill check displays its own saved class and situational modifiers.
+Star rows to add/remove your favorites and use Arrange to reorder. Original shared
+actor bookmarks are still available under Character.
+
+The test release is a presentation change; runtime playtesting in a v14 test world is
+still required. Suggested smoke test: open a fighter and a Bard, switch all tabs,
+pin/reorder/remove a skill and item, use an attack and a skill check, resolve a spell
+with Mako, spend a technique resource, and verify sleep, Journal and Classic layout.

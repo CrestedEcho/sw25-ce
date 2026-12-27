@@ -23,7 +23,7 @@
     <label class="skc-allmod" data-tooltip="{{localize 'SW25.V2.SkillChecks.AllModTip'}}"><i class="fa-solid fa-plus-minus"></i> {{localize "SW25.V2.SkillChecks.AllMod"}} <input class="skc-mod" data-check="_all" type="text" value="{{skillChecks.globalMod}}" data-dtype="Number"/></label>
   </div>
   {{#each skillChecks.groups as |g|}}
-  <div class="skc-group">
+  <div class="skc-group" data-package="{{g.key}}">
     <h4 class="skc-h">{{g.label}}{{#if g.ability}} <small>· {{g.ability}}</small>{{/if}}</h4>
     <ol class="skc-list">
       {{#each g.rows as |r|}}

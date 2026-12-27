@@ -124,7 +124,8 @@ test("class card: sheet builds context.classCard; CSS has hover glow, tooltip, n
 });
 
 test("class card is only on the PC sheet (NPC/monster sheets don't include it)", () => {
-  assert.match(read("templates/actor/actor-character-sheet.hbs"), /actor-checkskills\.hbs/);
-  for (const f of fs.readdirSync(root + "templates/actor").filter((f) => f.endsWith(".hbs") && f !== "actor-character-sheet.hbs"))
+  const pcSheets = ["actor-character-sheet.hbs", "actor-character-compact.hbs"];
+  for (const f of pcSheets) assert.match(read("templates/actor/" + f), /actor-checkskills\.hbs/);
+  for (const f of fs.readdirSync(root + "templates/actor").filter((f) => f.endsWith(".hbs") && !pcSheets.includes(f)))
     assert.doesNotMatch(read("templates/actor/" + f), /actor-checkskills/, f);
 });
