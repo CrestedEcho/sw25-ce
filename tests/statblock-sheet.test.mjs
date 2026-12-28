@@ -1,6 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict";
 import { prepareStatBlock } from "../module/rules/statblock.mjs";
-import { buildStatBlockContext, foldSubmitData, monsterTypeIcon, sheetTabs, accentFor, roleLine } from "../module/rules/statblock-sheet-data.mjs";
+import { buildStatBlockContext, foldSubmitData, monsterTypeIcon, sheetTabs, accentFor, roleLine, statBlockDeathCheck } from "../module/rules/statblock-sheet-data.mjs";
 
 const captain = { title: "Guard Captain", settlement: "Harvesgard", level: 6, attitude: "neutral", hostile: false,
   classLevels: [{ classSlug: "fighter", level: 5 }, { classSlug: "ranger", level: 2 }],
@@ -10,9 +10,9 @@ const captain = { title: "Guard Captain", settlement: "Harvesgard", level: 6, at
   loot: [{ roll: "Always", item: "Badge", price: 100 }], overrides: { parts: { 0: { defense: { value: 7, locked: true } } } } };
 
 test("tabs + accent: NPC teal/Person first, hostile rust/Combat first, monster rust", () => {
-  assert.deepEqual(sheetTabs("npc", false), ["person", "combat", "inventory", "notes"]);
+  assert.deepEqual(sheetTabs("npc", false), ["person", "combat", "magic", "inventory", "effects", "notes"]);
   assert.equal(sheetTabs("npc", true)[0], "combat");
-  assert.deepEqual(sheetTabs("monster"), ["combat", "lore", "notes"]);
+  assert.deepEqual(sheetTabs("monster"), ["combat", "magic", "inventory", "effects", "lore", "notes"]);
   assert.equal(accentFor("npc", false), "teal"); assert.equal(accentFor("npc", true), "rust"); assert.equal(accentFor("monster"), "rust");
 });
 
@@ -59,4 +59,12 @@ test("legacy monster (no sb) still yields a usable context", () => {
   const c = buildStatBlockContext({ type: "monster", view: prepareStatBlock({}, legacy, "monster"), raw: {} });
   assert.equal(c.stats.level.value, 3); assert.equal(c.sb.weakPoint, "Fire damage +3 points");
   assert.match(c.typeIcon, /_type-animal/); assert.equal(c.stats.movementText, "15 / —");
+});
+
+test("seven-part vitals stay sorted with original indices and all tabs remain reachable", () => {
+ const raw={...captain, useDeathCheck:true, parts:Array.from({length:7}, (_,i)=>({name:"Section "+i, hp:30, hpValue:i===5?-4:30,mp:6,mpValue:2, count:i===2?3:1,isCore:i===5,accuracy:{value:4},evasion:{value:3},damage:"2d+4",defense:3}))};
+ const view=prepareStatBlock(raw, {}, "monster"), ctx=buildStatBlockContext({type:"monster",view,raw,isGM:true});
+ assert.equal(ctx.vitals.length,7); assert.equal(ctx.vitals[0].i,5); assert.equal(ctx.vitals[0].deathCheck.tn,4); assert.equal(ctx.vitals[0].deathCheck.fortitude,7);
+ assert.equal(ctx.playParts[2].repeatCount,true); assert.equal(statBlockDeathCheck(view,0),null);
+ assert.deepEqual(new Set(sheetTabs("npc",true)),new Set(sheetTabs("npc",false)));
 });

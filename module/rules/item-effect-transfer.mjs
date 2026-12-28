@@ -13,7 +13,7 @@ function array(iterable) {
 export function itemEffectTemplates(item) {
   return array(item?.effects).map(e => typeof e?.toObject==="function"?e.toObject():copy(e));
 }
-export function itemEffectCopy(template, { actorName="", actorUuid="", itemUuid="", combat=null, worldTime=null }={}) {
+export function itemEffectCopy(template, { actorName="", actorUuid="", itemUuid="", combat=null, worldTime=null, statblockPart=null }={}) {
   const data=copy(typeof template?.toObject==="function"?template.toObject():template);
   const templateId=String(data._id??template?.id??data.name??"");
   // Do not carry source document identity, stale duration metadata or ownership.
@@ -31,7 +31,7 @@ export function itemEffectCopy(template, { actorName="", actorUuid="", itemUuid=
   }
   if(itemUuid)data.origin=itemUuid;
   data.flags={...data.flags,sw25:{...data.flags?.sw25,sourceName:actorName,sourceId:actorUuid},
-    [SYS]:{...data.flags?.[SYS],appliedItemEffect:{templateId,itemUuid},appliedRestThrough:null}};
+    [SYS]:{...data.flags?.[SYS],appliedItemEffect:{templateId,itemUuid,...(Number.isInteger(statblockPart)?{part:statblockPart}:{})},...(Number.isInteger(statblockPart)?{statblockEffect:{part:statblockPart}}:{}),appliedRestThrough:null}};
   return data;
 }
 export function effectCopyPlan(existing, templates, source) {
@@ -40,7 +40,7 @@ export function effectCopyPlan(existing, templates, source) {
     const data=itemEffectCopy(template,source), ref=data.flags[SYS].appliedItemEffect;
     const match=ref.itemUuid&&ref.templateId?current.find(e=> {
       const m=e.flags?.[SYS]?.appliedItemEffect;
-      return m?.itemUuid===ref.itemUuid&&m.templateId===ref.templateId;
+      return m?.itemUuid===ref.itemUuid&&m.templateId===ref.templateId&&(m.part??null)===(ref.part??null);
     }):null;
     if(match) updates.push({...data,_id:match.id??match._id});
     else creates.push(data);

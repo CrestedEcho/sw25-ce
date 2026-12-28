@@ -1,11 +1,14 @@
-{{!-- Editable HP/MP rows bound to system.sb.parts.<i> (same values as the Parts table). Core part first. --}}
-<div class="sb-vitals{{#if multi}} is-multi{{/if}}">
-{{#each rows}}<div class="sb-vrow">
-  {{#if ../multi}}<span class="sb-vname">{{name}}{{#if isCore}} ★{{/if}}</span>{{/if}}
-  <span class="sb-sbar hp"><b>HP</b><input class="sb-in w-xs" type="text" data-sb-path="parts.{{i}}.hpValue" value="{{hp}}" {{#unless @root.editable}}disabled{{/unless}}>/<input class="sb-in w-xs{{#if hpBoost}} sw25-shard-boost{{/if}}" type="text" data-sb-path="parts.{{i}}.hp" {{#if hpLocked}}data-locked="1"{{/if}}{{#if hpBoost}} data-shard="{{hpBoost.add}}" title="{{hpBoost.tip}}"{{/if}} value="{{hpMax}}" {{#unless @root.editable}}disabled{{/unless}}><span class="sb-bar"><span style="width:{{hpPct}}%"></span></span></span>
-  {{#if mpMax}}<span class="sb-sbar mp"><b>MP</b><input class="sb-in w-xs" type="text" data-sb-path="parts.{{i}}.mpValue" value="{{mp}}" {{#unless @root.editable}}disabled{{/unless}}>/<input class="sb-in w-xs{{#if mpBoost}} sw25-shard-boost{{/if}}" type="text" data-sb-path="parts.{{i}}.mp" {{#if mpLocked}}data-locked="1"{{/if}}{{#if mpBoost}} data-shard="{{mpBoost.add}}" title="{{mpBoost.tip}}"{{/if}} value="{{mpMax}}" {{#unless @root.editable}}disabled{{/unless}}><span class="sb-bar"><span style="width:{{mpPct}}%"></span></span></span>{{else}}<span class="sb-sbar mp muted"><b>MP</b> —</span>{{/if}}
-  {{#if @root.editable}}<span class="sb-vbox"><input class="sb-vamt sb-keep" type="number" min="0" placeholder="0"><a class="sb-btn sb-neg" data-action="sb-vital" data-part="{{i}}" data-kind="hp" data-mode="damage">− {{localize "SW25.SB.Damage"}}</a><a class="sb-btn sb-pos" data-action="sb-vital" data-part="{{i}}" data-kind="hp" data-mode="heal">+ {{localize "SW25.SB.Heal"}}</a></span>
-  {{#if mpMax}}<span class="sb-vbox"><input class="sb-vamt sb-keep" type="number" min="0" placeholder="0"><a class="sb-btn sb-neg" data-action="sb-vital" data-part="{{i}}" data-kind="mp" data-mode="spend">− {{localize "SW25.SB.Spend"}}</a><a class="sb-btn sb-pos" data-action="sb-vital" data-part="{{i}}" data-kind="mp" data-mode="restore">+ {{localize "SW25.SB.Restore"}}</a></span>{{/if}}{{/if}}
-  {{#if ../def}}<span class="sb-vdef"><b>Def</b> {{../def}}</span>{{/if}}
-</div>{{/each}}
+{{!-- One live track per body section, one source for current HP/MP. Maxima are authored in Edit > Combat stats. --}}
+<div class="sb-vitals">
+{{#each rows}}<div class="sb-vrow{{#if dead}} sb-part-down{{/if}}">
+  <div class="sb-vname">{{name}} {{#if isCore}}<span class="sb-core-tag">Main</span>{{/if}} {{#if repeatCount}}<span class="sb-core-tag">×{{count}}</span>{{/if}} {{#if dead}}<span class="sb-down-tag">Down</span>{{/if}}</div>
+  <div class="sb-sbar hp"><b>HP</b><span class="sb-bar"><span style="width:{{hpPct}}%"></span></span><input aria-label="{{name}} current HP" class="sb-in sb-keep w-xs" type="text" data-sb-path="parts.{{i}}.hpValue" value="{{hp}}" {{#unless @root.editable}}disabled{{/unless}}>/<span{{#if hpBoost}} class="sw25-shard-boost" title="{{hpBoost.tip}}"{{/if}}>{{hpMax}}</span></div>
+  {{#if mpMax}}<div class="sb-sbar mp"><b>MP</b><span class="sb-bar"><span style="width:{{mpPct}}%"></span></span><input aria-label="{{name}} current MP" class="sb-in sb-keep w-xs" type="text" data-sb-path="parts.{{i}}.mpValue" value="{{mp}}" {{#unless @root.editable}}disabled{{/unless}}>/<span{{#if mpBoost}} class="sw25-shard-boost" title="{{mpBoost.tip}}"{{/if}}>{{mpMax}}</span></div>{{/if}}
+  {{#if @root.editable}}<details class="sb-vadjust" data-sb-detail="vital-{{i}}"><summary>Adjust HP{{#if mpMax}} / MP{{/if}}</summary>
+    <div class="sb-vbox"><input aria-label="HP adjustment amount" class="sb-vamt sb-keep" type="number" min="0" placeholder="0"><a class="sb-btn sb-neg" data-action="sb-vital" data-part="{{i}}" data-kind="hp" data-mode="damage">− {{localize "SW25.SB.Damage"}}</a><a class="sb-btn sb-pos" data-action="sb-vital" data-part="{{i}}" data-kind="hp" data-mode="heal">+ {{localize "SW25.SB.Heal"}}</a></div>
+    {{#if mpMax}}<div class="sb-vbox"><input aria-label="MP adjustment amount" class="sb-vamt sb-keep" type="number" min="0" placeholder="0"><a class="sb-btn sb-neg" data-action="sb-vital" data-part="{{i}}" data-kind="mp" data-mode="spend">− {{localize "SW25.SB.Spend"}}</a><a class="sb-btn sb-pos" data-action="sb-vital" data-part="{{i}}" data-kind="mp" data-mode="restore">+ {{localize "SW25.SB.Restore"}}</a></div>{{/if}}
+  </details>
+  {{#if deathCheck}}<a class="sb-btn sb-death" data-action="sb-death" data-part="{{i}}" title="Check survival using Fortitude against the magnitude of negative HP"><i class="fas fa-heart-pulse"></i> Death check (TN {{deathCheck.tn}})</a>{{/if}}
+  {{/if}}
+</div>{{else}}<div class="sb-empty">No body sections yet. Add a part in Edit mode.</div>{{/each}}
 </div>

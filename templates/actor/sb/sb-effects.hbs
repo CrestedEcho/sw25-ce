@@ -1,0 +1,13 @@
+<h3>Effects &amp; modifiers {{#if editMode}}<a class="sb-btn" data-action="sb-eff-add"><i class="fas fa-plus"></i> New effect</a>{{/if}}</h3>
+<p class="sb-legend">See active, disabled, and expired effects, what they modify, and their duration. Not all narrative effects alter a statistic automatically.</p>
+{{#each effectRows}}
+<div class="sb-effect-row{{#unless enabled}} sb-effect-muted{{/unless}}">
+  <img src="{{img}}" alt="">
+  <div><strong>{{name}}</strong><small>{{source}}</small>{{#each changes}}<div>{{label}} <b>{{value}}</b></div>{{/each}}</div>
+  <div><b>{{state}}</b><small>{{duration}}</small></div>
+  {{#if (and @root.editable direct)}}<div class="sb-effect-tools"><a class="sb-btn" data-action="sb-eff-toggle" data-effect-id="{{id}}">{{#if disabled}}Enable{{else}}Disable{{/if}}</a>
+    {{#if @root.editMode}}<a class="sb-btn" data-action="sb-eff-edit" data-effect-id="{{id}}" title="Edit effect"><i class="fas fa-pen"></i></a><a class="sb-btn" data-action="sb-eff-remove" data-effect-id="{{id}}" title="Remove effect"><i class="fas fa-trash"></i></a>{{/if}}</div>{{/if}}
+</div>
+{{else}}<p class="sb-empty">No effects applied.</p>{{/each}}
+<h3>Locked stat overrides</h3>
+{{#each lockedStats}}<div class="sb-locked-row"><strong>{{path}}</strong><span>Set {{value}}</span>{{#if @root.editMode}}<a class="sb-btn" data-action="sb-eff-unlock" data-path="{{path}}">Unlock</a>{{/if}}</div>{{else}}<p class="sb-empty">No values locked. Edit combat stats to add a manual override.</p>{{/each}}

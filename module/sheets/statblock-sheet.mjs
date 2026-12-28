@@ -12,12 +12,17 @@ import { usesSbPool } from "../rules/sb-spell.mjs";
 import { buildMagicContext, magicBlocks, migrateMagic, newMagicEntry, schoolLabel } from "../rules/sb-magic.mjs";
 import { applyDamageToTargets } from "../rules/apply-damage.mjs";
 import { SW25FellowSheet } from "./fellow-sheet.mjs";
-import { fixedToDice, parseSbDamage, applyVital, lootFor, spellGmOnly, slugKey } from "../rules/sb-play.mjs";
+import { fixedToDice, parseSbDamage, applyVital, spellGmOnly, slugKey } from "../rules/sb-play.mjs";
 import { skillEditorData, skillFromForm, skillCardHtml, RESIST_CHECKS, RESIST_RESULTS } from "../rules/sb-skill.mjs";
 import { beltContext, bindBeltListeners, dropOnBelt, beltFlags } from "../ce7/equipcard.mjs";
 import { usesOf, stackLabel } from "../ce7/belt-logic.mjs";
 import { actorPortrait, bindPortrait } from "../rules/token-portrait.mjs";
-import { buildStatBlockContext, foldSubmitData, NEW_ROWS, ARRAY_FIELDS } from "../rules/statblock-sheet-data.mjs";
+import { modifierRows } from "../rules/modifier-ledger.mjs";
+import { evaluateDeathCheck } from "../rules/death-check.mjs";
+import { buildStatBlockContext, statBlockDeathCheck, foldSubmitData, NEW_ROWS, ARRAY_FIELDS } from "../rules/statblock-sheet-data.mjs";
+
+import { buildModularContext, modularDrop, modularAction, postLootRoll, addLibraryItem } from "./sb-modular-ui.mjs";
+import { isStatBlockAbility, preferredSpellPacks } from "../rules/sb-modular.mjs";
 
 const T = "systems/sw25-ce/templates/actor";
 const ATTITUDES = { "": "—", friendly: "Friendly", neutral: "Neutral", hostile: "Hostile" };
@@ -26,7 +31,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["sw25", "sheet", "actor", "sw25-sb"],
-      width: 760, height: 820, submitOnChange: true, closeOnSubmit: false,
+      width: 940, height: 820, submitOnChange: true, closeOnSubmit: false,
       tabs: [{ navSelector: ".sb-tabs", contentSelector: ".sb-body", initial: "combat" }],
       dragDrop: [{ dragSelector: ".sb-items li.item", dropSelector: null }],
     });
@@ -45,9 +50,9 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     Object.assign(base, ctx, {
       tokenDispositionKey: String(DISPOSITION_LABELS[tokenDisp] ?? "").toLowerCase(),
       tokenDisposition: DISPOSITION_LABELS[tokenDisp] ?? "—",
-      fellowOn: !!this.actor.system.fellow?.enabled, attitudes: ATTITUDES, editable: this.isEditable, owner: this.actor.isOwner,
+      fellowOn: !!this.actor.system.fellow?.enabled, attitudes: ATTITUDES, attitudeLabel: ATTITUDES[view.attitude] ?? view.attitude ?? "—", editable: this.isEditable, owner: this.actor.isOwner,
       // Spell items live in the Magic section (not Inventory).
-      items: this.actor.items.contents.filter((i) => i.type !== "spell").map((i) => ({ _id: i.id, name: i.name, img: i.img, type: i.type })),
+      items: this.actor.items.contents.filter((i) => i.type !== "spell" && !isStatBlockAbility(i)).map((i) => ({ _id: i.id, name: i.name, img: i.img, type: i.type })),
       notesHTML: await enrich(raw.notes), secretsHTML: game.user.isGM ? await enrich(raw.secrets) : "",
       descriptionHTML: await enrich(raw.description || view.description),
     });
@@ -58,6 +63,12 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     base.editMode = this.isEditable && this._sbEdit; base.playMode = !base.editMode;
     if (!base.editMode) this._sbDescEdit = false;
     base.descEditing = base.editMode && !!this._sbDescEdit;
+    const effects = Array.from(this.actor.allApplicableEffects?.() ?? this.actor.effects ?? []);
+    const byId = new Map(effects.map(e => [e.id,e]));
+    base.effectRows = modifierRows(this.actor, {combat: game.combat?.started ? game.combat : null, worldTime: game.time?.worldTime ?? 0})
+      .filter(r => r.id).map(r => ({...r, img: byId.get(r.id)?.img ?? "icons/svg/aura.svg", enabled: r.state === "Active", disabled: r.state === "Disabled"}));
+    base.activeEffects = base.effectRows.filter(r => r.enabled);
+    base.lockedStats = (view.locked ?? []).map(path => ({path, value: foundry.utils.getProperty(view,path)}));
     // Inventory: weapons roll, everything else is shown to chat; consumable belt (shared with the PC sheet).
     const onBelt = beltFlags(this.actor);
     for (const it of base.items) {
@@ -71,18 +82,23 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     const hasMagic = magicBlocks(raw).length > 0;
     base.magic = buildMagicContext({ rawSb: raw, viewParts: view.parts ?? [], docs: hasMagic ? await this._sbPackSpells() : [], owned: this._sbOwnedSpells(), gmMap,
       partIndex: this.actor.getFlag("sw25-ce", "sbMagicPart") ?? null });
+    Object.assign(base, await buildModularContext(this, Array.isArray(raw.loot) ? raw.loot : Object.values(raw.loot ?? {})));
     this._sbMigrateMagic(raw);
     return base;
   }
 
   /** Spell documents for casting: sw25-spells compendium (cached) + embedded spell items. */
   async _sbSpellDocs() {
-    return [...(await this._sbPackSpells()), ...this._sbOwnedSpells()];
+    return [...this._sbOwnedSpells(), ...(await this._sbPackSpells())];
   }
   async _sbPackSpells() {
-    const pack = game.packs.get("sw25-ce.sw25-spells");
-    SW25StatBlockSheet._spellCache ??= pack ? (await pack.getDocuments()).map((d) => Object.assign(d.toObject(), { uuid: d.uuid })) : [];
-    return SW25StatBlockSheet._spellCache;
+    const packs = preferredSpellPacks(game.packs, game.system.id);
+    const signature = packs.map(p=>p.collection).join("|");
+    if (SW25StatBlockSheet._spellCache?.signature !== signature) {
+      const settled = await Promise.allSettled(packs.map(async p=>(await p.getDocuments()).filter(d=>d.type==="spell").map(d=>Object.assign(d.toObject(),{uuid:d.uuid}))));
+      SW25StatBlockSheet._spellCache = {signature,docs:settled.flatMap(r=>r.status==="fulfilled"?r.value:[])};
+    }
+    return SW25StatBlockSheet._spellCache.docs;
   }
   /** Spell items on this stat block (dropped spells): shown in the Magic section under their school. */
   _sbOwnedSpells() {
@@ -91,19 +107,25 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
 
   /** Belt drops reuse the PC sheet's belt logic; everything else is the normal item drop (Inventory). */
   async _onDrop(event) {
+    if (await modularDrop(this,event)) return;
     const target = event.target?.closest?.("[data-sw-drop=belt]");
     if (target && this.isEditable) {
       const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
       if (data?.type === "Item") return dropOnBelt(this.actor, target, data);
     }
-    // Spell drops go to the Magic section (owned spell item); skip a second copy of the same spell.
-    if (this.isEditable) {
-      const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
-      if (data?.type === "Item" && data.uuid && !data.uuid.startsWith(this.actor.uuid)) {
-        const it = await fromUuid(data.uuid).catch(() => null);
-        if (it?.type === "spell" && this.actor.items.some((i) => i.type === "spell" && i.name === it.name))
-          return ui.notifications.info(game.i18n.format("SW25.SB.SpellOwned", { name: it.name }));
+    // Do not let a generic drop bypass Play/Edit or the spell/ability copy policy.
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type === "Item" && data.uuid && !data.uuid.startsWith(this.actor.uuid + ".")) {
+      if (!this.isEditable || !this._sbEdit || !this.actor.isOwner) {
+        ui.notifications.warn("Switch to Edit mode to add items, spells or abilities.");
+        return;
       }
+      const it = await fromUuid(data.uuid).catch(() => null);
+      if (!it || (!game.user.isGM && !it.isOwner && !it.testUserPermission?.(game.user,"LIMITED"))) {
+        ui.notifications.warn("Item not found or not accessible."); return;
+      }
+      if (it.type === "spell") return addLibraryItem(this,"spells",it);
+      if (isStatBlockAbility(it)) return addLibraryItem(this,"abilities",it);
     }
     return super._onDrop(event);
   }
@@ -165,7 +187,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     super.activateListeners(html);
     const root = html[0] ?? html;
     // Round portrait shows the token art; clicking edits the token art (not actor.img).
-    bindPortrait(this, root, ".sb-por-img", this.isEditable);
+    bindPortrait(this, root, ".sb-por-img", this.isEditable && this._sbEdit);
     // HP/MP vitals inputs (Person summary / Combat block) have no form name: they write the same per-part
     // value the Parts table edits (locked max -> its override), so there is a single source of truth.
     // Person-tab copy of the combat stat block is read-only (disabled fields are not submitted -> no duplicate names).
@@ -173,12 +195,13 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     // Monster Hostile toggle (unnamed input; stored inverted as system.sb.neutral, default Hostile).
     root.querySelectorAll("[data-sb-toggle=neutral]").forEach((el) => el.addEventListener("change", (ev) => { ev.stopPropagation(); this._sbToggle({ "system.sb.neutral": !el.checked }); }));
     root.querySelectorAll("[data-sb-path]").forEach((el) => el.addEventListener("change", (ev) => {
-      ev.stopPropagation(); const v = el.value.trim(); const val = v === "" ? null : Number(v);
+      ev.stopPropagation(); if (!this.isEditable || el.disabled) return; const v = el.value.trim(); const val = v === "" ? null : Number(v);
       if (v !== "" && !Number.isFinite(val)) return this.render(false);
       const path = el.dataset.sbPath;
       if (el.dataset.locked) return this.actor.update({ [`system.sb.overrides.${path}.value`]: val });
       const [, idx, key] = path.split(".");
-      const parts = foundry.utils.deepClone(this.actor._source.system?.sb?.parts ?? []);
+      const src = this.actor._source.system?.sb?.parts ?? [];
+      const parts = foundry.utils.deepClone(Array.isArray(src) ? src : Object.values(src));
       if (!parts[Number(idx)]) return;
       // Max shown with Sword Shards added: store the base (shards stay derived).
       parts[Number(idx)][key] = val != null && el.dataset.shard ? Math.max(0, val - Number(el.dataset.shard)) : val;
@@ -186,7 +209,13 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     }));
     if (!this.isEditable) return;
     this._sbMountDesc(root);
-    if (!this._sbEdit) root.querySelectorAll(".sb-sheet .sb-in:not(.sb-keep)").forEach((el) => { el.disabled = true; });
+    if (!this._sbEdit) root.querySelectorAll(".sb-sheet .sb-in:not(.sb-keep), .sb-sheet input[type=checkbox]:not(.sb-keep):not([data-sb-toggle]):not([name='system.sb.hostile']):not([name='system.fellow.enabled'])").forEach((el) => { el.disabled = true; });
+    // Keep body adjustment and ability descriptions open across actor-update re-renders.
+    const state = this._sbOpenDetails ??= new Set();
+    root.querySelectorAll("details[data-sb-detail]").forEach(el => {
+      el.open = state.has(el.dataset.sbDetail);
+      el.addEventListener("toggle", () => el.open ? state.add(el.dataset.sbDetail) : state.delete(el.dataset.sbDetail));
+    });
     root.querySelectorAll(".sb-vamt").forEach((el) => { el.addEventListener("change", (ev) => ev.stopPropagation()); el.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); } }); });
     bindBeltListeners(this, root);
     root.querySelectorAll("[data-action]").forEach((el) => el.addEventListener("click", (ev) => this._onAction(ev, el)));
@@ -207,6 +236,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     ev.preventDefault();
     const a = el.dataset.action; const raw = this.actor._source.system?.sb ?? {};
     const arr = (f) => structuredClone(Array.isArray(raw[f]) ? raw[f] : Object.values(raw[f] ?? {}));
+    if (a?.startsWith("sb-lib-")) return modularAction(this,a,el);
     if (a === "fellow-card") { this._fellowCard ??= new SW25FellowSheet(this.actor); return this._fellowCard.render(true); }
     if (a === "add") { const f = el.dataset.field; return this.actor.update({ [`system.sb.${f}`]: [...arr(f), NEW_ROWS[f]()] }); }
     if (a === "del") {
@@ -231,6 +261,21 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
       const v = pm?.value ?? this._sbDescDraft ?? raw.description ?? "";
       this._sbDescEdit = false; this._sbDescDraft = undefined;
       return this.actor.update({ "system.sb.description": v });
+    }
+    if (a === "sb-death") return this._sbDeath(Number(el.dataset.part));
+    if (a.startsWith("sb-eff-")) {
+      if (!this.isEditable || !this.actor.isOwner) return;
+      const e = this.actor.effects.get(el.dataset.effectId);
+      if (a === "sb-eff-toggle") return e?.update({disabled: !e.disabled});
+      if (!this._sbEdit) return;
+      if (a === "sb-eff-add") {
+        const [created] = await this.actor.createEmbeddedDocuments("ActiveEffect", [{name:"New Effect",img:"icons/svg/aura.svg",disabled:true}]);
+        return created?.sheet.render(true);
+      }
+      if (a === "sb-eff-edit") return e?.sheet.render(true);
+      if (a === "sb-eff-remove" && e && await foundry.applications.api.DialogV2.confirm({window:{title:"Remove effect?"},content:"Remove this effect from the actor?",rejectClose:false})) return e.delete();
+      if (a === "sb-eff-unlock" && (this.actor.system.sbView?.locked ?? []).includes(el.dataset.path)) return this.actor.update({[`system.sb.overrides.${el.dataset.path}.locked`]:false});
+      return;
     }
     if (a === "sb-check") return this._sbCheck(el.dataset.label, Number(el.dataset.fixed), el.dataset.mode);
     if (a === "sb-attack") return postAttackCard(this.actor, { partIndex: Number(el.dataset.index) });
@@ -318,10 +363,20 @@ SW25StatBlockSheet.prototype._sbCast = async function (index, spellName = null) 
   if (!usesSbPool(actor)) return ui.notifications.warn("This stat block has no parts to pay MP from.");
   // Same cast window / card as the character sheet (metamagic, Spend MP, Power roll + crit, Apply panel, Apply Effect);
   // MP comes from the stat block part, casting check and Power use the skill's Magic Power (fixed − 7).
-  const doc = docs.find((x) => (meta.uuid && x.uuid === meta.uuid) || x.name === meta.name);
+  const doc = docs.find((x) => meta.uuid && x.uuid === meta.uuid) ?? docs.find((x) => x.name === meta.name);
   return castSpellFlow(actor, doc, { sb: { skill: skills[index], spellDoc: doc } });
 };
 
+/** Death check for a downed body section; result only, referee adjudicates death. */
+SW25StatBlockSheet.prototype._sbDeath = async function (index) {
+  const view = this.actor.system.sbView ?? {};
+  const state = statBlockDeathCheck(view,index); if (!state) return;
+  const roll = await new Roll(`2d6 ${state.fortitude>=0 ? "+" : "-"} ${Math.abs(state.fortitude)}`).evaluate();
+  const result = evaluateDeathCheck(roll.dice?.[0]?.results?.map(r=>r.result),state.fortitude,state.tn);
+  const part = foundry.utils.escapeHTML(view.parts[index].name);
+  const verdict = result.success ? "Survives, unconscious" : "Death check failed";
+  await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}), flavor:`<b>${part}: Death Check</b> vs TN ${state.tn}<br>${verdict}${result.auto?" (automatic)":""}`});
+};
 /** Fixed button posts the value; dice button rolls 2d6 + (fixed - 7). */
 SW25StatBlockSheet.prototype._sbCheck = async function (label, fixed, mode) {
   const d = fixedToDice(fixed); if (!d) return;
@@ -353,20 +408,7 @@ SW25StatBlockSheet.prototype._sbVital = async function (i, kind, mode, input) {
 
 /** Roll Loot (GM only): 2d6 against system.sb.loot, whispered to the GMs with Sword Shards. */
 SW25StatBlockSheet.prototype._sbLoot = async function () {
-  if (!game.user.isGM) return;
-  const esc = foundry.utils.escapeHTML; const view = this.actor.system.sbView ?? {}; const raw = this.actor._source.system?.sb ?? {};
-  const rows = Array.isArray(raw.loot) ? raw.loot : Object.values(raw.loot ?? {});
-  const r = await new Roll("2d6").evaluate();
-  const got = lootFor(rows, r.total);
-  // Rows with a uuid (a real Item) become content links the GM can drag from chat onto a character sheet.
-  const name = (l) => (l.uuid ? `@UUID[${l.uuid}]{${String(l.item || "?").replace(/[{}\]]/g, "")}}` : `<b>${esc(l.item || "?")}</b>`);
-  const li = got.map((l) => `<li>${l.always ? "<small>(Always)</small> " : ""}${name(l)}${l.price != null && l.price !== "" ? ` — ${esc(l.price)}G` : ""}${l.materialCard ? ` <small>[${esc(l.materialCard)}]</small>` : ""}</li>`).join("");
-  const shards = view.swordShards;
-  const content = `<div class="sw25-sbloot"><div class="sw25-gmonly"><i class="fas fa-eye-slash"></i> Whisper · GM only</div><header><b>${esc(this.actor.name)}</b> — loot 🎲 2d6 = <b>${r.total}</b></header>`
-    + `<ul>${li || "<li class=\"muted\">Nothing dropped</li>"}</ul>`
-    + (shards ? `<div>Sword Shards: <b>${esc(shards)}</b></div>` : "") + `</div>`;
-  const TE = foundry.applications.ux.TextEditor.implementation;
-  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), rolls: [r], content: await TE.enrichHTML(content), whisper: ChatMessage.getWhisperRecipients("GM").map((u) => u.id) });
+  return postLootRoll(this);
 };
 
 /** Show a non-weapon item to chat (image, name, description). */
@@ -462,3 +504,5 @@ SW25StatBlockSheet.prototype._sbMagicAction = async function (a, el, raw) {
     rows[i].fairies = [...set]; return this.actor.update({ "system.sb.magic": rows });
   }
 };
+
+Hooks.on("updateCompendium", () => { SW25StatBlockSheet._spellCache = null; });

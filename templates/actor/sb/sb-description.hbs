@@ -1,0 +1,9 @@
+    {{#if (or descriptionHTML editMode)}}
+    <h3 class="sb-desc-h">{{localize "SW25.SB.Desc.Title"}}{{#if editMode}}{{#unless descEditing}} <a class="sb-desc-edit" data-action="sb-desc-edit" title="{{localize 'SW25.SB.Desc.EditTip'}}"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Edit"}}</a>{{/unless}}{{/if}}</h3>
+    <div class="sb-desc-frame{{#if editMode}} edit{{/if}}{{#if descEditing}} editing{{/if}}">
+      {{#if descEditing}}<div class="sb-desc-pm"></div>
+      <div class="sb-desc-btns"><a class="sb-desc-save" data-action="sb-desc-save"><i class="fas fa-check"></i> {{localize "SW25.SB.Desc.Save"}}</a> <a class="sb-desc-cancel" data-action="sb-desc-cancel"><i class="fas fa-times"></i> {{localize "SW25.SB.Desc.Cancel"}}</a></div>
+      {{else}}<div class="sb-notes sb-desc-view"{{#if editMode}} data-action="sb-desc-edit"{{/if}}>{{#if descriptionHTML}}{{{descriptionHTML}}}{{else}}<span class="sb-desc-empty">{{localize "SW25.SB.Desc.Empty"}}</span>{{/if}}</div>
+      {{#if editMode}}<div class="sb-desc-hint"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Hint"}}</div>{{/if}}{{/if}}
+    </div>
+    {{/if}}

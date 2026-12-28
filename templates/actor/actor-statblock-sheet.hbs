@@ -1,8 +1,8 @@
 <form class="{{cssClass}} sb-sheet sb-{{type}} sb-accent-{{accent}} {{#if editMode}}sb-mode-edit{{else}}sb-mode-play{{/if}}" autocomplete="off">
 <header class="sb-header{{#if shards}} sw25-shard-glow{{/if}}">
-  <div class="sb-portrait"><img class="sb-por-img" src="{{portrait}}" title="{{actor.name}}{{#if editable}} (click to change the token art){{/if}}"><img class="sb-por-frame" src="systems/sw25-ce/assets/frames/portrait-frame.webp">{{#unless isNPC}}{{#if typeIcon}}<img class="sb-type-badge" src="{{typeIcon}}" title="{{sb.monsterType}}">{{/if}}{{/unless}}</div>
+  <div class="sb-portrait"><img class="sb-por-img" src="{{portrait}}" title="{{actor.name}}{{#if editMode}} (click to change the token art){{/if}}"><img class="sb-por-frame" src="systems/sw25-ce/assets/frames/portrait-frame.webp">{{#unless isNPC}}{{#if typeIcon}}<img class="sb-type-badge" src="{{typeIcon}}" title="{{sb.monsterType}}">{{/if}}{{/unless}}</div>
   <div class="sb-title">
-    <h1><input class="sb-in sb-name" name="name" type="text" value="{{actor.name}}" placeholder="Name"></h1>
+    <h1>{{#if editMode}}<input class="sb-in sb-name" name="name" type="text" value="{{actor.name}}" placeholder="Name">{{else}}{{actor.name}}{{/if}}</h1>
     <div class="sb-sub">{{roleLine}}{{#if shards}} <span class="sw25-shard-badge" title="{{shards.tip}}"><i class="fas fa-gem"></i> {{shards.label}}</span>{{/if}}</div>
     <div class="sb-src">{{sb.source}}</div>
   </div>
@@ -14,65 +14,95 @@
   <span class="sb-token-badge disp-{{tokenDispositionKey}}" title="Token disposition (this placed token, or the prototype token)">Token: {{tokenDisposition}}</span></div>
 </header>
 <nav class="sheet-tabs sb-tabs" data-group="primary">{{#each tabs}}<a class="item" data-tab="{{key}}">{{label}}</a>{{/each}}</nav>
+<div class="sb-shell">
+<aside class="sb-sidebar">
+  <h3>Vital tracks</h3>
+  {{> "systems/sw25-ce/templates/actor/sb/sb-vitals.hbs" rows=vitals multi=multiPart}}
+  <details class="sb-side-details" open><summary>Active effects</summary>
+    {{#each activeEffects}}<span class="sb-effect-chip" title="{{name}}"><img src="{{img}}" alt=""> {{name}}</span>{{else}}<span class="muted">None</span>{{/each}}
+  </details>
+  <div class="sb-summary-grid">
+    <div><small>Initiative</small><strong>{{stats.initiative.value}}</strong></div>
+    <div><small>Movement</small><strong>{{stats.movementText}}</strong></div>
+    {{#if showSections}}<div><small>Sections / Main</small><strong>{{sb.partCount}} / {{sb.coreParts}}</strong></div>{{/if}}
+  </div>
+  <h3>Resistances</h3>
+  {{#each resistances}}<div class="sb-side-roll"><label>{{label}}</label>{{> "systems/sw25-ce/templates/actor/sb/sb-btns.hbs" c=this}}</div>{{/each}}
+  <label class="sb-fixed-pref"><input class="sb-keep" type="checkbox" name="system.sb.useFixed" {{checked sb.useFixed}} {{#unless editable}}disabled{{/unless}}> Prefer fixed values</label>
+  <p class="sb-legend"><i class="fas fa-square"></i> Fixed value · <i class="fas fa-dice"></i> Roll dice</p>
+</aside>
 <section class="sheet-body sb-body">
-  <div class="tab" data-group="primary" data-tab="combat">{{#if showVitalsInCombat}}{{> "systems/sw25-ce/templates/actor/sb/sb-vitals.hbs" rows=vitals multi=multiPart}}{{/if}}{{#if playMode}}{{> "systems/sw25-ce/templates/actor/sb/sb-play.hbs"}}{{/if}}{{> "systems/sw25-ce/templates/actor/sb/sb-magic.hbs"}}{{> "systems/sw25-ce/templates/actor/sb/sb-combat.hbs"}}{{#unless isNPC}}<div class="sb-inv-combat">{{> "systems/sw25-ce/templates/actor/sb/sb-inventory.hbs"}}</div>{{/unless}}</div>
-  {{#if isNPC}}
-  <div class="tab" data-group="primary" data-tab="person">
-    {{#if summary}}{{> "systems/sw25-ce/templates/actor/sb/sb-vitals.hbs" rows=summaryRows}}{{/if}}
-    <div class="sb-grid">
-      <div class="f"><label>Race</label><input class="sb-in" type="text" name="system.sb.race" value="{{sb.race}}"></div>
-      <div class="f"><label>Attitude</label><select class="sb-in" name="system.sb.attitude">{{selectOptions attitudes selected=sb.attitude}}</select></div>
-      <div class="f w2"><label>Faction</label><input class="sb-in" type="text" name="system.sb.faction" value="{{sb.faction}}"></div>
-      <div class="f"><label>Title</label><input class="sb-in" type="text" name="system.sb.title" value="{{sb.title}}"></div>
-      <div class="f"><label>Settlement</label><input class="sb-in" type="text" name="system.sb.settlement" value="{{sb.settlement}}"></div>
-      <div class="f"><label>Level</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.level}}</div>
-      <div class="f"><label>Class levels</label><span title="flavour only">{{classLevels}}</span></div>
-      <div class="f w2"><label>Languages</label><input class="sb-in" type="text" name="sbList.languages" value="{{languages}}" placeholder="{{localize 'SW25.SB.Ph.Languages'}}"></div>
-      <div class="f"><label>Intellect</label><input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}" placeholder="{{localize 'SW25.SB.Ph.Intellect'}}"></div>
-      <div class="f"><label>Perception</label><input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}" placeholder="{{localize 'SW25.SB.Ph.Perception'}}"></div>
+  <div class="tab" data-group="primary" data-tab="combat">
+    <h3>Combat actions</h3>
+    {{> "systems/sw25-ce/templates/actor/sb/sb-play.hbs"}}
+    {{#if editMode}}<details class="sb-structural" data-sb-detail="combat-structure"><summary><i class="fas fa-sliders"></i> Edit combat stats and body sections</summary>{{> "systems/sw25-ce/templates/actor/sb/sb-combat.hbs"}}</details>{{/if}}
+    <div class="sb-knowledge">
+      <span>Knowledge <b>{{stats.reputation.value}}</b> / Weakness <b>{{stats.weakness.value}}</b></span>
+      {{#if isGM}}<label><input class="sb-keep" type="checkbox" name="system.sb.weaknessRevealed" data-dtype="Boolean" {{checked sb.weaknessRevealed}} {{#unless editable}}disabled{{/unless}}> Weakness revealed</label>{{/if}}
+      {{#if sb.reputationReached}}<span>Reputation reached</span>{{/if}}
+      {{#if (or isGM sb.weaknessRevealed)}}{{#if sb.weakPoint}}<div><b>Weak point:</b> {{sb.weakPoint}}</div>{{/if}}{{/if}}
     </div>
-    <h3>Notes</h3><div class="sb-notes">{{{notesHTML}}}</div>
-    {{#if isGM}}{{#if secretsHTML}}<div class="sb-secret-line"><b>GM secret:</b> {{{secretsHTML}}}</div>{{/if}}{{/if}}
-    <h3>Relationships {{#if editable}}<a class="sb-add" data-action="add" data-field="relationships"><i class="fas fa-plus"></i></a>{{/if}}</h3>
-    {{#each relationships}}<div class="sb-row"><input class="sb-in" type="text" name="system.sb.relationships.{{i}}.name" value="{{name}}" placeholder="Name"> (<input class="sb-in" type="text" name="system.sb.relationships.{{i}}.relation" value="{{relation}}" placeholder="relation">){{#if @root.editable}}<a class="sb-del" data-action="del" data-field="relationships" data-index="{{i}}"><i class="fas fa-times"></i></a>{{/if}}</div>{{else}}<div class="muted">—</div>{{/each}}
-    <h3>Services {{#if editable}}<a class="sb-add" data-action="add" data-field="services"><i class="fas fa-plus"></i></a>{{/if}}</h3>
-    {{#each services}}<div class="sb-row"><input class="sb-in" type="text" name="system.sb.services.{{i}}.name" value="{{name}}" placeholder="Service"> — <input class="sb-in w-xs" type="text" name="system.sb.services.{{i}}.price" value="{{price}}" data-dtype="Number">G, <input class="sb-in" type="text" name="system.sb.services.{{i}}.notes" value="{{notes}}" placeholder="notes">{{#if @root.editable}}<a class="sb-del" data-action="del" data-field="services" data-index="{{i}}"><i class="fas fa-times"></i></a>{{/if}}</div>{{else}}<div class="muted">—</div>{{/each}}
-    <h3>Combat stat block</h3>
-    <div class="sb-person-combat" title="Read-only here; edit on the Combat tab">{{> "systems/sw25-ce/templates/actor/sb/sb-combat.hbs"}}</div>
+    {{> "systems/sw25-ce/templates/actor/sb/sb-unique-skills.hbs"}}
+    {{> "systems/sw25-ce/templates/actor/sb/sb-embedded-actions.hbs"}}
+  </div>
+  <div class="tab" data-group="primary" data-tab="magic">
+    {{> "systems/sw25-ce/templates/actor/sb/sb-spell-add.hbs"}}
+    {{> "systems/sw25-ce/templates/actor/sb/sb-magic.hbs"}}
+    {{#unless magic.has}}{{#unless magic.unassigned.length}}{{#unless editMode}}<p class="sb-empty">No spellcasting configured. Use Edit to add magic or drag spells from a compendium.</p>{{/unless}}{{/unless}}{{/unless}}
   </div>
   <div class="tab" data-group="primary" data-tab="inventory">
+    {{> "systems/sw25-ce/templates/actor/sb/sb-loot.hbs"}}
     {{> "systems/sw25-ce/templates/actor/sb/sb-inventory.hbs"}}
   </div>
+  <div class="tab" data-group="primary" data-tab="effects">
+    {{> "systems/sw25-ce/templates/actor/sb/sb-effects.hbs"}}
+  </div>
+  {{#if isNPC}}
+  <div class="tab" data-group="primary" data-tab="person">
+    <div class="sb-grid">
+      <div class="f"><label>Race</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.race" value="{{sb.race}}">{{else}}<span>{{#if sb.race}}{{sb.race}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Attitude</label>{{#if editMode}}<select class="sb-in" name="system.sb.attitude">{{selectOptions attitudes selected=sb.attitude}}</select>{{else}}<span>{{attitudeLabel}}</span>{{/if}}</div>
+      <div class="f w2"><label>Faction</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.faction" value="{{sb.faction}}">{{else}}<span>{{#if sb.faction}}{{sb.faction}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Title</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.title" value="{{sb.title}}">{{else}}<span>{{#if sb.title}}{{sb.title}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Settlement</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.settlement" value="{{sb.settlement}}">{{else}}<span>{{#if sb.settlement}}{{sb.settlement}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Level</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.level}}</div>
+      <div class="f w2"><label>Source</label>{{#if editMode}}<input class="sb-in" name="system.sb.source" type="text" value="{{sb.source}}">{{else}}<span>{{sb.source}}</span>{{/if}}</div>
+      <div class="f"><label>Class levels</label><span title="flavour only">{{classLevels}}</span></div>
+      <div class="f w2"><label>Languages</label>{{#if editMode}}<input class="sb-in" type="text" name="sbList.languages" value="{{languages}}" placeholder="{{localize 'SW25.SB.Ph.Languages'}}">{{else}}<span>{{#if languages}}{{languages}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Intellect</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}" placeholder="{{localize 'SW25.SB.Ph.Intellect'}}">{{else}}<span>{{#if sb.intelligence}}{{sb.intelligence}}{{else}}—{{/if}}</span>{{/if}}</div>
+      <div class="f"><label>Perception</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}" placeholder="{{localize 'SW25.SB.Ph.Perception'}}">{{else}}<span>{{#if sb.perception}}{{sb.perception}}{{else}}—{{/if}}</span>{{/if}}</div>
+    </div>
+    {{> "systems/sw25-ce/templates/actor/sb/sb-description.hbs"}}
+    <h3>Relationships {{#if editMode}}<a class="sb-add" data-action="add" data-field="relationships"><i class="fas fa-plus"></i></a>{{/if}}</h3>
+    {{#each relationships}}<div class="sb-row">{{#if @root.editMode}}<input class="sb-in" type="text" name="system.sb.relationships.{{i}}.name" value="{{name}}" placeholder="Name">{{else}}<span>{{#if name}}{{name}}{{else}}—{{/if}}</span>{{/if}} ({{#if @root.editMode}}<input class="sb-in" type="text" name="system.sb.relationships.{{i}}.relation" value="{{relation}}" placeholder="relation">{{else}}<span>{{#if relation}}{{relation}}{{else}}—{{/if}}</span>{{/if}}){{#if @root.editMode}}<a class="sb-del" data-action="del" data-field="relationships" data-index="{{i}}"><i class="fas fa-times"></i></a>{{/if}}</div>{{else}}<div class="muted">—</div>{{/each}}
+    <h3>Services {{#if editMode}}<a class="sb-add" data-action="add" data-field="services"><i class="fas fa-plus"></i></a>{{/if}}</h3>
+    {{#each services}}<div class="sb-row">{{#if @root.editMode}}<input class="sb-in" type="text" name="system.sb.services.{{i}}.name" value="{{name}}" placeholder="Service">{{else}}<span>{{#if name}}{{name}}{{else}}—{{/if}}</span>{{/if}} — {{#if @root.editMode}}<input class="sb-in w-xs" type="text" name="system.sb.services.{{i}}.price" value="{{price}}" data-dtype="Number">{{else}}<span>{{price}}</span>{{/if}}G, {{#if @root.editMode}}<input class="sb-in" type="text" name="system.sb.services.{{i}}.notes" value="{{notes}}" placeholder="notes">{{else}}<span>{{#if notes}}{{notes}}{{else}}—{{/if}}</span>{{/if}}{{#if @root.editMode}}<a class="sb-del" data-action="del" data-field="services" data-index="{{i}}"><i class="fas fa-times"></i></a>{{/if}}</div>{{else}}<div class="muted">—</div>{{/each}}
+  </div>
   <div class="tab" data-group="primary" data-tab="notes">
-    <h3>Notes</h3>{{editor notesHTML target="system.sb.notes" button=true owner=owner editable=editable}}
-    {{#if isGM}}<h3>GM secrets</h3><section class="secret sb-secret">{{editor secretsHTML target="system.sb.secrets" button=true owner=owner editable=editable}}</section>{{/if}}
+    <h3>Notes</h3>{{editor notesHTML target="system.sb.notes" button=editMode owner=owner editable=editMode}}
+    {{#if isGM}}<h3>GM secrets</h3><section class="secret sb-secret">{{editor secretsHTML target="system.sb.secrets" button=editMode owner=owner editable=editMode}}</section>{{/if}}
   </div>
   {{else}}
   <div class="tab" data-group="primary" data-tab="lore">
     <h3>Ecology</h3>
     <div class="sb-grid">
-      <div class="f"><label>Category</label><input class="sb-in" type="text" name="system.sb.monsterType" value="{{sb.monsterType}}" placeholder="{{localize 'SW25.SB.Ph.Category'}}"></div>
+      <div class="f"><label>Category</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.monsterType" value="{{sb.monsterType}}" placeholder="{{localize 'SW25.SB.Ph.Category'}}">{{else}}<span>{{#if sb.monsterType}}{{sb.monsterType}}{{else}}—{{/if}}</span>{{/if}}</div>
       <div class="f"><label>Level</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.level}}</div>
-      <div class="f w2"><label>Source</label><input class="sb-in" type="text" name="system.sb.source" value="{{sb.source}}" placeholder="{{localize 'SW25.SB.Ph.Source'}}"></div>
-      <div class="f"><label>Death checks</label><input type="checkbox" name="system.sb.useDeathCheck" {{checked sb.useDeathCheck}}></div>
-  <div class="f"><label>Intellect</label><input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}"></div>
-  <div class="f"><label>Perception</label><input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}"></div>
-  <div class="f"><label>Disposition</label><input class="sb-in" type="text" name="system.sb.disposition" value="{{sb.disposition}}" placeholder="{{localize 'SW25.SB.Ph.Disposition'}}"></div>
+      <div class="f w2"><label>Source</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.source" value="{{sb.source}}" placeholder="{{localize 'SW25.SB.Ph.Source'}}">{{else}}<span>{{#if sb.source}}{{sb.source}}{{else}}—{{/if}}</span>{{/if}}</div>
+    <div class="f"><label>Intellect</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.intelligence" value="{{sb.intelligence}}">{{else}}<span>{{#if sb.intelligence}}{{sb.intelligence}}{{else}}—{{/if}}</span>{{/if}}</div>
+  <div class="f"><label>Perception</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.perception" value="{{sb.perception}}">{{else}}<span>{{#if sb.perception}}{{sb.perception}}{{else}}—{{/if}}</span>{{/if}}</div>
+  <div class="f"><label>Disposition</label>{{#if editMode}}<input class="sb-in" type="text" name="system.sb.disposition" value="{{sb.disposition}}" placeholder="{{localize 'SW25.SB.Ph.Disposition'}}">{{else}}<span>{{#if sb.disposition}}{{sb.disposition}}{{else}}—{{/if}}</span>{{/if}}</div>
   <div class="f"><label>Soulscars</label>{{> "systems/sw25-ce/templates/actor/sb/sb-num.hbs" n=stats.soulscars}}</div>
-  <div class="f w2"><label>Languages</label><input class="sb-in" type="text" name="sbList.languages" value="{{languages}}"></div>
-  <div class="f w2"><label>Habitat</label><input class="sb-in" type="text" name="sbList.habitat" value="{{habitat}}" placeholder="{{localize 'SW25.SB.Ph.Habitat'}}"></div>
+  <div class="f w2"><label>Languages</label>{{#if editMode}}<input class="sb-in" type="text" name="sbList.languages" value="{{languages}}">{{else}}<span>{{#if languages}}{{languages}}{{else}}—{{/if}}</span>{{/if}}</div>
+  <div class="f w2"><label>Habitat</label>{{#if editMode}}<input class="sb-in" type="text" name="sbList.habitat" value="{{habitat}}" placeholder="{{localize 'SW25.SB.Ph.Habitat'}}">{{else}}<span>{{#if habitat}}{{habitat}}{{else}}—{{/if}}</span>{{/if}}</div>
     </div>
-    {{#if (or descriptionHTML editMode)}}
-    <h3 class="sb-desc-h">{{localize "SW25.SB.Desc.Title"}}{{#if editMode}}{{#unless descEditing}} <a class="sb-desc-edit" data-action="sb-desc-edit" title="{{localize 'SW25.SB.Desc.EditTip'}}"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Edit"}}</a>{{/unless}}{{/if}}</h3>
-    <div class="sb-desc-frame{{#if editMode}} edit{{/if}}{{#if descEditing}} editing{{/if}}">
-      {{#if descEditing}}<div class="sb-desc-pm"></div>
-      <div class="sb-desc-btns"><a class="sb-desc-save" data-action="sb-desc-save"><i class="fas fa-check"></i> {{localize "SW25.SB.Desc.Save"}}</a> <a class="sb-desc-cancel" data-action="sb-desc-cancel"><i class="fas fa-times"></i> {{localize "SW25.SB.Desc.Cancel"}}</a></div>
-      {{else}}<div class="sb-notes sb-desc-view"{{#if editMode}} data-action="sb-desc-edit"{{/if}}>{{#if descriptionHTML}}{{{descriptionHTML}}}{{else}}<span class="sb-desc-empty">{{localize "SW25.SB.Desc.Empty"}}</span>{{/if}}</div>
-      {{#if editMode}}<div class="sb-desc-hint"><i class="fas fa-pen"></i> {{localize "SW25.SB.Desc.Hint"}}</div>{{/if}}{{/if}}
-    </div>
-    {{/if}}
+    {{> "systems/sw25-ce/templates/actor/sb/sb-description.hbs"}}
   </div>
-  <div class="tab" data-group="primary" data-tab="notes"><h3>Description</h3>{{editor descriptionHTML target="system.sb.description" button=true owner=owner editable=editable}}</div>
+  <div class="tab" data-group="primary" data-tab="notes">
+    <h3>Notes</h3>{{editor notesHTML target="system.sb.notes" button=editMode owner=owner editable=editMode}}
+    {{#if isGM}}<h3>GM secrets</h3><section class="secret sb-secret">{{editor secretsHTML target="system.sb.secrets" button=editMode owner=owner editable=editMode}}</section>{{/if}}
+  </div>
   {{/if}}
 </section>
+</div>
 </form>

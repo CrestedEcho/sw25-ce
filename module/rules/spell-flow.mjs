@@ -295,11 +295,11 @@ export async function applySpell(message,{remote=false,userId=null}={}){
       // apply a full ancillary status. Temporary resistance lasts one round.
       if(t.outcome!=="half"&&c.info.status){
         const status={...(remote?verifiedInfo.status:c.info.status),...(t.outcome==="temporary"?{rounds:1}:{}),origin:c.info.origin,spell:c.info.name};
-        await applyStatusToActors([t.actor],status,{quiet:true});
+        await applyStatusToActors([t.actor],status,{quiet:true,part});
       }
       if(t.outcome!=="half"&&c.info.embeddedEffects){
         const templates=itemEffectTemplates(item).map(e=>t.outcome==="temporary"?{...e,duration:{units:"rounds",value:1,expiry:"turnStart"}}:e);
-        await applyItemEffectCopies([t.actor],templates,{actorName:a.name,actorUuid:a.uuid,itemUuid:item.uuid,...currentEffectClock()});
+        await applyItemEffectCopies([t.actor],templates,{actorName:a.name,actorUuid:a.uuid,itemUuid:item.uuid,...currentEffectClock(),statblockPart:part});
       }
       names.push(t.name);
     }
@@ -389,14 +389,15 @@ export async function applyStatusToTokenIds(ids, st) {
   const actors = (ids ?? []).map((id) => canvas.tokens.get(id)?.actor).filter(Boolean);
   if (actors.length) return applyStatusToActors(actors, st);
 }
-async function applyStatusToActors(actors, st, {quiet=false}={}) {
+async function applyStatusToActors(actors, st, {quiet=false,part=null}={}) {
   if (!st || !(st.id || st.label)) return;
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const eff = { ...st, label: st.label || (cond ? game.i18n.localize(`SW25.Condition.${cond.id}.Name`) : st.id) };
-  const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null });
+  const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null,part });
   for (const a of new Map(actors.map(a=>[a.uuid??a.id,a])).values()) {
     // Same source and same effect refresh its timer instead of stacking an accidental second apply.
-    const existing=data.origin?a.effects.find(e=>e.origin===data.origin&&e.name===data.name&&e.flags?.["sw25-ce"]?.spellEffect):null;
+    const scope=e=>e.flags["sw25-ce"].spellEffect.part??(sbParts(a).length===1?0:null);
+    const existing=data.origin?a.effects.find(e=>e.origin===data.origin&&e.name===data.name&&e.flags?.["sw25-ce"]?.spellEffect&&scope(e)===scope(data)):null;
     if(existing)await a.updateEmbeddedDocuments("ActiveEffect",[{...foundry.utils.deepClone(data),_id:existing.id}]);
     else await a.createEmbeddedDocuments("ActiveEffect",[foundry.utils.deepClone(data)]);
   }

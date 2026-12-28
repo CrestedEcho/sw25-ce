@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## CE Testing 7 (testing channel only)
+
+- Redesigned NPC and monster sheets around persistent vital tracks, per-section attack/defense cards and compact, distinct Actions, Magic, Loot & Inventory, Effects, Person/Ecology, and Notes tabs. Edit mode keeps structural controls separate from encounter play.
+- Compendium-backed loot, spells, feats and ability libraries: browse/search, drag/drop, editable loot ranges and quantities, and linked GM-only loot outcomes without transferring items. Existing data is retained; feats and unsupported statblock abilities explicitly remain manual references.
+- Existing magic profiles discover installed world/module spell packs; native owned spells retain their cast flow and reference-only Post button.
+- Supported spell-derived numeric modifiers properly affect selected stat-block sections; expired, disabled, suppressed, and locked values are respected.
+- See [stat-block modular libraries](docs/STATBLOCK-MODULAR-LIBRARIES.md) for current automation boundaries and live QA.
+
 ## CE Testing 5 (testing channel only)
 
 - Persistent quick combat checks, weapon/class selectors, fumble XP, active-effect badges and independent collapsible Favorites Card; clearer contrast, wrapping and signed effect/modifier indicators.

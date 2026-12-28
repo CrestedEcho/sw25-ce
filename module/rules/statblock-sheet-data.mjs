@@ -31,10 +31,11 @@ export const SKILL_TAGS = {
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x !== "" && x != null).join(", ") : String(v ?? ""));
 const dash = (v) => (v === null || v === undefined || v === "" ? "—" : v);
 
-/** Tab order: NPC Person|Combat|Inventory|Notes (hostile -> Combat first); monster Combat|Lore|Notes. */
+/** Keep identical capabilities accessible in calm and hostile play. */
 export function sheetTabs(type, hostile) {
-  if (type !== "npc") return ["combat", "lore", "notes"];
-  return hostile ? ["combat", "person", "inventory", "notes"] : ["person", "combat", "inventory", "notes"];
+  const common = ["combat", "magic", "inventory", "effects"];
+  if (type !== "npc") return [...common, "lore", "notes"];
+  return hostile ? [...common, "person", "notes"] : ["person", ...common, "notes"];
 }
 
 /** Accent: NPC teal, monster + hostile NPC rust. */
@@ -47,6 +48,14 @@ export function roleLine(type, sb) {
 }
 
 /** Build the template context. view = system.sbView, raw = system.sb source. */
+export function statBlockDeathCheck(view, index) {
+  const p = view.parts?.[index];
+  const fixed = pairFixed(view.fortitude);
+  return view.useDeathCheck && p?.hp > 0 && p.hpValue != null && Number.isFinite(Number(p.hpValue)) && Number(p.hpValue) <= 0 && fixed != null
+    ? { tn: Math.abs(Math.trunc(Number(p.hpValue))), fortitude: fixed - 7 } : null;
+}
+
+const tabLabels = {combat: "Actions", magic: "Magic", inventory: "Loot & Inventory", effects: "Effects", person: "Person", lore: "Ecology", notes: "Notes"};
 export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false, img = "", classNames = {}, skillGmMap = {} }) {
   const hostile = type === "npc" && !!view.hostile;
   const locked = new Set(view.locked ?? []);
@@ -85,7 +94,7 @@ export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false,
   // current -> parts.i.hpValue/mpValue; max -> parts.i.hp/mp, or its override when that value is locked (quill).
   const pct = (v, m) => (m > 0 ? Math.max(0, Math.min(100, Math.round((Number(v ?? m) / m) * 100))) : 0);
   const vitals = (view.parts ?? []).map((p, i) => ({
-    i, name: p.name, isCore: !!p.isCore,
+    i, name: p.name, isCore: !!p.isCore, count: p.count, repeatCount: p.count > 1, dead: parts[i].dead, deathCheck: statBlockDeathCheck(view, i),
     hp: p.hpValue ?? p.hp ?? "", hpMax: p.hp ?? "", hpPct: pct(p.hpValue, p.hp), hpLocked: locked.has(`parts.${i}.hp`), hpBoost: boost(sh.parts?.[i]?.hp),
     mp: p.mp ? (p.mpValue ?? p.mp) : "", mpMax: p.mp ?? "", mpPct: pct(p.mpValue, p.mp), mpLocked: locked.has(`parts.${i}.mp`), mpBoost: boost(sh.parts?.[i]?.mp),
   })).sort((x, y) => Number(y.isCore) - Number(x.isCore) || x.i - y.i);
@@ -97,7 +106,7 @@ export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false,
   // Play mode (fixed button posts F; dice button rolls 2d6 + (F - 7)); Defense has no button.
   const chk = (label, p) => { const f = pairFixed(p); const d = fixedToDice(f); return d ? { label, ...d } : null; };
   const playParts = (view.parts ?? []).map((p, i) => ({
-    i, name: p.name, isCore: !!p.isCore, defense: dash(p.defense),
+    i, name: p.name, isCore: !!p.isCore, count: p.count, repeatCount: p.count > 1, dead: parts[i].dead, defense: dash(p.defense),
     accuracy: chk(`${p.name}: Accuracy`, p.accuracy), evasion: chk(`${p.name}: Evasion`, p.evasion),
     damage: (() => { const d = parseSbDamage(p.damage); return d ? { label: `${p.name}: Damage`, text: p.damage, ...d } : (p.damage ? { label: `${p.name}: Damage`, text: p.damage, formula: null } : null); })(),
   }));
@@ -117,7 +126,7 @@ export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false,
     hostileToggle: type === "npc" ? hostile : !view.neutral, // monster theme stays rust regardless
     accent: accentFor(type, hostile), roleLine: roleLine(type, view),
     typeIcon: type === "npc" ? null : monsterTypeIcon(view.monsterType), portrait: img,
-    tabs: tabs.map((t, n) => ({ key: t, label: t[0].toUpperCase() + t.slice(1), first: n === 0 })), initialTab: tabs[0],
+    tabs: tabs.map((t, n) => ({ key: t, label: tabLabels[t], first: n === 0 })), initialTab: tabs[0],
     quill: QUILL, sb: view, raw,
     shards: sh.n ? { n: sh.n, label: `Enhanced: ${sh.n} shard${sh.n === 1 ? "" : "s"}`,
       tip: `${sh.n} Sword Shard${sh.n === 1 ? "" : "s"}: +${sh.hp} max HP${sh.mp ? ` / +${sh.mp} max MP` : ""} per part, Fortitude & Willpower +${sh.res} (CRB I p.384)` } : null,

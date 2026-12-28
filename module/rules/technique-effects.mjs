@@ -58,12 +58,13 @@ export function applyTechniqueStats(view,effects) {
   if(!view?.parts?.length) return view;
   const locked=new Set(view.locked??[]);
   for(const e of Array.from(effects??[])){
-    const m=techniqueEffect(e); if(!m||e.disabled)continue;
+    const m=techniqueEffect(e)??e.flags?.[SYS]?.spellEffect??e.flags?.[SYS]?.statblockEffect;
+    if(!m||e.disabled||e.isSuppressed||e.duration?.expired===true)continue;
     const indices=Number.isInteger(m.part)?[m.part]:view.parts.length===1?[0]:[];
     // Use the effect's live change rows, not a stale copy in the flags: GM edits work.
     const changes=globalThis.sw25EffectChanges?.(e)??e.system?.changes??e.changes??m.changes??[];
     for(const c of changes){
-      if(c.mode!=null&&Number(c.mode)!==2)continue;
+      if(c.mode!=null?Number(c.mode)!==2:(c.type!=null&&c.type!=="add"))continue;
       const path=SB_MODIFIERS[c.key],v=n(c.value); if(!path||!v)continue;
       if(path==="fortitude"||path==="willpower") {if(!locked.has(path+".value")&&!locked.has(path+".fixed"))addPair(view[path],v);continue;}
       if(path==="initiative"){if(!locked.has("initiative"))view.initiative=n(view.initiative)+v;continue;}

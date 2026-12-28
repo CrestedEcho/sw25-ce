@@ -1,0 +1,14 @@
+<h3>Unique skills {{#if editMode}}<a class="sb-add" data-action="skill-edit" data-index="-1" title="New Unique Skill"><i class="fas fa-plus"></i></a>{{/if}}</h3>
+{{#each skills}}{{#unless (and inMagic @root.playMode)}}<div class="sb-skill">
+  <div class="sb-sk-line">
+    <span class="sb-sk-tags">{{#each tags}}{{#if icon}}<img class="sb-tag" src="{{icon}}" alt="{{glyph}}" title="{{tip}}" data-tooltip="{{tip}}">{{else}}<span class="sb-glyph" title="{{tip}}">{{glyph}}</span>{{/if}}<span class="sb-tag-label">{{label}}</span>{{/each}}</span>
+    {{#if @root.editMode}}<a class="sb-sk-name" data-action="skill-edit" data-index="{{i}}" title="Edit skill">{{name}}</a>{{else}}<b class="sb-sk-name">{{name}}</b>{{/if}}{{#if part}} <span class="sb-sk-part">{{part}}</span>{{/if}}{{#if inMagic}} <small class="sb-moved" title="{{localize 'SW25.SB.MovedHint'}}">→ {{localize "SW25.SB.Magic"}}</small>{{/if}}
+    {{#if check}}<small class="sb-sk-check">Check {{check}}{{#if resist}} · {{resist}}{{/if}}</small>{{else}}{{#if resist}}<small class="sb-sk-check">{{resist}}</small>{{/if}}{{/if}}
+    <span class="sb-sk-acts">
+      <a class="sb-btn sb-sk-post" data-action="sb-skill-post" data-index="{{i}}" title="Post this skill to chat"><i class="fas fa-comment"></i> Post</a>
+      {{#if @root.isGM}}<a class="sb-mg-gm sb-sk-gm{{#unless gmOnly}} pub{{/unless}}" data-action="sb-skill-gm" data-key="{{key}}" title="Post to everyone (eye) or whisper to the GM only (crossed eye)"><i class="fas {{#if gmOnly}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if gmOnly}}{{localize "SW25.SB.GmOnly"}}{{else}}{{localize "SW25.SB.Public"}}{{/if}}</a>
+      <span class="sb-edit-only"><a data-action="skill-edit" data-index="{{i}}" title="Edit skill"><i class="fas fa-edit"></i></a><a class="sb-del" data-action="del" data-field="uniqueSkills" data-index="{{i}}" title="Delete skill"><i class="fas fa-times"></i></a></span>{{/if}}
+    </span>
+  </div>
+  {{#if description}}<details class="sb-skill-detail" data-sb-detail="skill-{{i}}"><summary>Details</summary><div class="sb-desc">{{{description}}}</div></details>{{/if}}
+</div>{{/unless}}{{else}}<div class="sb-skill muted">None</div>{{/each}}

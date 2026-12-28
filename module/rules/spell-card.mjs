@@ -52,7 +52,7 @@ export function changesText(changes = []) {
   return changes.map((c) => `${STAT_WORDS[c.key] ?? c.key} ${sign(c.value)}`).join(", ");
 }
 /** ActiveEffect create data for a spell effect (pure). img = status icon or fallback. */
-export function effectData(st, { img = null, origin = null, spell = "", combat = null, worldTime = null } = {}) {
+export function effectData(st, { img = null, origin = null, spell = "", combat = null, worldTime = null, part = null } = {}) {
   // Matching SW2.5 condition (by id, then by label e.g. "Petrifaction") -> statuses, so it shows on the token.
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const statuses = cond ? [cond.id] : (st.id ? [st.id] : []);
@@ -61,7 +61,7 @@ export function effectData(st, { img = null, origin = null, spell = "", combat =
   const changes = (st.changes ?? []).map((c) => ({ key: EFFECT_KEYS[c.key] ?? c.key, mode: 2, value: String(c.value), priority: 20 }));
   const desc = [st.description, changesText(st.changes)].filter(Boolean).map(esc).join("<br>");
   return { name: st.label || cond?.name || "Effect", img, statuses, changes, system:{changes:changes.map(c=>({key:c.key,type:"add",value:c.value,priority:c.priority}))}, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
-    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review }, appliedRestThrough:null } } };
+    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review, ...(Number.isInteger(part)?{part}:{}) }, appliedRestThrough:null } } };
 }
 /** Damage-type tags (poison, curse...) are labels, not statuses. */
 export function tagsOf(sys = {}) {

@@ -1,0 +1,24 @@
+{{#if showEmbedded}}
+<section class="sb-lib-section sb-ability-library" data-sb-library-drop="abilities">
+  <header class="sb-lib-heading"><div><h3>Feats &amp; embedded abilities</h3><p class="hint">Owned Item references · resolve stat-block-specific rules manually</p></div></header>
+  {{#if canEditLibrary}}<div class="sb-lib-add">
+    <button type="button" class="sb-btn" data-action="sb-lib-pick" data-kind="abilities"><i class="fas fa-book-open"></i> Add from compendium</button>
+    <span class="hint">Or drag a feat / ability here</span>
+  </div>{{/if}}
+  <div class="sb-lib-rowlist">
+    {{#each embeddedActions}}
+    <article class="sb-lib-row sb-ability-row" data-item-id="{{id}}">
+      <img class="sb-lib-thumb" src="{{img}}" alt="">
+      <div class="sb-lib-main"><b>{{name}}</b><div class="hint">{{kind}} · {{caution}}</div>{{#if description}}<details class="sb-lib-description"><summary>Details</summary><div>{{{description}}}</div></details>{{/if}}</div>
+      <span class="sb-lib-badge">{{timing}}</span>
+      {{#if @root.editable}}<button type="button" class="sb-btn" data-action="sb-lib-ability-post" data-item-id="{{id}}" title="Post ability rules to chat"><i class="fas fa-comment"></i> Post</button>{{/if}}
+      {{#if @root.canEditLibrary}}<span class="sb-lib-tools">
+      {{#if @root.isGM}}<button type="button" class="sb-btn" data-action="sb-lib-ability-gm" data-item-id="{{id}}" title="Toggle GM-only / Public chat">{{#if gmOnly}}<i class="fas fa-eye-slash"></i> GM{{else}}<i class="fas fa-eye"></i> Public{{/if}}</button>{{/if}}
+      <button type="button" class="sb-btn" data-action="item-edit" title="Edit owned ability"><i class="fas fa-pen"></i></button>
+      <button type="button" class="sb-btn" data-action="item-del" title="Remove owned ability"><i class="fas fa-trash"></i></button>
+      </span>{{/if}}
+    </article>
+    {{else}}<p class="hint sb-lib-empty">Add reusable feats or abilities without rewriting their descriptions.</p>{{/each}}
+  </div>
+</section>
+{{/if}}
