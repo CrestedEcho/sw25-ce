@@ -1,4 +1,5 @@
 import { itemPowerReferencesHTML } from "./item-power-reference.mjs";
+import { renderCompanionSection, registerCompanionRequests } from "../sheets/companion-ui.mjs";
 import { arrangeTechniqueRow } from "../sheets/technique-table.mjs";
 /** Foundry glue for the shared Techniques Engine. All actions re-resolve the actor/item,
  * validate ownership and current resources, and work from a persisted per-chat-card state.
@@ -623,6 +624,7 @@ function hookSheet(app,html) {
   if(actor?.type!=="character"||!root?.querySelectorAll)return;
   const classes=root.querySelector(".sw-compact-techniques")??root.querySelector(".tab.classes")??root.querySelector('[data-tab="classes"]');
   if(!classes)return;
+  renderCompanionSection(app,root);
   for(const li of classes.querySelectorAll("li.item[data-item-id]")){
     const item=actor.items.get(li.dataset.itemId);
     if(!T.isTechnique(item))continue;
@@ -861,6 +863,7 @@ async function tacticianIncapacitated(actor) {
   if(p.lines.length){await resources(actor,p);await setState(actor,{tactics:null,pendingTactics:null});await postLog(actor,`Incapacitated: ${p.lines.join("; ")}`);}
 }
 export function registerTechniqueUI(){
+  registerCompanionRequests();
   Hooks.on("renderActorSheet",hookSheet);
   Hooks.on("renderChatMessageHTML",(msg,el)=>{const root=el?.[0]??el;renderCard(msg,root);renderAspectCard(msg,root);});
   Hooks.on("updateCombat",(c,ch)=>{processCombat(c,ch).catch(e=>console.warn("sw25 | technique lifecycle",e));});

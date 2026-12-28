@@ -1,3 +1,4 @@
+import { handleCompanionDrop } from "./companion-ui.mjs";
 import { dispatchItemEffects, applyItemEffectCopies, itemEffectTemplates, currentEffectClock, sourceForItem } from "../rules/item-effect-transfer.mjs";
 import { nonCombatFeats } from "../rules/noncombat.mjs";
 import {
@@ -3179,6 +3180,10 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       try { data = JSON.parse(ev.dataTransfer?.getData("text/plain") || "{}"); } catch (e2) { data = {}; }
     }
     log("drop", { type: data?.type, uuid: data?.uuid, target: t?.className, editable: this.isEditable, owner: this.actor?.isOwner });
+    if (t?.closest?.("[data-sw-companion-drop]")) {
+      try { return await handleCompanionDrop(this, ev, data); }
+      catch (err) { console.warn("sw25 | companion link drop failed", err); ui.notifications?.warn("Could not link this actor."); return; }
+    }
     if (!data?.type) {
       log("drop: no drag data", ev.dataTransfer?.types);
       return;
