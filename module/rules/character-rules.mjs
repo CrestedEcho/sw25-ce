@@ -184,7 +184,9 @@ export function featPrerequisiteStatus(feat, items=[], {advLevel:preparedAdvLeve
   const req=String(datum(feat).prereq??s.cond??s.prereq??"").trim();
   if(!req||/^none\.?$|^-$/.test(req.toLowerCase())) return {eligible:true,reason:null,review:false};
   let review=false;
-  for (const raw of req.split(/,\s*(?![^\[]*\])/)) {
+  // A comma may separate class alternatives, not requirements (e.g. Tenacity).
+  // Split completed prerequisite clauses only, keeping a comma-separated subject intact.
+  for (const raw of req.replace(/(\]|\)|\d\+?|\bor higher),\s*/gi,"$1\u001f").split("\u001f")) {
     const part=raw.trim().replace(/\s*\((?:gained automatically|automatic)\)\s*$/i,"");
     const m=part.match(/^(.+?)\s+(?:class(?:es)?\s+)?(?:level|lvl\.?|lv\.?)\s*(\d+)\s*(?:\+|or higher)?$/i);
     if(!m) {review=true;continue;}
@@ -198,7 +200,7 @@ export function featPrerequisiteStatus(feat, items=[], {advLevel:preparedAdvLeve
         ok=new Set(classes.filter(c=>c.system?.skilltype==="magicuserskill"&&level(c)>=threshold).map(slug)).size>=count;
       } else if(/\band\b/i.test(subject)) {review=true;continue;}
       else {
-        const names=subject.split(/\s*\/\s*|\s+or\s+/i).map(x=>x.trim().toLowerCase());
+        const names=subject.split(/\s*[/,]\s*(?:or\s+)?|\s+or\s+/i).map(x=>x.trim().toLowerCase()).filter(Boolean);
         // Known class names can be absent on the actor; custom class names in level clauses
         // are only definitive if present on the character or included in the core roster.
         const known=new Set(["fighter","grappler","fencer","battle dancer","marksman","sorcerer","conjurer","priest","artificer","fairy tamer","druid","daemonologist","abyss gazer","bibliomancer","scout","ranger","sage","enhancer","bard","rider","alchemist","tactician","geomancer","dark hunter","heritor",...classes.map(c=>String(c.name).toLowerCase())]);

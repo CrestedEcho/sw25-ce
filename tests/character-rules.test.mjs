@@ -108,7 +108,7 @@ test("default check API preserves configured checks, is concurrent-idempotent, r
 test("explicit feat level requirements distinguish Adventurer, class alternatives and wizard groups",()=>{
   const items=[skill("Fighter",5),skill("Sorcerer",9,"A","magicuserskill"),skill("Priest",6,"A","magicuserskill")];
   const q=cond=>C.featPrerequisiteStatus(feat("Test",1,{cond}),items);
-  for(const req of ["Adv. Level 9+","Adventurer Level 5 or higher","Wizard-type class Level 9+","2 Wizard-type classes Level 6+","Fighter or Grappler class level 5 or higher","Fighter/Grappler Level 5+"]) assert.equal(q(req).eligible,true,req);
+  for(const req of ["Adv. Level 9+","Adventurer Level 5 or higher","Wizard-type class Level 9+","2 Wizard-type classes Level 6+","Fighter or Grappler class level 5 or higher","Fighter/Grappler Level 5+","Fighter, Grappler or Fencer class level 5 or higher","Fighter, Grappler, or Fencer class level 5 or higher"]) assert.equal(q(req).eligible,true,req);
   for(const req of ["Adv. Level 11+","2 Wizard classes Lvl 10+","Grappler Level 1+","[Power Strike II], Fighter Level 15+"]) assert.equal(q(req).eligible,false,req);
   assert.equal(q("[Dual Wielding]").review,true);
   assert.equal(q("Homebrew class Level 7+").review,true);
