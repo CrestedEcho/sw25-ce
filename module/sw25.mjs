@@ -1,7 +1,8 @@
+import { registerChangeFate } from "./rules/change-fate.mjs";
 import { applyItemEffectCopies, currentEffectClock } from "./rules/item-effect-transfer.mjs";
 import { registerLiveTargets } from "./helpers/target-chips.mjs";
 import { applyDamageToTokenIds } from "./rules/apply-damage.mjs";
-import { registerSpellCards, applyStatusToTokenIds } from "./rules/spell-flow.mjs";
+import { registerSpellCards, applyStatusToTokenIds, handleSpellWorkflowSocket } from "./rules/spell-flow.mjs";
 import { registerConditions } from "./rules/conditions.mjs";
 import { registerPowerTableUI } from "./rules/power-table-ui.mjs";
 import { registerAttackFlow } from "./rules/attack-flow.mjs";
@@ -55,6 +56,7 @@ import { Migrator } from "./helpers/migrator.mjs";
 import { registerNoAutoEquip } from "./rules/no-autoequip.mjs";
 import { registerCe7Settings, registerCe7Hooks, runCe7Migration, runBeltConsumableMigration, equipToSlot, slotAccepts, unequipItem } from "./ce7/equipcard.mjs";
 import { tokenDefaultsFor, registerTokenLinkSettings, runCharacterTokenLinkFix } from "./rules/token-link.mjs";
+import { registerTokenFlipRepair, repairWorldTokenFlips } from "./rules/token-flip-repair.mjs";
 import { registerMaxFollowHooks, recordInitialMax } from "./rules/max-follow.mjs";
 import { formatDamage, formatDamageFormula } from "./rules/damage-display.mjs";
 import { magicPowerText, schoolBlankLabel } from "./rules/magic-power.mjs";
@@ -247,6 +249,7 @@ Hooks.once("init", function () {
   // ce.7: Equipment Card / belt settings and data-sync hooks
   registerCe7Settings();
   registerTokenLinkSettings();
+  registerTokenFlipRepair();
   registerCe7Hooks();
   registerNoAutoEquip();
   registerRulesUI();
@@ -257,6 +260,7 @@ Hooks.once("init", function () {
   registerRaceHooks();
   registerLiveTargets();
   registerSpellCards();
+  registerChangeFate();
   registerConditions();
   registerAttackFlow();
   registerPowerTableUI(rpt);
@@ -288,6 +292,7 @@ Hooks.once("ready", async () => {
     await runCe7Migration();
     await runBeltConsumableMigration();
     await runCharacterTokenLinkFix();
+    try { await repairWorldTokenFlips(); } catch (err) { console.error("sw25-ce | Token Flip world repair failed", err); }
     await recordInitialMax();
   }
 });
@@ -1018,6 +1023,7 @@ Hooks.once("ready", async function () {
     if (activeGMs.length > 1 && game.user.id !== activeGMs[0]) return;
 
     if (["techniqueApply","techniqueAspectApply","techniqueAspectRandom","techniqueAspectCancel"].includes(data.method)) { handleTechniqueSocket(data); return; }
+    if (data.method === "spellWorkflowApply") { handleSpellWorkflowSocket(data); return; }
     if (data.method == "applyFinal") { applyFinalRemote(Array.isArray(data.list) ? data.list.slice(0, 50) : []); return; }
     if (data.method == "applyStatus") { applyStatusToTokenIds(data.targetTokens, data.status); return; }
     if (data.method == "applyDamage") { applyDamageToTokenIds(data.targetTokens, data.amount, ["physical", "magic", "fixed", "heal"].includes(data.kind) ? data.kind : "magic", data.partPicks ?? {}); return; }

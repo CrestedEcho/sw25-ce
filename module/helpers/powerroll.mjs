@@ -32,96 +32,131 @@ export const PT = {
 };
 
 /**
- * Execute a custom roll and return the result.
+ * A serializable Power roll plan. The Power table, modifiers and crit threshold are captured at
+ * declaration/first damage roll; changes to the actor or journal cannot change a chain in flight.
+ * Only the actual dice of the currently requested step are evaluated.
  */
-export async function powerRoll(formula, powertable) {
-  // Never mutate the source item or turn missing row cells into explicit zeroes.
-  powertable = [...powertable];
-  const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
-  const originalRow = powerRollRow(powertable, { journal: rpt });
-  let powerResult = 0;
-  let rollCount = 0;
-  let fumble = 0;
-  const power = originalRow.power;
-  let cValue = effectiveCritValue(powertable[PT.CVALUE], !!n(powertable[PT.HALFPOW]));
-  // Keep the original sentinel for existing legacy card controls, but expose the actual threshold.
-  const critThreshold = cValue;
-  if (cValue > 12) cValue = 100;
-
-  const powMod = n(powertable[PT.POWMOD]);
-  const halfPow = n(powertable[PT.HALFPOW]);
-  const halfPowMod = n(powertable[PT.HALFPOWMOD]);
-  const lethalTech = n(powertable[PT.LETHALTECH]);
-  const criticalRay = powertable[PT.CRITICALRAY] || 0;
-  const pharmTool = n(powertable[PT.PHARMTOOL]);
-  const powup = n(powertable[PT.POWUP]);
-  const fakeDiceResults = [];
-  const eachPowerResult = [];
-  const powerRolls = [];
-
-  // A natural double one is determined before modifiers. Pharmacy equipment replaces one die,
-  // rather than rolling that die; only the resulting actual dice count as the natural roll.
-  for (;;) {
-    const result = new Roll(formula);
-    await result.evaluate();
-    const diceResults = result.terms[0].results.map(d => Number(d.result));
-    if (!rollCount && pharmTool) diceResults[0] = pharmTool;
-    const natural = diceResults.reduce((a,b)=>a+b,0);
-    fakeDiceResults.push(...diceResults);
-    let total = natural;
-    if (natural !== 2) {
-      total += lethalTech;
-      if (!rollCount && criticalRay) {
-        total = /^f\d+$/.test(String(criticalRay)) ? Number(String(criticalRay).slice(1)) : total + n(criticalRay);
-      }
-      total = Math.max(3, Math.min(12, total));
-    }
-    const row = rollCount && powup ? powerRollRow(powertable, {journal:rpt,extraPower:powup*rollCount}) : originalRow;
-    const ptv = natural === 2 ? 0 : row.row[total-3];
-    if (natural !== 2 && row.sources[total-3] == null) globalThis.ui?.notifications?.warn(`SW2.5: no power table row for Power ${row.power}.`);
-    if (!rollCount && natural === 2) fumble = 1;
-    powerResult += ptv;
-    eachPowerResult.push(ptv);
-    powerRolls.push({dice:diceResults,natural,total,power:row.power,value:ptv,row:row.row,source:row.source});
-    // A critical follow-up double one stops the chain, with previous damage retained and NO fumble XP.
-    if (natural === 2 || total < cValue) break;
-    rollCount++;
+const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+export function createPowerChain(formula, powertable, journal = rpt, sources = {}) {
+  const pt = [...powertable];
+  const table = powerRollRow(pt, { journal });
+  const rows = { [table.power]: table };
+  const powup = n(pt[PT.POWUP]);
+  // Snapshot the possible changed Power rows too. No random rolls here.
+  if (powup) for (let power=0;power<=100;power++) {
+    if(rows[power])continue;
+    const row=powerRollRow(pt,{journal,extraPower:power-n(pt[PT.POWER])-n(pt[PT.POWTABLEMOD])});
+    rows[power]=row;
   }
-
-  let diceNumber = (rollCount + 1) * 2;
-  let fakeResult = new Roll(diceNumber + "d6");
-  await fakeResult.evaluate();
-  for (let i = 0; i < fakeDiceResults.length; i++) {
-    fakeResult.terms[0].results[i].result = fakeDiceResults[i];
-  }
-
-  // Foundry caches total on evaluated Roll; keep it aligned with the actual displayed dice.
-  if ("_total" in fakeResult) fakeResult._total = fakeDiceResults.reduce((a,b)=>a+b,0);
-  let rawPowerResult = powerResult;
-  powerResult += powMod;
-  if (halfPow == 1) powerResult = Math.ceil(powerResult / 2) + halfPowMod;
-  if (halfPow == 0) powerResult = Number(powerResult) + Number(halfPowMod);
-
-  if (fumble == 1) powerResult = 0;
-
   return {
-    powerResult,
-    rollCount,
-    fumble,
-    fakeResult,
-    eachPowerResult,
-    rawPowerResult,
-    power,
-    cValue,
-    critThreshold,
-    fumbleXP: fumble ? 50 : 0,
-    powerRolls,
-    powMod,
-    halfPow,
-    halfPowMod,
-    lethalTech,
-    criticalRay,
-    pharmTool,
-    powup,
+    version: 1, formula: String(formula || "2d6"), pt, rows, power: table.power,
+    critThreshold: effectiveCritValue(pt[PT.CVALUE], !!n(pt[PT.HALFPOW])),
+    pending: true, rolls: [], sources,
   };
+}
+
+/** Pure deterministic single step. Never mutates chain or silently rolls extra dice. */
+export function advancePowerChain(chain, rolledDice) {
+  if (chain?.version !== 1 || !chain.pending) throw new Error("This Power roll has already finished.");
+  const i = chain.rolls.length;
+  const pt = chain.pt;
+  const rolled = rolledDice.map(Number);
+  if (rolled.length !== 2 || rolled.some((v) => !Number.isInteger(v) || v < 1 || v > 6)) throw new Error("Power rolls require two d6.");
+  const dice = [...rolled];
+  const modifiers = [];
+  const pharmTool = n(pt[PT.PHARMTOOL]);
+  if (!i && pharmTool) {
+    dice[0] = pharmTool;
+    modifiers.push({label: "Pharmacy tool (die replacement)", from: rolled[0], to: pharmTool});
+  }
+  const natural = dice.reduce((a,b)=>a+b,0);
+  let total = natural;
+  if (natural !== 2) {
+    const lethalTech = n(pt[PT.LETHALTECH]);
+    if (lethalTech && natural !== 12) {
+      total += lethalTech;
+      const parts=chain.sources?.powerRollParts??[];
+      modifiers.push(...(parts.length&&parts.reduce((sum,p)=>sum+n(p.value),0)===lethalTech ? parts : [{label:"Lethal Technique / dice modifier",value:lethalTech}]));
+    }
+    const criticalRay = pt[PT.CRITICALRAY] || 0;
+    if (!i && criticalRay) {
+      if (/^f\d+$/.test(String(criticalRay))) {
+        const to = Number(String(criticalRay).slice(1));
+        modifiers.push({label: "Critical Ray (first roll, set total)", from: total, to});
+        total = to;
+      } else if (n(criticalRay)) {
+        total += n(criticalRay);
+        const parts=chain.sources?.criticalRayParts??[];
+        modifiers.push(...(parts.length&&parts.reduce((sum,p)=>sum+n(p.value),0)===n(criticalRay) ? parts.map(p=>({...p,label:`${p.label} (first roll)`})) : [{label:"Critical Ray (first roll)",value:n(criticalRay)}]));
+      }
+    }
+    const clamped = Math.max(3, Math.min(12, total));
+    if (clamped !== total) modifiers.push({label:"Power table bounds", from:total, to:clamped});
+    total = clamped;
+  }
+  const wanted = Math.max(0, Math.min(100, Math.floor(n(pt[PT.POWER]) + n(pt[PT.POWTABLEMOD]) + n(pt[PT.POWUP])*i)));
+  const row = chain.rows[wanted];
+  if (!row) throw new Error("Missing Power table snapshot.");
+  const critical = natural !== 2 && chain.critThreshold <= 12 && total >= chain.critThreshold;
+  const step = {
+    dice, rolled, natural, total, power: row.power, value: natural === 2 ? 0 : row.row[total-3],
+    row: row.row, source: row.source, selectedSource: natural === 2 ? "natural2" : row.sources[total-3],
+    critical, modifiers,
+    rateModifiers:[{label:"Power rating modifier",value:n(pt[PT.POWTABLEMOD])},{label:"Power increase after critical",value:n(pt[PT.POWUP])*i}].filter(p=>p.value),
+  };
+  return { ...chain, rolls: [...chain.rolls, step], pending: critical };
+}
+
+/** Same calculation as the legacy result, also exposes the initial strike for resisted spells.
+ * Bonuses are calculated only once, after summing the table values (not once per critical).
+ */
+export function summarizePowerChain(chain) {
+  const pt = chain.pt;
+  const powerRolls = chain.rolls;
+  const fumble = powerRolls[0]?.natural === 2 ? 1 : 0;
+  const rawPowerResult = powerRolls.reduce((a, r)=>a+r.value,0);
+  const powMod = n(pt[PT.POWMOD]), halfPow = n(pt[PT.HALFPOW]), halfPowMod = n(pt[PT.HALFPOWMOD]);
+  const total = value => fumble ? 0 : (halfPow === 1 ? Math.ceil((value + powMod) / 2) : value + powMod) + halfPowMod;
+  const firstPower = powerRolls[0]?.value ?? 0;
+  return {
+    powerResult: total(rawPowerResult), firstPower, firstTotal: total(firstPower),
+    rollCount: powerRolls.filter(r=>r.critical).length, fumble, pending: chain.pending,
+    eachPowerResult: powerRolls.map(r=>r.value), rawPowerResult,
+    power: chain.power, cValue: chain.critThreshold > 12 ? 100 : chain.critThreshold,
+    critThreshold: chain.critThreshold, fumbleXP: fumble ? 50 : 0, powerRolls,
+    powMod, halfPow, halfPowMod, lethalTech:n(pt[PT.LETHALTECH]), criticalRay:pt[PT.CRITICALRAY] || 0,
+    pharmTool:n(pt[PT.PHARMTOOL]), powup:n(pt[PT.POWUP]), powerModifier:n(pt[PT.POWTABLEMOD]),
+  };
+}
+
+export async function continuePowerChain(chain) {
+  if (!chain?.pending) throw new Error("This Power roll has already finished.");
+  const roll = await new Roll(chain.formula).evaluate();
+  const raw = roll.terms[0].results.map(d=>Number(d.result));
+  const next = advancePowerChain(chain, raw);
+  const step = next.rolls.at(-1);
+  if (step.natural !== 2 && step.selectedSource == null) globalThis.ui?.notifications?.warn(`SW2.5: no power table row for Power ${step.power}.`);
+  // Display the dice actually used, including an explicit pharmacy die substitution.
+  if (step.dice[0] !== raw[0]) {
+    roll.terms[0].results[0].result = step.dice[0];
+    if ("_total" in roll) roll._total = step.natural;
+  }
+  return {chain:next, roll, result:summarizePowerChain(next)};
+}
+export async function startPowerChain(formula, pt, sources = {}) {
+  return continuePowerChain(createPowerChain(formula, pt, rpt, sources));
+}
+
+/** Legacy API, maintained for existing macro/item/consumable routes and tests.
+ * New interactive chat-card flows use startPowerChain/continuePowerChain, never this loop.
+ */
+export async function powerRoll(formula, pt) {
+  let out = await startPowerChain(formula, pt);
+  while (out.chain.pending) out = await continuePowerChain(out.chain);
+  const all = out.chain.rolls.flatMap(r=>r.dice);
+  const fakeResult = new Roll(all.length + "d6");
+  await fakeResult.evaluate();
+  for (let i = 0; i < all.length; i++) fakeResult.terms[0].results[i].result = all[i];
+  if ("_total" in fakeResult) fakeResult._total = all.reduce((a,b)=>a+b,0);
+  return { ...out.result, fakeResult };
 }

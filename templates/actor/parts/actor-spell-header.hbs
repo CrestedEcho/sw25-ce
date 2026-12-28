@@ -4,9 +4,11 @@
       <div class="sw25-sr-icon"></div>
       <div class="sw25-sr-name">{{title}}</div>
       <div class="sw25-sr-cell">MP</div>
+      <div class="sw25-sr-cell">Timing</div>
+      <div class="sw25-sr-cell">Resistance</div>
       <div class="sw25-sr-cell sidebar-hidden">{{localize "SW25.Target"}}</div>
       <div class="sw25-sr-cell sidebar-hidden">Range</div>
       <div class="sw25-sr-cell sidebar-hidden">Duration</div>
-      <div class="sw25-sr-actions">{{#if create}}<a class='item-control item-create' data-type='spell' data-tooltip='{{localize "DOCUMENT.Create" type=(localize "TYPES.Item.spell")}}'><i class='fas fa-plus'></i> {{localize 'DOCUMENT.New' type=(localize 'TYPES.Item.spell')}}</a>{{/if}}</div>
+      <div class="sw25-sr-actions">{{#if @root.system.isEdit}}{{#if create}}<a class='item-control item-create' data-type='spell' data-tooltip='{{localize "DOCUMENT.Create" type=(localize "TYPES.Item.spell")}}'><i class='fas fa-plus'></i> {{localize 'DOCUMENT.New' type=(localize 'TYPES.Item.spell')}}</a>{{/if}}{{/if}}</div>
     </div>
   </li>

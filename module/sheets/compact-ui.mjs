@@ -1,4 +1,8 @@
+import { declareSlugsFor } from "../rules/ability-use.mjs";
+import { isDeclared } from "../rules/combat-state.mjs";
+import { setDeclare } from "../rules/combat-ui.mjs";
 /** Compact player sheet presentation shortcuts; all resolution goes through CE's existing handlers. */
+import { activeEffectBadges, featureAvailability, statIndicators } from "./sheet-feedback.mjs";
 import { compactModel, favoriteChange, actorPinKey, techniqueSummary, TECHNIQUE_KINDS } from "./compact-model.mjs";
 import { actorClasses, rollSkillCheck } from "./skill-check-ui.mjs";
 import { PACKAGE_ABILITY } from "../rules/skill-checks.mjs";
@@ -14,7 +18,7 @@ export function prepareCompactContext(sheet,context) {
   const pins=game.user.getFlag(SYS,"compactPins")?.[actorPinKey(actor.uuid)];
   const weaponSlots={};
   for(const slot of [...(context.equipCard?.left??[]),...(context.equipCard?.right??[]),...(context.equipCard?.bottom??[])])if(slot.item?.id&&["mainHand","offHand"].includes(slot.key))weaponSlots[slot.item.id]=slot.key==="mainHand"?"Main hand":"Off hand";
-  const model=compactModel(actor.items,context.weaponCards,context.skillChecks,pins,{weaponSlots,
+  const model=compactModel(actor.items,context.weaponCards,context.skillChecks,pins,{weaponSlots,advLevel:actor.system.attributes?.advlevel?.value,declare:actor.getFlag(SYS,"declare"),
     initiative:context.initiativeInfo,loot:context.lootRollBonus,evasion:actor.system.dodgebase,
     fortitude:context.contentItem?.vitRes?.system?.checkbase,willpower:context.contentItem?.mndRes?.system?.checkbase
   });
@@ -24,8 +28,8 @@ export function prepareCompactContext(sheet,context) {
     return {key,label:i18n("SW25.V2.SkillChecks.Group."+key,key[0].toUpperCase()+key.slice(1)),value:cls?sym(cls.level+bonus):"—",tip:cls?cls.name+" "+cls.level+" + "+ability.toUpperCase()+" "+bonus+" (base package; individual modifiers appear in Skills)":"No class grants this package"};
   });
   const matrix=classes.filter(c=>c.level>0&&c.grants.some(g=>Object.hasOwn(PACKAGE_ABILITY,g.package))).map(c=>({name:c.name,level:c.level,values:Object.entries(PACKAGE_ABILITY).map(([key,a])=>c.grants.some(g=>g.package===key)?sym(c.level+(Number(actor.system.abilities?.[a]?.mod)||0)):"—")}));
-  const activeEffects=Array.from(actor.effects??[]).filter(e=>!e.disabled&&!e.isSuppressed).map(e=>({name:e.name,img:e.img??e.icon}));
-  context.compact={...model,classes:classes.filter(c=>c.level>0),packages:pkgs,matrix,groups:model.groups.map(g=>({...g,title:titles[g.key]})),activeEffects,arrange:!!sheet._compactArrange,search:sheet._compactSearch??{},filter:sheet._compactFilter??{}};
+  const activeEffects=activeEffectBadges(actor,{combat:game.combat?.started?game.combat:null,worldTime:game.time?.worldTime??0});
+  context.compact={...model,classes:classes.filter(c=>c.level>0),packages:pkgs,matrix,groups:model.groups.map(g=>({...g,title:titles[g.key]})),activeEffects,favoritesOpen:sheet.favoritesOpen, fumbleXP:Math.max(0,Number(actor.system.attributes?.fumble)||0)*50,arrange:!!sheet._compactArrange,search:sheet._compactSearch??{},filter:sheet._compactFilter??{}};
   sheet._compactModel=model;
 }
 const findKey=(sheet,key)=>sheet._compactModel?.rows.find(x=>x.key===key);
@@ -44,6 +48,9 @@ export async function runCompactShortcut(sheet,key,action) {
   if(quick[row.route]){sheet.element?.[0]?.querySelector(quick[row.route])?.click();return;}
   const item=actor.items.get(row.id);if(!item)return;
   if(action==="open"||row.route==="open")return item.sheet.render(true);
+  const available=featureAvailability(item,actor.items,actor.system.attributes?.advlevel?.value);
+  if(!available.eligible)return ui.notifications.warn(available.reason);
+  if(action==="declare"){const slugs=declareSlugsFor(item);if(slugs.length)return setDeclare(actor,slugs,!isDeclared(actor.getFlag(SYS,"declare"),slugs));return;}
   if(action==="reference")return item.type==="spell"?postSpellDescription(actor,item):reference(actor,item);
   if(row.route==="spell")return action==="cast"?castSpellFlow(actor,item):postSpellDescription(actor,item);
   if(row.route==="weapon")return attackWithWeapon(actor,item,action==="damage"?"damage":"attack");
@@ -97,7 +104,7 @@ export function bindCompactListeners(sheet,html) {
   const root=html?.[0]??html;
   if(!root?.querySelector(".sw-compact"))return;
   decorateCompactRows(sheet,root);
-  html.on("click","[data-compact-run]",async ev=>{ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget;if(b.disabled)return;b.disabled=true;try{await runCompactShortcut(sheet,b.dataset.compactRun,b.dataset.compactAction);}finally{b.disabled=false;}});
+  html.on("click","[data-compact-run]",async ev=>{ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget;if(b.disabled)return;b.disabled=true;try{await runCompactShortcut(sheet,b.dataset.compactRun,b.dataset.compactAction);}finally{b.disabled=b.getAttribute("aria-disabled")==="true";}});
   html.on("click","[data-fav-key]",async ev=>{
     ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget,key=b.dataset.favKey,op=b.dataset.favOp??"toggle";
     const user=game.user,k=actorPinKey(sheet.actor.uuid);
@@ -110,4 +117,73 @@ export function bindCompactListeners(sheet,html) {
   html.on("click","[data-compact-filter]",ev=>{ev.preventDefault();const tab=ev.currentTarget.closest(".tab")?.dataset.tab;if(!tab)return;(sheet._compactFilter??={})[tab]=ev.currentTarget.dataset.compactFilter;applyFilter(sheet,root,tab);});
   html.on("click","[data-open-package]",ev=>{ev.preventDefault();(sheet._compactFilter??={}).skills=ev.currentTarget.dataset.openPackage;sheet._tabs?.[0]?.activate?.("skills");applyFilter(sheet,root,"skills");});
   for(const tab of ["combat","skills","magic"])applyFilter(sheet,root,tab);
+}
+
+/** Upgrade actual roll/ability text with signed changes and prevent level-locked
+ * cards from accidentally invoking the old delegated handlers. Details remain readable. */
+export function decorateSheetFeedback(sheet,html) {
+  const root=html?.[0]??html, actor=sheet.actor;
+  if(!root?.querySelectorAll||actor?.type!=="character")return;
+  const stats=statIndicators(actor,sheet._sheetFeedbackContext??{});
+  for(const row of root.querySelectorAll(".skc-row[data-check] .skc-roll"))
+    row.dataset.swStat="check."+row.closest("[data-check]").dataset.check;
+  // Classic fallback uses the same underlying sheet and native values.
+  const legacyMap={Accuracy:"accuracy",DamagePCB:"damage",Evasion:"evasion",Defense:"defense",MagicDefense:"magicDefense",Fortitude:"fortitude",Willpower:"willpower",Move:"move"};
+  if(!sheet.compactLayout) {
+    for(const tile of root.querySelectorAll(".combat .stat")) {
+      const label=tile.querySelector(".n")?.textContent?.trim()??"";
+      for(const [key,name] of Object.entries(legacyMap))if(label.startsWith(game.i18n.localize("SW25.V2."+key)))tile.dataset.swStat=name;
+    }
+    for(const [key,loc] of [["dex","Dex"],["agi","Agi"],["str","Str"],["vit","Vit"],["int","Int"],["mnd","Mnd"]]){
+      for(const ab of root.querySelectorAll(".ab"))if(ab.dataset.tooltip===game.i18n.localize("SW25.V2.Tip.Ab"+loc))ab.dataset.swStat="ability."+key;
+    }
+    root.querySelector(".bar.hp")?.setAttribute("data-sw-stat","hp.max");
+    root.querySelector(".bar.mp")?.setAttribute("data-sw-stat","mp.max");
+    root.querySelector(".sw-init")?.setAttribute("data-sw-stat","initiative");
+  }
+  const addBadge=(host,info,el=host)=>{
+    if(!host||!info||host.querySelector(":scope > .sw-stat-change"))return;
+    host.classList.add("sw-stat-adjusted","sw-stat-"+info.color);
+    const span=document.createElement("small");span.className="sw-stat-change";span.textContent="("+info.text+")";
+    el.dataset.tooltip=escape(info.tip.replaceAll("\n"," · "));el.title=info.tip;
+    host.append(span);
+  };
+  for(const el of root.querySelectorAll("[data-sw-stat]")) {
+    const k=el.dataset.swStat,info=stats[k],target=el.querySelector(".v")??el.querySelector(":scope > span:not(.ico)")??el;
+    if(info)addBadge(target,info,el);
+    if(k==="damage"&&stats["damage.crit"]){
+      const crit=stats["damage.crit"],host=document.createElement("span");host.className="sw-stat-crit";host.textContent="C "+crit.total;
+      el.append(host);addBadge(host,crit);
+    }
+    if(k.startsWith("ability.")){
+      const mod=stats["bonus."+k.slice(8)];if(mod)addBadge(el.querySelector(".b"),mod);
+    }
+  }
+  // Keep the actual character feat/racial rows visible. Each locked control retains
+  // a textual reason; capture before jQuery or a later technique hook can execute.
+  const currentLock=id=>featureAvailability(actor.items.get(id),actor.items,actor.system.attributes?.advlevel?.value);
+  const actions=".sw-declare,.ce7-roll,.rollable,.powerrollable,.applyeffect,.execitemmacro,.sw-use,.sw-tech-post,.sw-tech-reference,.sw-tech-name,.sw25-spell-cast,.sw25-spell-name,[data-compact-run]:not([data-compact-action=open]),.mpcost,.hpcost";
+  for(const row of root.querySelectorAll("[data-item-id]")){
+    const item=actor.items.get(row.dataset.itemId);if(!item||!["combatability","raceability"].includes(item.type))continue;
+    const lock=currentLock(row.dataset.itemId);if(lock.eligible)continue;
+    row.classList.add("sw-feature-locked");
+    if(!row.querySelector(".sw-cp-locked")){
+      const place=row.querySelector(".item-name,.ce7-feat-show,.ce7-feat-slot .nm")??row;
+      const label=document.createElement("small");label.className="sw-cp-locked";label.textContent="🔒 "+lock.reason;place.append(label);
+    }
+    for(const b of row.querySelectorAll(actions)){
+      b.setAttribute("aria-disabled","true");b.title=lock.reason;b.dataset.tooltip=lock.reason;
+      if(b.tagName==="BUTTON")b.disabled=true;
+    }
+  }
+  const prevent=event=>{
+    if(event.type==="keydown"&&!["Enter"," "].includes(event.key))return;
+    const action=event.target.closest?.(actions);if(!action)return;
+    const id=action.closest("[data-item-id]")?.dataset.itemId;
+    if(!id||currentLock(id).eligible)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    ui.notifications?.warn(currentLock(id).reason);
+  };
+  root.addEventListener("click",prevent,true);
+  root.addEventListener("keydown",prevent,true);
 }

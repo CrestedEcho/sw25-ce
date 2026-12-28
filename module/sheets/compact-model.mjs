@@ -1,4 +1,6 @@
-import { spellActivation, nativeActivationLabel } from "../rules/spell-activation.mjs";
+import { declareSlugsFor } from "../rules/ability-use.mjs";
+import { isDeclared } from "../rules/combat-state.mjs";
+import { featureAvailability, itemTiming } from "./sheet-feedback.mjs";
 import { descriptionFor } from "../rules/techniques.mjs";
 /** Presentation-only model for the compact player sheet. Values are supplied by
  * the existing actor preparation, weapon cards and skill-check model. No combat
@@ -25,19 +27,19 @@ export function techniqueSummary(item) {
   if(item?.type==="phasearea") return [s.mincost != null?"Qi "+s.mincost+(s.maxcost&&s.maxcost!==s.mincost?"–"+s.maxcost:""):"",s.time].filter(Boolean).join(" · ");
   return [s.mpcost?"MP "+s.mpcost:"",s.hpcost?"HP "+s.hpcost:"",s.time].filter(Boolean).join(" · ") || "Review details";
 }
-export function compactItemRow(item,weaponCards=[]) {
+export function compactItemRow(item,weaponCards=[],extra={}) {
   const id=idOf(item),s=item?.system??{},type=item?.type;
   if(!id||!allowed.has(type)) return null;
   const weapon=weaponCards.find(w=>w.id===id);
-  let route="open",button="Open",summary="",value="",group="other",label=timing(s);
+  let route="open",button="Open",summary="",value="",group="other",label=itemTiming(item).label;
   if(type==="weapon"&&weapon) {
     route="weapon";button="Post";group="weapons";label="Attack";
     summary=[weapon.sub,weapon.equipped?"Equipped":"Unequipped",weapon.dmg].filter(Boolean).join(" · ");
     value=sign(weapon.acc)+" Acc.";
-  } else if(type==="spell") {route="spell";button="Post";group="magic";label=spellActivation(item).label;summary=[s.time,s.range,s.target].filter(Boolean).join(" · ");value=s.mpcost!=null&&s.mpcost!==""?"MP "+s.mpcost:"";}
+  } else if(type==="spell") {route="spell";button="Post";group="magic";label=itemTiming(item).label;summary=[s.time,s.range,s.target].filter(Boolean).join(" · ");value=s.mpcost!=null&&s.mpcost!==""?"MP "+s.mpcost:"";}
   else if(TECHNIQUE_KINDS.has(type)) {route="technique";button="Use";group="magic";summary=techniqueSummary(item);}
   else if(type==="combatability"||type==="raceability"||type==="otherfeature"||type==="action"){
-    route="item"; button=s.clickitem==="all"||!s.clickitem?"Post":"Roll";group="features";label=nativeActivationLabel(item);summary=[s.overview,s.time].filter(Boolean).join(" · ");
+    route="item"; button=s.clickitem==="all"||!s.clickitem?"Post":"Roll";group="features";label=itemTiming(item).label;summary=[s.overview,s.time].filter(Boolean).join(" · ");
   } else if(type==="consumable"){route="consumable";button="Use";group="consumables";value=s.quantity!=null?"×"+s.quantity:"";summary="Use consumes an available item; Post is reference only.";}
   else if(type==="check"){route="item";button=s.clickitem==="all"?"Post":"Roll";value=sign(s.checkbase);summary="Custom check";}
   else if(type==="resource"){value=s.quantity!=null?String(s.quantity):"";summary="Resource";}
@@ -51,10 +53,11 @@ export function compactItemRow(item,weaponCards=[]) {
     const meta=descriptionFor(item);
     if(meta.powerResult){spellPower=s.power&&typeof s.power==="object"?s.power:meta.powerRate??s.power;hasSpellPower=spellPower!=null&&spellPower!=="";}
   }
-  return {key:"item:"+id,id,name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:s.description??"",equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable",powerPt,spellPower,hasSpellPower,spellPt:hasSpellPower?s.powertable:null};
+  const lock=featureAvailability(item,extra.items??[],extra.advLevel),slugs=group==="features"?declareSlugsFor(item):[];
+  return {key:"item:"+id,id,hasDeclare:slugs.length>0,declared:slugs.length>0&&isDeclared(extra.declare,slugs),locked:!lock.eligible,lockReason:lock.reason,timingTip:itemTiming(item).tip,checkHint:group==="magic"?itemTiming(item).checkHint:"",name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:s.description??"",equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable",powerPt,spellPower,hasSpellPower,spellPt:hasSpellPower?s.powertable:null};
 }
 export function compactModel(items,weaponCards,skillChecks,stored,extra={}) {
-  const itemRows=Array.from(items??[]).map(i=>compactItemRow(i,weaponCards)).filter(Boolean);
+  const itemRows=Array.from(items??[]).map(i=>compactItemRow(i,weaponCards,{items,advLevel:extra.advLevel,declare:extra.declare})).filter(Boolean);
   // Two owned weapons can share a name. Distinguish them without renaming the items.
   const weapons=itemRows.filter(r=>r.group==="weapons");
   for(const row of weapons){
@@ -77,7 +80,7 @@ export function compactModel(items,weaponCards,skillChecks,stored,extra={}) {
   const rows=[...itemRows,...checks,...special];
   const byKey=new Map(rows.map(r=>[r.key,r]));
   const marked=Array.from(items??[]).filter(i=>i.system?.bookmark).map(i=>"item:"+idOf(i));
-  const suggested=[...itemRows.filter(r=>r.group==="weapons"&&r.equipped),...itemRows.filter(r=>r.group==="features"&&r.timing.includes("Declare")),...itemRows.filter(r=>r.group==="magic"),...special.filter(r=>r.key==="quick:evasion"),...checks.filter(r=>r.id==="search")].map(r=>r.key).slice(0,5);
+  const suggested=[...itemRows.filter(r=>r.group==="weapons"&&r.equipped),...itemRows.filter(r=>r.group==="features"&&!r.locked&&r.timing.includes("Declare")),...itemRows.filter(r=>r.group==="magic"&&!r.locked),...special.filter(r=>r.key==="quick:evasion"),...checks.filter(r=>r.id==="search")].map(r=>r.key).slice(0,5);
   // Explicit empty list means the player removed all favorites. Missing means initialize.
   const keys=Array.isArray(stored)?stored:marked.length?marked:suggested;
   const pins=[...new Set(keys)].filter(key=>byKey.has(key));

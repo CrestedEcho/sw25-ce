@@ -9,6 +9,7 @@
  */
 import { formatDamage } from "./damage-display.mjs";
 import { powerRollRow } from "./power-lookup.mjs";
+import { explainedRollParts } from "./roll-sources.mjs";
 import { effectiveCritValue } from "./crit-value.mjs";
 import { stanceView } from "./weapon-grip.mjs";
 
@@ -24,28 +25,52 @@ function tableOf(wsys) {
   return pt;
 }
 
+/** Guns and explicitly magic-only weapon effects use magic damage, not physical Critical Ray. */
+export function weaponDamageKind(wsys={}) {
+  if(String(wsys.category??"").toLowerCase()==="gun"||(wsys.applypower==="custom"&&wsys.pwmdbt&&!wsys.pwpdbt))return "magic";
+  if(wsys.applypower==="custom"&&wsys.pwcdbt&&!wsys.pwpdbt&&!wsys.pwmdbt)return "fixed";
+  return "physical";
+}
 /**
  * Character weapon: same numbers the Accuracy / Damage tiles use for the selected weapon,
  * for ANY weapon. extras = { acc, dmg } from class/feat rules (weapon.accuracy / weapon.extraDamage),
  * accDelta = actor-wide Accuracy rule adjustments.
  */
-export function pcWeaponBattle(wsys = {}, sd = {}, { extraAcc = 0, extraDmg = 0, accDelta = 0 } = {}) {
+export function modifierSteps(steps=[]) {
+  return steps.flatMap((r,i)=> i>0 && n(r.value)!==n(steps[i-1].value) ? [{label:r.source ? `${r.source} (${r.label})`:r.label,value:n(r.value)-n(steps[i-1].value)}]:[]);
+}
+export function pcWeaponBattle(wsys = {}, sd = {}, { extraAcc = 0, extraDmg = 0, extraPowerRoll = 0, accDelta = 0, accParts = null, dmgParts = null, powerRollParts = null, effects = {}, why = {} } = {}) {
   const pt = tableOf(wsys);
   pt[PTI.POWMOD] = n(pt[PTI.POWMOD]) + n(extraDmg);
-  pt[PTI.LETHALTECH] = n(pt[PTI.LETHALTECH]) + n(sd.lt) + n(sd.attributes?.ltmod);
-  if (!/^f\d+$/.test(String(pt[PTI.CRITICALRAY])))
+  pt[PTI.LETHALTECH] = n(pt[PTI.LETHALTECH]) + n(sd.lt) + n(sd.attributes?.ltmod) + n(extraPowerRoll);
+  const kind=weaponDamageKind(wsys);
+  if(kind==="physical"&&!/^f\d+$/.test(String(pt[PTI.CRITICALRAY])))
     pt[PTI.CRITICALRAY] = n(pt[PTI.CRITICALRAY]) + n(sd.cr) + n(sd.attributes?.crmod);
+  else if(kind!=="physical")pt[PTI.CRITICALRAY]=0;
   const crit = effectiveCritValue(blankCrit(wsys.totalcvalue) ? (blankCrit(pt[PTI.CVALUE]) ? wsys.cvalue : pt[PTI.CVALUE]) : wsys.totalcvalue, !!n(pt[PTI.HALFPOW]));
   // The card's displayed threshold and actual roll array must never disagree.
   pt[PTI.CVALUE] = crit;
   const rules = n(extraAcc) + n(accDelta);
+  const manual = (k,label)=>({label:why[k]?`${label}: ${why[k]}`:label,value:n(sd.attributes?.[k])});
+  const sourceParts = (parts, labels)=>parts.flatMap(p=>labels[p.label] ? explainedRollParts(p.value,p.label,effects[labels[p.label]]) : [p]);
+  const allEffects={parts:[...(effects["system.effect.allsc"]?.parts??[]),...(effects["system.effect.allac"]?.parts??[])],unknown:!!(effects["system.effect.allsc"]?.unknown||effects["system.effect.allac"]?.unknown)};
+  const accBase=sourceParts((wsys._accParts??[]).flatMap(p=>p.label==="Effects on all checks"?explainedRollParts(p.value,p.label,allEffects):[p]),{"Accuracy effects":"system.attributes.efhitmod"});
+  const dmgBase=sourceParts((wsys._dmgParts??[]).filter(p=>p.label!=="Half-power bonus"),{"Damage effects":"system.attributes.efdmod"});
+  const critBase = n(wsys.cvalue) || 10;
+  const critParts = [{label:"Weapon critical threshold",value:critBase}, ...explainedRollParts(sd.effect?.efcvalue,"Critical threshold effects",effects["system.effect.efcvalue"]),...(sd.classRules?.classes??[]).filter(e=>!e.attackOnly||e.name===wsys.checkskill).filter(e=>n(e.critMod)).map(e=>({label:e.name,value:n(e.critMod)}))];
+  const critRest=crit-critParts.reduce((a,p)=>a+n(p.value),0);
+  if(critRest)critParts.push({label:"Threshold bounds or other modifiers",value:critRest});
+  const lethalParts=[{label:"Weapon dice modifier",value:n(wsys.powertable?.[PTI.LETHALTECH])},...explainedRollParts(sd.lt,"Lethal Technique",effects["system.lt"]),manual("ltmod","Manual dice modifier"),...(powerRollParts??(extraPowerRoll?[{label:"Declared feat dice modifier",value:n(extraPowerRoll)}]:[]))].filter(p=>p.value);
+  const rayParts=[{label:"Weapon Critical Ray",value:n(wsys.powertable?.[PTI.CRITICALRAY])},...explainedRollParts(sd.cr,"Critical Ray",effects["system.cr"]),manual("crmod","Manual first-roll modifier")].filter(p=>p.value);
   return {
     acc: n(wsys.checkbase) + rules,
-    power: wsys.power != null && wsys.power !== "" ? powerRollRow(pt).power : wsys.power ?? pt[PTI.POWER], crit,
+    power: powerRollRow(pt).power, crit,
     bonus: n(pt[PTI.POWMOD]) + n(pt[PTI.HALFPOWMOD]),
     formula: wsys.powerformula || "2d6", pt,
-    accParts: [...(wsys._accParts ?? []), { label: "Class / feat rules", value: rules }],
-    dmgParts: [...(wsys._dmgParts ?? []), { label: "Class / feat rules", value: n(extraDmg) }],
+    accParts: [...accBase, ...(accParts??[{label:"Class / feat rules",value:rules}])],
+    dmgParts: [...dmgBase, ...(dmgParts??[{label:"Class / feat rules",value:n(extraDmg)}])],
+    kind, critParts, powerRollParts:lethalParts, criticalRayParts:kind==="physical"?rayParts:[],
+
   };
 }
 

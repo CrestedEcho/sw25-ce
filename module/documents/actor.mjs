@@ -9,7 +9,8 @@ import { prepareStatBlock } from "../rules/statblock.mjs";
 import { applyTechniqueStats } from "../rules/technique-effects.mjs";
 import { classTotals, chooseEvasionClass, baseVitals, baseDefense, baseAbilities, baseEvasion, collectCharacterRules, validateEquipment } from "../rules/character-rules.mjs";
 import { schoolSkillName, SCHOOLS as MAGIC_SCHOOL_CODES } from "../rules/school-class.mjs";
-import { pcWeaponBattle } from "../rules/weapon-battle.mjs";
+import { additiveRollSources } from "../rules/roll-sources.mjs";
+import { pcWeaponBattle, modifierSteps } from "../rules/weapon-battle.mjs";
 import { syncStatBlockTokenBars, statBlockBarUpdate } from "../rules/token-bars.mjs";
 /**
  * Extend the base Actor document by defining a custom roll data structure which is ideal for the Simple system.
@@ -1351,7 +1352,7 @@ export class SW25Actor extends Actor {
 export function sw25AggregateClassRules(actor) {
   // ce.8: built by the rule engine from system.rules (array or legacy ce.7 object form).
   const eng = actor.system?._rules ?? sw25CollectRules(actor, actor.system);
-  return { ...RE.toLegacy(eng.active), notes: eng.notes, checkMods: eng.checkMods };
+  return { ...RE.toLegacy(eng.active, eng.ctx), notes: eng.notes, checkMods: eng.checkMods };
 }
 
 /* ---------------- rule engine glue (pure logic lives in module/rules/engine.mjs) ---------------- */
@@ -1424,16 +1425,29 @@ function sw25ApplyFinalTargets(actor, sd) {
 /** Per-weapon battle numbers on item.system._battle (selected weapon matches the Accuracy / Damage tiles). */
 function sw25WeaponBattles(actor, sd) {
   const eng = sd._rules;
+  const effects=additiveRollSources(actor);
+  const why=actor.flags?.["sw25-ce"]?.modWhy??{};
   for (const w of actor.items) {
     if (w.type !== "weapon") continue;
-    let extraAcc = 0, extraDmg = 0;
+    let extraAcc=0,extraDmg=0,extraPowerRoll=0,accParts=[],dmgParts=[],powerRollParts=[];
+
     if (eng) {
       try {
         const ex = RE.weaponExtras(eng.active, { checkskill: w.system.checkskill, category: w.system.category }, eng.ctx);
         extraAcc = Number(ex.accuracy?.value) || 0; extraDmg = Number(ex.extraDamage?.value) || 0;
+        extraPowerRoll=Number(ex.powerRoll?.value)||0;
+        accParts=modifierSteps(ex.accuracy?.steps);dmgParts=modifierSteps(ex.extraDamage?.steps);powerRollParts=modifierSteps(ex.powerRoll?.steps);
+        const report=eng.report?.accuracy;
+        if(report){
+          const actorParts=modifierSteps(report.steps);
+          const diff=(Number(report.value)||0)-(Number(report.base)||0)-actorParts.reduce((sum,p)=>sum+p.value,0);
+          if(diff)actorParts.push({label:report.overridden?"Manual Accuracy override":"Manual Accuracy adjustment",value:diff});
+          accParts.push(...actorParts);
+        }
+
       } catch (e) { console.warn("sw25 | weapon extras", w.name, e); }
     }
-    w.system._battle = pcWeaponBattle(w.system, sd, { extraAcc, extraDmg, accDelta: Number(sd._accDelta) || 0 });
+    w.system._battle = pcWeaponBattle(w.system, sd, { extraAcc, extraDmg, extraPowerRoll, accDelta: Number(sd._accDelta) || 0, accParts, dmgParts,powerRollParts,effects,why });
   }
 }
 

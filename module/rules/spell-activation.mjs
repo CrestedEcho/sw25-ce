@@ -94,5 +94,5 @@ export function nativeActivationLabel(item={}) {
     s.main||(feat&&s.type==="mainop")?"Major Action":null,
     s.aux?"Minor Action":null,
     s.prep?"Combat Preparation":null,
-    s.decla||(feat&&s.type==="declaration")?"Declared":null].filter(Boolean).join(" / ")||"Review timing";
+    s.decla||(feat&&s.type==="declaration")?"Declared":null].filter(Boolean).join(" / ")||"Timing unspecified";
 }

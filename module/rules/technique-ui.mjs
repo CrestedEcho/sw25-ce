@@ -1,3 +1,4 @@
+import { arrangeTechniqueRow } from "../sheets/technique-table.mjs";
 /** Foundry glue for the shared Techniques Engine. All actions re-resolve the actor/item,
  * validate ownership and current resources, and work from a persisted per-chat-card state.
  * Existing PC spell/weapon and belt flows are unchanged.
@@ -6,7 +7,10 @@ import * as T from "./techniques.mjs";
 import {nativeEffectTiming} from "./effect-clock.mjs";
 import { techniqueEffectData, techniqueEffect, replacementEffects, expiredTechniqueEffects, remainingSeconds, changesSummary } from "./technique-effects.mjs";
 import { applyHitsToActor } from "./apply-damage.mjs";
-import { rollSpellDamage, magicDamageTaken } from "./spell-power.mjs";
+import { magicDamageTaken } from "./spell-power.mjs";
+import { powerChainHTML } from "./damage-card.mjs";
+import { checkPartsFor, breakdownHTML, criticalPartsFor } from "./roll-breakdown.mjs";
+import { resistanceMode, renderResistancePanel, outcomeForTarget, tokenForTarget, linkedResistance } from "./resistance-flow.mjs";
 import { powerButtonHTML, referenceRow } from "./power-table-ui.mjs";
 import { rollMessageData, currentRollMode, rollModeFields } from "./dice-fx.mjs";
 import { usableStones, makoLimit, stoneAfterPay } from "./spell-pay.mjs";
@@ -92,7 +96,7 @@ function heading(item,actor) {
   const cl=T.TECHNIQUE_CLASSES[item.type],s=item.system??{},meta=T.descriptionFor(item);
   const timing=[s.main?"Major":null,s.aux?"Minor":null,s.constant?"Passive":null,s.decla?"Declared":null,s.prep?"Preparation":null].filter(Boolean).join(" / ");
   const duration=s.time??(meta.duration?.sustained?"While sustained":meta.duration?.rounds?`${meta.duration.rounds} rounds`:"");
-  return `<div class="sw-tech-card-head" style="--sw-tech-color:${currentColor(actor,item.type)}"><img src="${safe(item.img||"icons/svg/aura.svg")}" alt=""><div><strong>${safe(item.name)}</strong><small>${safe(cl.title)} · ${safe(timing||"Review timing")}</small></div></div><div class="sw-tech-tags"><span>${safe(meta.target==="self"?"Self":s.target||"Select eligible targets")}</span>${duration?`<span>${safe(duration)}</span>`:""}</div>`;
+  return `<div class="sw-tech-card-head" style="--sw-tech-color:${currentColor(actor,item.type)}"><img src="${safe(item.img||"icons/svg/aura.svg")}" alt=""><div><strong>${safe(item.name)}</strong><small>${safe(cl.title)} · ${safe(timing||"Timing not specified")}</small></div></div><div class="sw-tech-tags"><span>${safe(meta.target==="self"?"Self":s.target||"Select eligible targets")}</span>${duration?`<span>${safe(duration)}</span>`:""}</div>`;
 }
 export async function postTechnique(actor,item,{reference=false}={}) {
   if(!actor||!T.isTechnique(item))return;
@@ -101,7 +105,7 @@ export async function postTechnique(actor,item,{reference=false}={}) {
   const mode=normalizedRollMode();
   const options=reference?null:await activationOptions(item,actor);
   if(!reference&&!options)return null;
-  const card={version:2,options,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id};
+  const card={version:2,options,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id,sceneId:canvas.scene?.id??null,targets:[]};
   const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
   if(reference)data.content=data.content.replace("Posted only — no resources spent.","Reference only — no resources spent.");
   // A description preview can be shown privately to the author. Blind resolution itself is blocked; never disclose blind dice.
@@ -141,8 +145,8 @@ function activationControls(item,actor) {
   }
   return out;
 }
-function resolveLabel(item) {
-  const s=item.system??{};return item.type==="magicalsong"&&s.type==="song"?"Roll Performance":item.type==="magicalsong"&&s.type==="final"?"Resolve Finale":item.type==="enhancearts"?"Activate technique":item.type==="alchemytech"?"Resolve Evocation":"Resolve";
+function resolveLabel(item,options,actor) {
+  const s=item.system??{},check=T.techniqueCheck(item,options,actor);if(check)return check.fixed!=null?"Resolve fixed Success Value":"Roll "+check.name;return item.type==="magicalsong"&&s.type==="song"?"Roll Performance":item.type==="magicalsong"&&s.type==="final"?"Roll Finale Performance":item.type==="enhancearts"?"Activate technique":item.type==="alchemytech"?"Resolve Evocation":"Resolve";
 
 }
 async function activationOptions(item,actor) {
@@ -160,20 +164,41 @@ function resultHTML(c) {
   const instant=r.instant??{};
   const healing=[instant.hp?`Restore ${instant.hp} HP`:null,instant.mp?`Restore ${instant.mp} MP`:null,instant.mpDrain?`Drain ${instant.mpDrain} MP`:null,instant.damage?`Fixed damage ${instant.damage}`:null,instant.magicDamage?`Magic damage ${instant.magicDamage}`:null].filter(Boolean).join(" · ");
   const w=(c.warnings??[]).map(x=>`<div>${safe(x)}</div>`).join("");
-  return `<div class="sw-tech-result">${r.check?`<b>${safe(r.check.name??"Check")}: ${safe(r.check.total)}${r.check.failed?" — natural 2 failure":""}</b><br>`:""}${c.power?`<b>Power result ${safe(c.power.total)} ${c.power.fumble?"(fumble · +50 XP)":""}</b> ${powerButtonHTML(c.power.rate,{row:c.power.powerRow,source:c.power.powerSource,highlight:c.power.rolls?.at(-1)})}<br>`:""}${checks}${values?`<div>${safe(values)}</div>`:""}${healing?`<strong>${safe(healing)}</strong>`:""}</div>${w?`<div class="sw-tech-review">${w}</div>`:""}`;
+  return `<div class="sw-tech-result">${r.check?`<b>${safe(r.check.name??"Check")}: ${safe(r.check.total)}${r.check.failed?" — natural 2 failure (+50 XP)":""}</b><br>`:""}${c.power?`<b>Power result ${safe(c.power.total)} ${c.power.fumble?"(fumble · +50 XP)":""}</b> ${powerButtonHTML(c.power.rate,{row:c.power.powerRow,source:c.power.powerSource,highlight:c.power.rolls?.at(-1)})}<br>`:""}${r.check&&!r.check.fixed?breakdownHTML(r.check):""}${checks}${values?`<div>${safe(values)}</div>`:""}${healing?`<strong>${safe(healing)}</strong>`:""}</div>${w?`<div class="sw-tech-review">${w}</div>`:""}`;
+}
+const techniquePowerStarted=c=>!!c.chain||Object.values(c.powerByTarget??{}).some(p=>p.chain);
+const techniqueLocked=c=>{const r=c.result??{},res=resistanceMode(r.resistance);return r.target!=="self"&&(res.required||res.optional||!!r.powerResult&&c.damageMode==="individual");};
+const techniqueTargetKey=t=>t.tokenId==null?"caster":t.tokenId+":"+(t.part??"actor");
+const techniquePowerFor=(c,t)=>c.damageMode==="individual"?(c.powerByTarget?.[techniqueTargetKey(t)]??{}):{chain:c.chain,power:c.power};
+function techniqueTargets(message,c,actor){
+  if(c.result?.target==="self")return [{actor,tokenId:null,part:null,outcome:"full",name:actor.name}];
+  if(!techniqueLocked(c)||!c.targets?.length||c.sceneId!==(canvas.scene?.id??null))return null;
+  const out=[],seen=new Set();
+  for(const t of c.targets){
+    const token=tokenForTarget(c,t),outcome=outcomeForTarget(message,c,t,c.result.resistance,techniqueCast(c.result));
+    if(!token||!outcome||outcome==="manual")return null;
+    const key=(token.actor.uuid??token.actor.id)+":"+(t.part??"actor");if(seen.has(key))continue;seen.add(key);
+    out.push({...t,actor:token.actor,outcome});
+  }
+  return out;
+}
+function techniquePowerComplete(c,targets){
+  if(!c.result?.powerResult)return true;
+  if(c.damageMode!=="individual")return !!(c.power&&!c.chain?.pending&&!c.power.fumble);
+  return !!targets&&targets.filter(t=>t.outcome!=="skip").every(t=>{const p=techniquePowerFor(c,t);return p.chain&&!p.chain.pending&&p.power;});
 }
 async function renderCard(message,el) {
-  const card=cards(message); if(!card)return;
+  const card=cards(message); if(!card||message.isContentVisible===false||message.blind)return;
   const box=el.querySelector?.(".sw-tech-actions"); if(!box)return;
   const d=await docs(card);
   if(!d){box.innerHTML="<small>Original actor or technique unavailable. Manual review.</small>";return;}
   const {actor,item}=d, can=cardCanEdit(message,actor);
   box.innerHTML="<h4>1 · Posted</h4>";
   if(card.stage==="posted"){
-    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolve</h4><small>${safe(activationSummary(card.options,actor))}</small>${can?`<button type="button" data-tech-resolve>${safe(resolveLabel(item))}</button>`:"<small>Source owner resolves the action.</small>"}<h4>3 · Apply</h4><small>Available after resolution.</small>`);
+    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolve</h4><small>${safe(activationSummary(card.options,actor))}</small>${can?`<button type="button" data-tech-resolve>${safe(resolveLabel(item,card.options,actor))}</button>`:"<small>Source owner resolves the action.</small>"}<h4>3 · Apply</h4><small>Available after resolution.</small>`);
     box.querySelector("[data-tech-resolve]")?.addEventListener("click",()=>resolveCard(message));
-  } else if(card.stage==="resolving"||card.stage==="applying"){
-    box.insertAdjacentHTML("beforeend",`<p>${card.stage==="resolving"?"Resolving resources and rolls…":"Applying to targets…"} Do not repeat the action.</p>`);
+  } else if(card.stage==="resolving"||card.stage==="applying"||card.stage==="rolling-power"){
+    box.insertAdjacentHTML("beforeend",`<p>${card.stage==="resolving"?"Resolving resources and rolls…":card.stage==="rolling-power"?"Rolling power…":"Applying to targets…"} Do not repeat the action.</p>`);
   } else if(card.stage==="error") {
     box.insertAdjacentHTML("beforeend",`<p>${safe(card.error??"Manual review needed. Check resources/effects before creating a new card.")}</p>`);
   } else {
@@ -182,10 +207,45 @@ async function renderCard(message,el) {
     if(card.stage==="applied")box.insertAdjacentHTML("beforeend",`<small>Completed: ${safe((card.applied??[]).join(", ")||"no eligible recipients")}.${card.skipped?` ${card.skipped} skipped/negated.`:""} No repeat application.</small>`);
     else if(card.stage==="registered")box.insertAdjacentHTML("beforeend","<small>Aspect registered. At the end of the Geomancer’s turn resolve the active Aspect group against one randomly determined eligible target. Qi is not spent again.</small>");
     else if(r.failed || !r.allowEffect) box.insertAdjacentHTML("beforeend","<small>Manual adjudication only. No automatic effect.</small>");
-    else if(can) {
-      const hasInstant=Object.values(r.instant??{}).some(v=>typeof v==="number"&&v>0), eligible=(r.changes?.length||r.duration?.sustained||r.duration?.condition||r.duration?.rounds||r.duration?.seconds||hasInstant||r.pendingEdge||r.pendingTactics);
+    else {
+      const requiresTargets=techniqueLocked(card);
+      if(requiresTargets){
+        const section=document.createElement("div");box.append(section);
+        renderResistancePanel(section,message,card,{raw:r.resistance,cast:techniqueCast(r),canEdit:can&&!techniquePowerStarted(card),max:item.type==="alchemytech"?1:r.targetMax??50,updateTargets:async targets=>{
+          const live=cards(message);if(live.stage!=="resolved"||states.has(message.id)||techniquePowerStarted(live)||live.targets?.some(t=>linkedResistance(message,live,t)))return;
+          await setCard(message,{...live,targets,sceneId:canvas.scene?.id??null});
+        }});
+      }
+      if(r.powerResult&&card.damageMode==="individual"){
+        const list=techniqueTargets(message,card,actor);
+        if(!list){box.insertAdjacentHTML("beforeend","<small>Lock eligible recipients and complete resistance before rolling Power.</small>");return;}
+        box.insertAdjacentHTML("beforeend","<p><b>Individual Power roll per target</b></p>");
+        for(const target of list.filter(x=>x.outcome!=="skip")){
+          const line=document.createElement("section"),p=techniquePowerFor(card,target),half=target.outcome==="half";
+          line.className="sw25-spell-power-target";
+          line.innerHTML=`<strong>${safe(target.name)}${half?" · resisted (half, no criticals)":""}</strong>`;
+          if(!p.chain){if(can)line.insertAdjacentHTML("beforeend",'<button type="button" data-tech-power>Roll Power</button>');}
+          else{
+            line.insertAdjacentHTML("beforeend",powerChainHTML(p.chain,{button:can}));
+            line.insertAdjacentHTML("beforeend",`<p>${p.power?.fumble?"Fumble · +50 XP":`<b>${p.chain.pending?"Running":"Final"} total: ${safe(half?Math.ceil(p.power.firstTotal/2):p.power.total)}</b>`}</p><details><summary>Power modifiers &amp; critical threshold ${safe(p.chain.critThreshold)}</summary>${[...(card.powerParts??[]),...(card.criticalParts??[])].map(p=>`<div>${safe(p.label)}: ${safe(p.value)}</div>`).join("")}</details>`);
+          }
+          line.querySelector("[data-tech-power],.sw25-chain-next")?.addEventListener("click",()=>resolveTechniquePower(message,p.chain?.rolls?.length??0,techniqueTargetKey(target)));box.append(line);
+        }
+        if(!techniquePowerComplete(card,list))return;
+      }else if(r.powerResult&&(!card.power||card.chain)){
+        if(!card.chain&&can)box.insertAdjacentHTML("beforeend",'<button type="button" data-tech-power>Roll Power (legacy shared)</button>');
+        if(card.chain){
+          box.insertAdjacentHTML("beforeend",powerChainHTML(card.chain,{button:can}));
+          if(card.power?.fumble){box.insertAdjacentHTML("beforeend","<small>Power roll fumble · +50 XP. No successful effect.</small>");return;}
+        }
+        box.querySelector("[data-tech-power],.sw25-chain-next")?.addEventListener("click",()=>resolveTechniquePower(message,card.chain?.rolls?.length??0));
+        if(!card.chain||card.chain.pending)return;
+      }
+      if(!can)return;
+      const hasInstant=Object.values(r.instant??{}).some(v=>typeof v==="number"&&v>0), eligible=(r.changes?.length||r.duration?.sustained||r.duration?.condition||r.duration?.rounds||r.duration?.seconds||hasInstant||r.powerResult||r.pendingEdge||r.pendingTactics);
       if(eligible){
-        box.insertAdjacentHTML("beforeend",`<div class="sw-tech-pending"><strong>Not yet applied</strong><small>Select eligible target tokens; review resistance before applying.</small></div><button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to Targets"}</button>`);
+        const ready=!requiresTargets||techniqueTargets(message,card,actor)!=null;
+        box.insertAdjacentHTML("beforeend",`<div class="sw-tech-pending"><strong>Not yet applied</strong><small>${requiresTargets?"Complete the selected targets’ resistance decisions.":"Select eligible target tokens and confirm application."}</small></div>${ready?`<button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to Targets"}</button>`:""}`);
         box.querySelector("[data-tech-apply]")?.addEventListener("click",()=>requestApply(message));
       }else box.insertAdjacentHTML("beforeend","<small>No structured numerical effect. Resolve the remaining details manually.</small>");
     }
@@ -199,15 +259,52 @@ function chooseOptions(box,item) {
   if(needs&&!confirmed&&!o.override){alert(`Confirm ${cl?.name??"technique"} prerequisites and timing.`);return null;}
   return o;
 }
-async function makePowerRoll(actor,item,rolls) {
+function techniqueCast(r){
+  if(r.check)return {...r.check,automatic:false};
+  return {total:0,automatic:true};
+}
+function techniquePt(actor,item){
   const meta=T.descriptionFor(item),s=item.system??{},tag=meta.powerResult;
   if(!tag)return null;
   const rate=Number(s.power?.table?s.power.rate:meta.powerRate??s.power?.rate??s.power);
-  if(!Number.isFinite(rate)||rate<0||rate>100)throw Error("Power rate is not valid; resolve power manually.");
-  const row=referenceRow(rate,game.sw25?.referencePowerTable??{});
-  const crit=tag==="hp"||tag==="mp"?13:Number(meta.critical??s.powerCrit??s.cvalue)||10;
-  const result=await rollSpellDamage({power:s.power?.table? s.power:{rate},crit,magicPower:item.type==="magicalsong"?T.bardicPower(actor,item):n(s.powerbase),fallbackRow:row.row},async()=>{const r=await new Roll("2d6").evaluate();rolls.push(r);return r.total;});
-  if(result.powerSource==="reference")result.powerSource=row.source;return result;
+  if(!Number.isInteger(rate)||rate<0||rate>100)throw Error("Power rate is not valid; resolve power manually.");
+  const pt=Array.isArray(s.powertable)?[...s.powertable]:Array(21).fill(0);pt[0]=rate;
+  const delta=Number.isFinite(Number(s.totalcvalue))&&Number.isFinite(Number(s.cvalue))?Number(s.totalcvalue)-Number(s.cvalue):0;
+  pt[1]=tag==="hp"||tag==="mp"?13:(Number(meta.critical??s.powerCrit??s.cvalue)||10)+delta;
+  for(let i=0;i<10;i++)pt[3+i]=s.power?.table?.[i]??s["pt"+(i+3)]??null;
+  pt[13]=item.type==="magicalsong"?T.bardicPower(actor,item):n(s.powerbase);
+  return pt;
+}
+export async function resolveTechniquePower(message,expectedStep=null,targetKey=null){
+  let c=cards(message);const d=c&&await docs(c);c=cards(message);
+  if(!c||c.stage!=="resolved"||!d||!cardCanEdit(message,d.actor)||c.result?.failed||!c.result?.powerResult||states.has(message.id))return;
+  const individual=c.damageMode==="individual", list=individual?techniqueTargets(message,c,d.actor):null;
+  const target=individual?list?.find(t=>techniqueTargetKey(t)===targetKey&&t.outcome!=="skip"):null;
+  if(individual&&!target)return alert("Lock eligible recipients and resolve resistance first.");
+  const prior=techniquePowerFor(c,target),half=target?.outcome==="half";
+  if(prior.chain&&!prior.chain.pending||expectedStep!=null&&expectedStep!==(prior.chain?.rolls?.length??0))return;
+  states.add(message.id);
+  try{
+    await setCard(message,{...c,stage:"rolling-power"});
+    const pt=[...(c.powerPt??techniquePt(d.actor,d.item))];
+    if(half)pt[1]=Math.max(13,pt[1]);
+    const {startPowerChain,continuePowerChain}=await import("../helpers/powerroll.mjs");
+    const {chain,roll,result}=prior.chain?await continuePowerChain(prior.chain):await startPowerChain("2d6",pt);
+    const power={total:result.powerResult,firstTotal:result.firstTotal,rolls:result.powerRolls.map(r=>r.total),fumble:!!result.fumble,rate:result.power,table:result.rawPowerResult,powerRow:result.powerRolls.at(-1)?.row,powerSource:result.powerRolls.at(-1)?.source};
+    const out=individual?{...c,powerByTarget:{...c.powerByTarget,[techniqueTargetKey(target)]:{chain,power}},stage:"resolved"}:{...c,chain,power,stage:"resolved",result:techniqueResultWithPower(c.result,power)};
+    await setCard(message,out);
+    await ChatMessage.create({speaker:speaker(d.actor),content:`<div class="sw25 sw-tech-roll"><b>${safe(d.item.name)}${target?` · ${safe(target.name)}`:""}: Power roll ${chain.rolls.length}${chain.pending?" · CRITICAL!":""}</b><br>Table value ${safe(result.powerRolls.at(-1)?.value)} · Running total ${safe(half?Math.ceil(power.firstTotal/2):power.total)}</div>`,rolls:[roll],sound:globalThis.CONFIG?.sounds?.dice??"sounds/dice.wav",whisper:Array.from(message.whisper??[]).map(u=>u.id??u)});
+  }catch(e){await setCard(message,{...c,stage:"error",error:"Power roll interrupted: "+e.message}).catch(()=>{});alert("Technique power roll interrupted. Review the result.");}
+  finally{states.delete(message.id);}
+}
+function techniqueResultWithPower(r,power){
+  if(!power)return r;
+  const result={...r,instant:{...r.instant}};
+  if(power.fumble)result.failed=true;
+  else if(r.powerResult==="hp")result.instant.hp=Math.max(0,n(power.total));
+  else if(r.powerResult==="mp")result.instant.mp=Math.max(0,n(power.total));
+  else if(r.powerResult==="magicDamage"){result.instant.magicDamage=Math.max(0,n(power.total));result.instant.firstMagicDamage=Math.max(0,n(power.firstTotal));}
+  return result;
 }
 export async function resolveCard(message) {
   const c=cards(message);if(!c||c.stage!=="posted"||states.has(message.id))return;
@@ -230,19 +327,13 @@ export async function resolveCard(message) {
     if(!pre.ok)return alert(pre.reason);
     await setCard(message,{...c,version:2,options,stage:"resolving"});
     const rolls=[];let check=null,hpRoll=null,power=null;
-    if(checkDef?.fixed!=null){check={name:checkDef.name,total:checkDef.fixed,natural:null,failed:false};}
-    else if(checkDef){const r=await new Roll(checkDef.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.total??null;check={name:checkDef.name,total:r.total,natural:dice,failed:dice===2};}
+    if(checkDef?.fixed!=null){check={name:checkDef.name,total:checkDef.fixed,natural:null,failed:false,fixed:true};}
+    else if(checkDef){const r=await new Roll(checkDef.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.total??null;check={name:checkDef.name,total:r.total,natural:dice,dice:r.dice?.[0]?.results?.filter(x=>x.active!==false).map(x=>x.result)??[],parts:checkPartsFor(actor,item,checkDef.base),failed:dice===2};}
     if(cost&&!checkDef?.hpFromCheck){const r=await new Roll(cost.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.results??[];hpRoll=dice.length>=2&&dice.every(x=>x.result===1)?0:r.total;}
     // Never spend if cost check fails, or if item changed since card creation.
     const plan=T.resolutionPlan({actor,item,options,check,hpRoll,worldTime:now(),combat:combatData(combatOf())});
     if(!plan.ok){await setCard(message,c);return alert(plan.reason);}
-    if(!plan.result.failed)power=await makePowerRoll(actor,item,rolls);
-    if(power){
-      if(power.fumble)plan.result.failed=true;
-      else if(plan.result.powerResult==="hp")plan.result.instant.hp=Math.max(0,n(power.total));
-      else if(plan.result.powerResult==="mp")plan.result.instant.mp=Math.max(0,n(power.total));
-      else if(plan.result.powerResult==="magicDamage")plan.result.instant.magicDamage=Math.max(0,n(power.total));
-    }
+    const powerPt=!plan.result.failed&&plan.result.powerResult?techniquePt(actor,item):null;
     // State update before changing resources: repeated Resolve is blocked. A partial write error is
     // terminal for this card and explicitly asks GM to reconcile rather than silently paying twice.
     if(Object.keys(plan.patch).length)await actor.update(plan.patch);
@@ -251,7 +342,7 @@ export async function resolveCard(message) {
     if(item.type==="magicalsong") {await stopSustained(actor);if(plan.state.sustained)plan.state.sustained.cardId=message.id;}
     if(item.type==="phasearea")plan.result.targetMax=1;
     await actor.setFlag(SYS,"techniqueState",plan.state);
-    const out={...c,version:2,options,stage:item.type==="phasearea"?"registered":"resolved",result:plan.result,lines:plan.lines,warnings:plan.warnings,power:power?{total:power.total,table:power.table,rolls:power.rolls,fumble:power.fumble,rate:power.rate,powerRow:power.powerRow,powerSource:power.powerSource}:null};
+    const out={...c,version:2,options,stage:item.type==="phasearea"?"registered":"resolved",result:plan.result,lines:plan.lines,warnings:plan.warnings,powerPt,powerParts:powerPt?checkPartsFor(actor,item,powerPt[13],{power:true}):[],criticalParts:powerPt?criticalPartsFor(actor,item,powerPt[1],["hp","mp"].includes(plan.result.powerResult)):[],power:null,chain:null,damageMode:"individual",powerByTarget:{}};
     await setCard(message,out);
     if(rolls.length){
       // Use existing native dice presentation; results are attached to a separate roll message.
@@ -271,7 +362,7 @@ function targetCandidates(actor,r) {
 async function selectApplication(candidates,r) {
   if(!candidates.length)return null;
   const max=r.targetMax??null;
-  const mode=r.resistance??"";
+  const mode=resistanceMode(r.resistance).kind;
   if(max&&candidates.length>max)return alert(`Maximum ${max} eligible target(s).`),null;
   const details=candidates.map((t,i)=>{
     const a=t.actor,p=a.system?.sbView?.parts??[], choose=p.length>1;
@@ -285,12 +376,16 @@ export async function requestApply(message) {
   const c=cards(message);if(!c||c.stage!=="resolved"||states.has(message.id))return;
   const d=await docs(c);if(!d||!cardCanEdit(message,d.actor))return;
   if(c.result?.failed||!c.result?.allowEffect)return;
-  const list=targetCandidates(d.actor,c.result).filter(t=>!(d.item.type==="tactics"&&d.item.system?.type==="drum"&&c.result.target!=="self"&&t.actor.uuid===d.actor.uuid));
+  const list=(c.targets?.length?[]:targetCandidates(d.actor,c.result)).filter(t=>!(d.item.type==="tactics"&&d.item.system?.type==="drum"&&c.result.target!=="self"&&t.actor.uuid===d.actor.uuid));
   const r={...c.result,targetMax:d.item.type==="alchemytech"?1:c.result.targetMax};
-  const picks=await selectApplication(list,r);
+  if(r.powerResult&&!techniquePowerComplete(c,techniqueTargets(message,c,d.actor)))return alert("Resolve each affected target Power roll first.");
+  const locked=techniqueLocked(c);
+  const chosen=locked?techniqueTargets(message,c,d.actor):list;
+  if(locked&&(!chosen?.length||chosen.some(t=>!t.actor||!t.outcome)))return alert("Lock targets and resolve their resistance first.");
+  const picks=locked?chosen.map(({tokenId,part,outcome})=>({tokenId,part,outcome})):await selectApplication(chosen,r);
   if(!picks?.length)return;
-  if(picks.every(p=>p.outcome==="skip"))return alert("No eligible target selected; effects remain unapplied.");
-  if(list.some(x=>!owner(x.actor))){
+  if(picks.every(p=>p.outcome==="skip")&&!locked)return alert("No eligible target selected; effects remain unapplied.");
+  if(chosen.some(x=>!owner(x.actor))){
     if(!game.users?.activeGM)return alert("No GM connected. Select your own tokens or ask the GM to apply the card.");
     states.add(message.id);
     try{
@@ -304,7 +399,7 @@ async function applyOne(actor,item,r,p,cardId,combat){
   const a=p.actor,part=p.part;
       // All numeric data comes from the resolved card; unsupported conditional values are text review.
       const hasDuration=!!r.duration&&(r.duration.rounds||r.duration.seconds||r.duration.sustained||r.duration.condition);
-      if(!r.noEffect&&hasDuration&&(r.changes?.length||r.manual||r.duration.sustained||r.duration.condition)){
+      if(p.outcome!=="half"&&!r.noEffect&&hasDuration&&(r.changes?.length||r.manual||r.duration.sustained||r.duration.condition)){
         const eff=techniqueEffectData({actor,item,result:r,part,combat,worldTime:now(),cardId,outcome:p.outcome,targetType:a.type,ringEnabled:game.modules?.get("status-effects-rings")?.active===true,ringColor:actor.flags?.[SYS]?.techniqueStyle?.colors?.[item.type]});
         const replacements=replacementEffects(a.effects,eff);
         if(replacements.length){
@@ -316,7 +411,7 @@ async function applyOne(actor,item,r,p,cardId,combat){
       const maxMP=a.type==="character"?n(a.system.mp?.max):n(a.system.sbView?.parts?.[part??0]?.mp);
       const mp=Math.min(n(i.mp),i.mpCapFraction?Math.floor(maxMP*i.mpCapFraction):Infinity);
       const amount=n(i.damage)+n(i.magicDamage);
-      const adjusted=p.outcome==="half"?Math.ceil(amount/2):amount;
+      const adjusted=p.outcome==="half"?Math.ceil((i.firstMagicDamage??amount)/2):amount;
       const damage=i.magicDamage?magicDamageTaken(adjusted,a.system.sbView?.weakPoint,a.system.sbView?.weaknessRevealed):adjusted;
       const hits=[];
       if(i.hp)hits.push({part,amount:n(i.hp),heal:true});
@@ -340,28 +435,38 @@ export async function applyCard(message,picks,{remote=false,userId=null}={}) {
     if(!requester.isGM&&!d.actor.testUserPermission(requester,"OWNER"))return;
   }
   const {actor,item}=d,r=c.result, max=Math.min(item.type==="alchemytech"?1:r.targetMax??50,50);
+  if(r.powerResult&&!techniquePowerComplete(c,techniqueTargets(message,c,d.actor)))return alert("Power roll not resolved.");
+  const res=resistanceMode(r.resistance),locked=techniqueLocked(c);
+  if(locked){
+    if(c.sceneId!==(canvas.scene?.id??null)||!c.targets?.length)return alert("Requested scene or targets unavailable.");
+    const recorded=c.targets.map(t=>({tokenId:t.tokenId,part:t.part,outcome:outcomeForTarget(message,c,t,r.resistance,techniqueCast(r))}));
+    if(recorded.some(t=>!t.outcome||t.outcome==="manual")||recorded.length!==picks?.length||recorded.some(t=>!picks.some(p=>p.tokenId===t.tokenId&&p.part===t.part&&p.outcome===t.outcome)))return alert("Resistance outcomes changed or are incomplete.");
+    picks=recorded;
+  }
   if(!Array.isArray(picks)||picks.length>max)return alert("Invalid target count.");
   const chosen=[], seen=new Set();
   for(const p of picks) {
     if(!["full","half","temporary","skip"].includes(p?.outcome))continue;
-    if(p.outcome==="half"&&r.resistance!=="halving"||p.outcome==="temporary"&&r.resistance!=="shortening")return alert("Invalid resistance outcome for this technique.");
-    const a=r.target==="self"?actor:canvas.tokens.get(p.tokenId)?.actor;
+    if(p.outcome==="half"&&res.kind!=="halving"||p.outcome==="temporary"&&res.kind!=="shortening")return alert("Invalid resistance outcome for this technique.");
+    const a=r.target==="self"?actor:locked?tokenForTarget(c,c.targets.find(t=>t.tokenId===p.tokenId&&t.part===p.part))?.actor:canvas.tokens.get(p.tokenId)?.actor;
     if(!a||!owner(a))return alert("A target cannot be resolved or edited.");
     if(item.type==="tactics"&&item.system?.type==="drum"&&r.target!=="self"&&a.uuid===actor.uuid)continue;
-    const key=a.uuid??a.id; if(seen.has(key))continue;seen.add(key);
+    const key=(a.uuid??a.id)+":"+(p.part??"actor"); if(seen.has(key))continue;seen.add(key);
     if(p.outcome==="skip")continue;
     const parts=a.system?.sbView?.parts??[];
     if(parts.length>1&&(!Number.isInteger(p.part)||!parts[p.part]))return alert("Choose a valid target part first.");
-    chosen.push({actor:a,part:parts.length>1?p.part:parts.length===1?0:null,outcome:p.outcome});
+    chosen.push({actor:a,tokenId:p.tokenId,rawPart:p.part,part:parts.length>1?p.part:parts.length===1?0:null,outcome:p.outcome});
   }
-  if(!chosen.length)return alert("No eligible target selected; effects remain unapplied.");
+  if(!chosen.length&&!locked)return alert("No eligible target selected; effects remain unapplied.");
   states.add(message.id);
   const names=[];
   try{
     if(cards(message)?.stage!=="resolved")return;
     await setCard(message,{...c,stage:"applying"});
     for(const p of chosen){
-      await applyOne(actor,item,r,p,message.id,combatData(combatOf()));
+      const per=c.damageMode==="individual"&&r.powerResult?techniquePowerFor(c,{tokenId:p.tokenId,part:p.rawPart}).power:null;
+      if(per?.fumble)continue;
+      await applyOne(actor,item,techniqueResultWithPower(r,per),p,message.id,combatData(combatOf()));
       names.push(p.actor.name+(p.part!=null&&p.actor.system?.sbView?.parts?.length>1?` (${p.actor.system.sbView.parts[p.part]?.name})`:""));
     }
     if(names.length&&r.pendingEdge){const plan=T.resourcePlan(actor.items,[{selector:T.edgeSelector(),delta:r.pendingEdge}]);await resources(actor,plan);if(plan.lines.length)await postLog(actor,plan.lines.join("; "),message);}
@@ -536,6 +641,7 @@ function hookSheet(app,html) {
       area.querySelector(".sw-tech-reference").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();postTechnique(actor,item,{reference:true});});
       area.querySelector(".sw-tech-expand")?.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget,on=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(on));b.textContent=on?"▴":"▾";desc.style.display=on?"block":"none";});
     }
+    arrangeTechniqueRow(li,item,actor,!!actor.isOwner && !!actor.system?.isEdit);
   }
   for(const el of classes.querySelectorAll(".item-create[data-type]")) {
     const type=el.dataset.type,ol=el.closest(".items-list");if(T.TECHNIQUE_TYPES.includes(type)&&ol)attachBanner(actor,type,ol);

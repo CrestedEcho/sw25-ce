@@ -14,23 +14,23 @@
             <a class="sw25-spell-name" data-tooltip="Click: show this spell in chat (no MP is spent)">{{../item.name}}</a>
             {{#if row.hasStatus}}<i class="fa-solid fa-biohazard sw25-sr-status" data-tooltip="This spell can add a status effect"></i>{{/if}}
           </div>
-          <div class="sw25-sr-sub">{{row.sub}} {{#if row.hasPower}}{{{sw25SpellPowerButton ../item.system.power ../item.system.powertable}}}{{/if}}</div>
+          <div class="sw25-sr-sub">{{row.shortSub}} {{#if row.hasPower}}{{{sw25SpellPowerButton ../item.system.power ../item.system.powertable}}}{{/if}}</div>
         </div>
-        <div class="sw25-sr-cell sw25-sr-mp" data-tooltip="MP cost (before metamagic){{#if ../item.system.hpcost}} · HP {{../item.system.hpcost}}{{/if}}">{{row.mp}}{{#if ../item.system.hpcost}}<small> +HP{{../item.system.hpcost}}</small>{{/if}}</div>
-        <div class="sw25-sr-cell sidebar-hidden" data-tooltip="Target">{{row.target}}</div>
-        <div class="sw25-sr-cell sidebar-hidden" data-tooltip="Range">{{row.range}}</div>
-        <div class="sw25-sr-cell sidebar-hidden" data-tooltip="Duration">{{row.duration}}</div>
+        <div class="sw25-sr-cell sw25-sr-mp" data-label="MP" data-tooltip="MP cost (before metamagic){{#if ../item.system.hpcost}} · HP {{../item.system.hpcost}}{{/if}}">{{row.mp}}{{#if ../item.system.hpcost}}<small> +HP{{../item.system.hpcost}}</small>{{/if}}</div>
+        <div class="sw25-sr-cell sw25-sr-timing" data-label="Timing" data-tooltip="{{row.timingTip}}">{{row.timing}}{{#if row.checkHint}}<small class="sw-timing-hint">{{row.checkHint}}</small>{{/if}}</div>
+        <div class="sw25-sr-cell sw25-sr-resist" data-label="Resistance" data-tooltip="Resistance">{{row.resist}}</div>
+        <div class="sw25-sr-cell sidebar-hidden" data-label="Target" data-tooltip="Target">{{row.target}}</div>
+        <div class="sw25-sr-cell sidebar-hidden" data-label="Range" data-tooltip="Range">{{row.range}}</div>
+        <div class="sw25-sr-cell sidebar-hidden" data-label="Duration" data-tooltip="Duration">{{row.duration}}</div>
         <div class="sw25-sr-actions">
           {{#if row.hasMacro}}<a class="execitemmacro sw25-sr-xbtn sw25-sr-macro" data-tooltip="Run this spell's item macro"><i class="fa-solid fa-code"></i></a>{{/if}}
           {{#if row.hasEffects}}<a class="applyeffect sw25-sr-xbtn sw25-sr-effect" data-tooltip="Apply this spell's effects to your targets (to you if it is a self-buff)"><i class="fa-solid fa-hand-sparkles"></i></a>{{/if}}
-          <button type="button" class="sw25-spell-cast sw25-sr-cast" data-tooltip="Open the cast window: choose metamagic and how to pay, then roll">Cast</button>
+          <button type="button" class="sw25-spell-cast sw25-sr-cast" data-tooltip="Open the cast window: choose metamagic and how to pay, then post the casting card">Cast</button>
           <a class="sw25-spell-more" data-tooltip="Show the description here"><i class="fa-solid fa-chevron-down"></i></a>
-          {{#if ../isOwner}}
+          {{#if ../isOwner}}{{#if @root.system.isEdit}}
           <a class='item-control item-edit' data-tooltip='{{localize "DOCUMENT.Update" type=(localize "TYPES.Item.spell")}}'><i class='fas fa-edit'></i></a>
           <a class='item-control item-delete' data-tooltip='{{localize "DOCUMENT.Delete" type=(localize "TYPES.Item.spell")}}'><i class='fas fa-trash'></i></a>
-          {{else}}
-          <a class='item-control item-edit' data-tooltip='{{localize "DOCUMENT.Update" type=(localize "TYPES.Item.spell")}}'><i class='fa-solid fa-eye'></i></a>
-          {{/if}}
+          {{/if}}{{/if}}
         </div>
       </div>
       <div class="spell-description sw25-sr-desc" style="display:none">{{{../item.system.description}}}</div>

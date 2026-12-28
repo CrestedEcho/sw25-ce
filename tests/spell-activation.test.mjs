@@ -15,7 +15,7 @@ test("imported Targeting Sight is automatic Minor, not rolled despite native fal
  const w=castWindowHTML({info:spellInfo(it)});assert.match(w,/Minor Action · No check \(SV 0\)/);assert.match(w,/Major Action · Casting check/);
  const h=castCardHTML(spellInfo(it),{cast:r.cast,mode:selectedSpellActivation(a)}).html;
  assert.match(h,/Automatic activation/);assert.doesNotMatch(h,/Casting roll/);assert.match(h,/Resolve the listed effect manually/);
- assert.match(rowData(it).sub,/Minor Action/); assert.equal(compactItemRow(it).timing,"Minor Action");
+ assert.match(rowData(it).sub,/Minor Action/); assert.equal(compactItemRow(it).timing,"Minor / Major");
 });
 test("Major spells roll even if usedice is false; explicit homebrew overrides",async()=>{
  const a=spellActivation(make("1 Major Action"));assert.equal(a.modes[0].check,true);
@@ -44,5 +44,5 @@ test("Magitech ammunition has no immediate injury or status application, but kee
 test("feat timing labels derive only known types; unknown homebrew asks for review",()=>{
  assert.equal(nativeActivationLabel({type:"combatability",system:{type:"allways"}}),"Passive");
  assert.equal(nativeActivationLabel({type:"combatability",system:{type:"declaration",prep:true}}),"Combat Preparation / Declared");
- assert.equal(nativeActivationLabel({type:"raceability",system:{}}),"Review timing");
+ assert.equal(nativeActivationLabel({type:"raceability",system:{}}),"Timing unspecified");
 });

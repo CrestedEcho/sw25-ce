@@ -103,7 +103,7 @@ export const MODIFIER_KEYS = {
   "system.effect.allsk":"Skill checks", "system.effect.allsc":"Skill checks", "system.effect.allac":"Action checks",
   "system.attributes.move.efmovemod":"Movement", "system.hp.efhpmod":"Maximum HP",
   "system.mp.efmpmod":"Maximum MP", "system.effect.efcvalue":"Critical value",
-  "system.effect.efspellcvalue":"Spell critical value", "system.effect.allmgp":"Magic Power", "system.attributes.efmckall":"Spellcasting checks",
+  "system.effect.efspellcvalue":"Spell critical value", "system.cr":"Critical Ray (first physical Power roll)", "system.effect.allmgp":"Magic Power", "system.attributes.efmckall":"Spellcasting checks",
   ...Object.fromEntries(["dex","agi","str","vit","int","mnd"].flatMap(k=>[[`system.abilities.${k}.efvaluemodify`,`${k.toUpperCase()} score`],[`system.abilities.${k}.efmodify`,`${k.toUpperCase()} modifier`]])),
 };
 export function validChanges(changes) {
@@ -112,7 +112,12 @@ export function validChanges(changes) {
 }
 export function descriptionFor(item) {
   const s=item?.system??{}, explicit=item?.flags?.[SYS]?.technique, canonical=item?.flags?.[SYS]?.slug;
-  const m=explicit??(canonical?TECHNIQUE_REGISTRY[item.type+":"+canonical]:null)??{};
+  const registered=canonical?TECHNIQUE_REGISTRY[item.type+":"+canonical]:null;
+  // Old embedded canonical Critical Ray documents predate verified rank data.
+  // Augment that exact legacy registry entry without changing authored homebrew.
+  const m=canonical==="critical-ray"&&item.type==="alchemytech"&&explicit?.version===1&&!explicit.rankChanges&&explicit.manual==="Apply the rank-based bonus to the qualifying physical weapon power-table roll and consume when appropriate."
+    ? {...explicit,rankChanges:registered.rankChanges,manual:registered.manual}
+    : explicit??registered??{};
   const hasMetadata=m.version===1, type=item.type, slug=slugOf(item);
   const fallback = !!canonical && !hasMetadata && ({
     "beetleskin":{target:"self",duration:{rounds:3},changes:[{key:"system.attributes.efppmod",value:2}]},
@@ -194,8 +199,11 @@ export function techniqueCheck(item,options={},actor=null) {
   const minorNeedle=dispel&&options.action==="minor";
   if(minorNeedle&&rank==="s")return {fixed:2,name:"Evocation (fixed success value)"};
   if(item.type==="magicalsong" || (item.type==="alchemytech"&&(options.action==="major"||minorNeedle&&rank==="ss")) || (item.type==="essenceweave"&&s.usedice&&known(s.checkskill))) {
-    if(!known(s.checkskill))return null;
-    const base=n(s.checkbase)+(dispel&&options.action==="major"?(rank==="ss"?4:rank==="s"?2:0):0);
+    if(!known(s.checkskill)&&item.type!=="magicalsong")return null;
+    const fallbackBard=item.type==="magicalsong"&&!known(s.checkskill);
+    const bd=Array.from(actor?.items??[]).find(i=>i.type==="skill"&&String(i.name).toLowerCase()==="bard");
+    const derived=fallbackBard?techniqueClassLevel(actor?.items,"Bard")+abilityMod(actor?.system??{},"mnd",bd?.system?.dedicated?2:0)+n(s.checkmod)+n(actor?.system?.attributes?.efmsckmod):n(s.checkbase);
+    const base=derived+(dispel&&options.action==="major"?(rank==="ss"?4:rank==="s"?2:0):0);
     const formula=known(s.checkformula)?s.checkformula:"2d6";
     return {formula:`${formula} ${base<0?"-":"+"} ${Math.abs(base)}`,base,name:item.type==="magicalsong"?"Performance":item.type==="alchemytech"?"Evocation":"Technique check"};
   }
@@ -239,19 +247,22 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
   }
   if(hp>0) { patch["system.hp.value"]=n(sys.hp?.value)-hp; lines.push(`HP: ${n(sys.hp?.value)} → ${patch["system.hp.value"]}`); if(patch["system.hp.value"]<=0) warnings.push("HP at or below zero. Adjudicate unconsciousness/death check."); }
   const failed=!!check?.failed;
-  let sustained=null,rank=null,qi=0,step=state.tactics,pendingEdge=0;
+  let sustained=null,rank=null,qi=0,step=state.tactics,pendingEdge=0,songCondition=true;
   if(type==="magicalsong") {
     for(const {key} of RHYTHM){
       const selector=rhythmSelector(key),have=resourceValue(items,selector);
-      if(have<whole(s[key+"cond"])) return fail(`Requires ${whole(s[key+"cond"])} ${resourceLabel(selector)} before playing.`);
+      if(have<whole(s[key+"cond"])){
+        if(s.type!=="song")return fail(`Requires ${whole(s[key+"cond"])} ${resourceLabel(selector)} first.`);
+        songCondition=false;warnings.push(`Insufficient ${resourceLabel(selector)} for the effect. Song still generates Rhythm on a successful performance.`);
+      }
       if(s.type==="final") move(selector,-whole(s[key+"cost"]));
       else if(s.type==="song"&&!failed) {
         const threshold=whole(s.singpoint);
-        move(selector,whole(s[key+"get"])+(threshold>0&&n(check?.total)>=threshold?whole(s[key+"add"]):0));
+        move(selector,whole(s[key+"get"])+(threshold>0&&(check?.natural===12||n(check?.total)>=threshold)?whole(s[key+"add"]):0));
       }
     }
     if(s.type==="song"&&!failed) sustained={slug:meta.slug,itemId:item.id??item._id,turn:turnKey(combat??{}),round:roundKey(combat??{})};
-    if(!failed&&s.type==="song"&&whole(s.singpoint)>0) lines.push(n(check?.total)>=whole(s.singpoint)?"Flourish threshold reached.":"Flourish threshold not reached.");
+    if(!failed&&s.type==="song"&&whole(s.singpoint)>0) lines.push((check?.natural===12||n(check?.total)>=whole(s.singpoint))?"Flourish threshold reached.":"Flourish threshold not reached.");
     if(s.type==="song"||s.type==="final") { state.sustained=sustained; state.lastBardAction={type:s.type,playing:s.type==="song",turn:turnKey(combat??{})}; }
   }
   if(type==="alchemytech") {
@@ -314,7 +325,7 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
   const damage=whole(instant.damage)+whole(instant.damagePerQi)*qi;
   const result={failed,rank,qi,changes:failed?[]:changes,instant:failed?{}:{hp:hpHeal,mp:mpHeal,mpDrain,damage,mpCapFraction:Number(instant.mpCapFraction)||null},
     duration:meta.duration,target:meta.target,targetMax:whole(meta.targetMax)||null,manual:meta.manual,condition:meta.duration?.condition??null,
-    resistance:typeof s.resist==="string"&&s.resist?s.resist:s.resistinfo?.result??"",allowEffect:!failed&&!!meta.hasMetadata,check,action:options.action??null,stackGroup:meta.stackGroup??meta.slug,powerResult:meta.powerResult??null,pendingEdge,pendingTactics:type==="tactics"&&s.type==="drum"?state.pendingTactics:null,noEffect:!!(rank&&meta.rankChanges?.[rank]&&changes.length===0&&!meta.rankInstant?.[rank]&&!meta.instant)};
+    resistance:typeof s.resist==="string"&&s.resist?s.resist:s.resistinfo?.result??"",allowEffect:!failed&&songCondition&&!!meta.hasMetadata,check,action:options.action??null,stackGroup:meta.stackGroup??meta.slug,powerResult:meta.powerResult??null,pendingEdge,pendingTactics:type==="tactics"&&s.type==="drum"?state.pendingTactics:null,noEffect:!!(rank&&meta.rankChanges?.[rank]&&changes.length===0&&!meta.rankInstant?.[rank]&&!meta.instant)};
   if(type==="alchemytech"&&item.flags?.[SYS]?.slug==="dispel-needle"&&options.action==="minor"&&rank==="a"){
     result.allowEffect=false;result.noEffect=true;warnings.push("A-rank Minor Dispel Needle cannot remove an effect (Epic Treasury pp. 178–179).");
   }

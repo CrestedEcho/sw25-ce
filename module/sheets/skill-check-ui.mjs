@@ -1,5 +1,6 @@
 /* sw25-ce: Skill Checks section + Initiative button (Foundry glue). Pure logic: module/rules/skill-checks.mjs. */
 import * as SK from "../rules/skill-checks.mjs";
+import { additiveRollSources } from "../rules/roll-sources.mjs";
 import { SKILL_CHECK_CATALOG } from "../data/skill-check-catalog.mjs";
 import { classSkillsOf, bestClass } from "../rules/class-pick.mjs";
 import { revealWeakness } from "../documents/item.mjs";
@@ -25,7 +26,7 @@ export function actorClasses(actor) {
 
 function effectMods(actor) {
   const e = actor.system?.effect ?? {};
-  return { allck: e.allck, allsc: e.allsc, package: e.package ?? {}, byName: e.checkinputmod ?? {}, mknow: e.mknow };
+  return { allck: e.allck, allsc: e.allsc, package: e.package ?? {}, byName: e.checkinputmod ?? {}, mknow: e.mknow, sources:additiveRollSources(actor) };
 }
 
 export function skillCheckModel(actor) {

@@ -1,0 +1,145 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {registerHooks} from "node:module";
+import {resistanceMode,resistanceOutcome,linkedResistance} from "../module/rules/resistance-flow.mjs";
+import {checkPartsFor,resistanceCheck} from "../module/rules/roll-breakdown.mjs";
+import {changeFateAvailable,hasChangeFate,markChangeFateUsed} from "../module/rules/change-fate.mjs";
+import * as T from "../module/rules/techniques.mjs";
+const SYS="sw25-ce";
+class Col extends Map { [Symbol.iterator](){return this.values();} get contents(){return [...this.values()];} find(fn){return this.contents.find(fn);} filter(fn){return this.contents.filter(fn);} }
+const set=(target,path,value)=>{const keys=path.split(".");let cur=target;for(const k of keys.slice(0,-1))cur=cur[k]??={};cur[keys.at(-1)]=value;};
+const patch=(target,changes)=>{for(const[k,v]of Object.entries(changes))set(target,k,v);};
+const roll=(natural,total)=>({natural,total});
+test("RAW resistance modes: tie resists, optional choice has no check, automatic SV 0",()=>{
+  const n=resistanceMode("Negates"),h=resistanceMode("Half"),o=resistanceMode("Optional");
+  assert.equal(resistanceMode("N/A").required,false);assert.equal(resistanceMode("Can't").required,false);
+  assert.deepEqual(resistanceMode("Fortitude/Half"),{kind:"halving",check:"Fortitude",required:true,optional:false,manual:false});
+  assert.equal(resistanceOutcome(n,roll(7,15),{choice:"resist",roll:roll(8,15)}),"skip");
+  assert.equal(resistanceOutcome(h,roll(7,15),{choice:"resist",roll:roll(8,15)}),"half");
+  assert.equal(resistanceOutcome(h,roll(12,20),{choice:"resist",roll:roll(10,21)}),"full");
+  assert.equal(resistanceOutcome(n,roll(7,15),{choice:"resist",roll:roll(12,13)}),"skip");
+  assert.equal(resistanceOutcome(h,roll(7,15),{choice:"resist",roll:roll(2,100)}),"full");
+  assert.equal(resistanceOutcome(n,{automatic:true,total:0},{choice:"resist"}),"skip");
+  assert.equal(resistanceOutcome(o,roll(7,15),{choice:"refuse"}),"skip");
+  assert.equal(resistanceOutcome(o,roll(7,15),{choice:"accept"}),"full");
+  assert.equal(resistanceOutcome(h,roll(7,15),null),null);
+  assert.equal(resistanceOutcome(h,{fumble:true},null),"skip");
+});
+test("roll breakdown reconciles actual prepared base and names exact additive effect",()=>{
+ const cls={type:"skill",name:"Sorcerer",system:{skilllevel:5}},a={items:[cls],system:{_abilitiesPrepared:true,abilities:{int:{value:18}},attributes:{scmod:1,efscckmod:2},effect:{}},effects:[{name:"Arcane focus",system:{changes:[{key:"system.attributes.efscckmod",type:"add",value:2}]}}]},
+ i={type:"spell",system:{type:"sorcerer",checkskill:"Sorcerer",checkabi:"int",checkmod:1}};
+ const p=checkPartsFor(a,i,12);assert.equal(p.reduce((s,x)=>s+x.value,0),12);assert.ok(p.some(x=>x.label==="Arcane focus"&&x.value===2));
+ const check=resistanceCheck({system:{sbView:{parts:[{}],willpower:{fixed:15,value:8}}}},"Willpower");assert.equal(check.mod,8);
+});
+test("Bard natural 12 gains extra rhythm even below Flourish; conditional song still gains Rhythm",()=>{
+ const actor={type:"character",items:[],system:{mp:{value:10,max:10}},flags:{}};
+ const song={type:"magicalsong",name:"Morale",id:"s",flags:{[SYS]:{slug:"morale"}},system:{type:"song",upget:1,upadd:1,singpoint:17,upcond:2,checkskill:"Bard",checkbase:0}};
+ const p=T.resolutionPlan({actor,item:song,check:{natural:12,total:12},options:{},worldTime:0});
+ assert.equal(p.ok,true);assert.equal(p.result.allowEffect,false);assert.equal(p.resources.creates[0].system.quantity,2);
+ const fallback=T.techniqueCheck({type:"magicalsong",system:{}},{},{items:[{type:"skill",name:"Bard",system:{skilllevel:5}}],system:{abilities:{mnd:{value:18}},_abilitiesPrepared:true,attributes:{}}});assert.equal(fallback.base,8);
+});
+test("Change Fate daily tracker only appears for eligible actors and resets with day",async()=>{
+ const a={type:"character",isOwner:true,system:{race:"Human",attributes:{grace:true}},flags:{},async update(d){patch(this,d);}};
+ assert.equal(hasChangeFate(a),true);assert.equal(changeFateAvailable(a,0),true);
+ assert.equal(await markChangeFateUsed(a,23),true);assert.equal(await markChangeFateUsed(a,24),false);
+ assert.equal(changeFateAvailable(a,86400),true);
+ assert.equal(hasChangeFate({type:"character",system:{race:"Elf"}}),false);
+});
+test("Critical Ray rank modifiers augment old canonical embedded copies only",()=>{
+ const old={version:1,target:"selected",duration:{rounds:1},targetMax:1,manual:"Apply the rank-based bonus to the qualifying physical weapon power-table roll and consume when appropriate."};
+ const i={type:"alchemytech",name:"Critical Ray",flags:{[SYS]:{slug:"critical-ray",technique:old}},system:{}};
+ assert.deepEqual(T.descriptionFor(i).rankChanges.ss,[{key:"system.cr",value:6}]);
+ assert.equal(T.validChanges(T.descriptionFor(i).rankChanges.a)[0].value,2);
+ i.flags[SYS].technique={...old,manual:"custom homebrew"};assert.equal(T.descriptionFor(i).rankChanges,undefined);
+});
+const hook=registerHooks({resolve(specifier,context,next){
+ if(specifier.endsWith("/sw25.mjs")&&context.parentURL?.includes("/module/"))return {url:"data:text/javascript,export const rpt={};",shortCircuit:true};
+ return next(specifier,context);
+}});
+const {castSpellFlow,resolveCasting,rollSpellPower,applySpell,chooseSpellPowerMode}=await import("../module/rules/spell-flow.mjs");
+const {postTechnique,resolveCard,resolveTechniquePower,requestApply}=await import("../module/rules/technique-ui.mjs");
+function harness(item,rolls=[]){
+ let seq=0,rollCount=0;const messages=new Col(),effects=new Col(),notices=[];
+ const owner={id:"u",isGM:true},users=new Col([[owner.id,owner]]);users.activeGM=owner;
+ const actor={id:"a",uuid:"Actor.a",documentName:"Actor",name:"Caster",type:"character",isOwner:true,system:{race:"Human",mp:{value:20,max:20},hp:{value:20,max:20}},flags:{},items:new Col([[item.id,item]]),effects,testUserPermission:()=>true,
+   async update(d){patch(this,d);},async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);},async updateEmbeddedDocuments(_type,docs){for(const d of docs)patch(this.items.get(d._id),d);},async createEmbeddedDocuments(_type,docs){for(const d of docs)effects.set("e"+(++seq),d);}};
+ const target={id:"b",uuid:"Actor.b",documentName:"Actor",name:"Target",type:"character",isOwner:true,system:{hp:{value:30,max:30}},testUserPermission:()=>true,async update(d){patch(this,d);}};
+ const token={id:"t",actor:target},target2={...target,id:"b2",uuid:"Actor.b2",name:"Second",system:{hp:{value:30,max:30}}},token2={id:"t2",actor:target2},tokens=new Col([[token.id,token],[token2.id,token2]]);
+ globalThis.game={user:owner,users,messages,time:{worldTime:42},settings:{get:()=>"publicroll"},combat:null};
+ globalThis.canvas={scene:{id:"scene"},tokens:{get:id=>tokens.get(id),controlled:[],placeables:[]}};
+ globalThis.fromUuid=async uuid=>uuid===actor.uuid?actor:uuid===item.uuid?item:null;
+ globalThis.ui={notifications:{warn:s=>notices.push(s),info(){}},chat:{updateMessage(){}}};
+ globalThis.foundry={abstract:{Document:class{}},utils:{escapeHTML:String,deepClone:structuredClone},applications:{api:{DialogV2:{prompt:async cfg=>cfg.ok.callback(null,{form:{querySelector:k=>k==="[data-tech-confirm]"?{checked:true}:null,querySelectorAll:()=>[]}}),wait:async cfg=>cfg.buttons[0].callback(null,{form:{elements:{spendMP:{checked:true},activation:{value:item.system.castingTime==="Minor Action"?"minor":"major"}},querySelectorAll:()=>[]}})}},ux:{TextEditor:{implementation:{enrichHTML:async x=>x}}}}};
+ globalThis.ChatMessage={create:async data=>{const m={...data,id:"m"+(++seq),isOwner:true,author:owner,async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);}};messages.set(m.id,m);return m;},getSpeaker:({actor})=>({actor:actor.id}),getWhisperRecipients:()=>[owner],applyRollMode(){}};
+ globalThis.Roll=class {constructor(formula){this.formula=formula;}async evaluate(){rollCount++;const r=rolls.shift();assert.ok(r,"unrequested roll");const mods=Number(this.formula.match(/\+\s*(-?\d+)$/)?.[1]??0);this.dice=[{total:r[0]+r[1],results:r.map(result=>({result}))}];this.terms=this.dice;this.total=this.dice[0].total+mods;return this;}};
+ return {actor,target,token,target2,token2,messages,notices,effects,rollCount:()=>rollCount};
+}
+const mk=(name,sys)=>({id:"s",uuid:"Actor.a.Item.s",type:"spell",name,system:{mpcost:2,checkbase:8,powerbase:3,description:"",...sys}});
+const card=m=>m.flags[SYS].spellWorkflow;
+async function setTargets(h,m,{firstResists=false}={}){
+ const list=[{tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null},{tokenId:"t2",actorUuid:h.target2.uuid,name:h.target2.name,part:null}];
+ await m.setFlag(SYS,"spellWorkflow",{...card(m),targets:list});
+ for(const t of list){
+  await ChatMessage.create({flags:{[SYS]:{targetResistance:{cardId:m.id,sceneId:"scene",target:t.tokenId+":actor",actorUuid:t.actorUuid,choice:t.tokenId==="t2"||firstResists?"resist":"accept",roll:t.tokenId==="t2"||firstResists?{total:15,natural:8}:null}}}});
+ }
+ return list;
+}
+test("real spell entrypoints: Cast posts without roll, then distinct target damage chains, half no critical, no double payment/application",async()=>{
+ const i=mk("Bolt",{castingTime:"Major Action",target:"1 area",resist:"halving",power:{rate:10,table:[1,2,3,4,5,6,7,8,9,10]},powerCrit:10});
+ const h=harness(i,[[3,4],[6,4],[3,3],[6,5]]),m=await castSpellFlow(h.actor,i);
+ assert.ok(m);assert.match(m.content,/sw25-spell-workflow/);assert.equal(h.actor.system.mp.value,18);assert.equal(h.rollCount(),0);assert.equal(card(m).stage,"posted");
+ await resolveCasting(m);await resolveCasting(m);assert.equal(h.rollCount(),1);assert.equal(h.actor.system.mp.value,18);assert.equal(card(m).cast.total,15);
+ await rollSpellPower(m,0);assert.equal(h.rollCount(),1,"resistance must resolve first");
+ const list=await setTargets(h,m);assert.ok(linkedResistance(m,card(m),list[1]));
+ await rollSpellPower(m,0,"t:actor");assert.equal(h.rollCount(),2);assert.equal(card(m).powerByTarget["t:actor"].chain.pending,true);
+ await applySpell(m);assert.equal(h.target.system.hp.value,30);
+ await rollSpellPower(m,0,"t:actor");assert.equal(h.rollCount(),2,"stale roll button must not roll");
+ await rollSpellPower(m,1,"t:actor");assert.equal(h.rollCount(),3);assert.equal(card(m).powerByTarget["t:actor"].chain.pending,false);
+ await applySpell(m);assert.equal(h.target.system.hp.value,30,"second target unresolved");
+ await rollSpellPower(m,0,"t2:actor");assert.equal(h.rollCount(),4);assert.equal(card(m).powerByTarget["t2:actor"].chain.pending,false,"resisted natural 11 cannot crit");
+ const first=card(m).powerByTarget["t:actor"].power.powerResult,half=Math.ceil(card(m).powerByTarget["t2:actor"].power.firstTotal/2);
+ await applySpell(m);assert.equal(h.target.system.hp.value,30-first);assert.equal(h.target2.system.hp.value,30-half);assert.equal(card(m).stage,"applied");
+ await applySpell(m);assert.equal(h.target.system.hp.value,30-first);
+});
+test("real spell entrypoints: GM may choose shared damage; only full targets receive critical additions",async()=>{
+ const i=mk("Bolt",{castingTime:"Major Action",target:"1 area",resist:"halving",power:{rate:10,table:[1,2,3,4,5,6,7,8,9,10]},powerCrit:10});
+ const h=harness(i,[[3,4],[6,4],[3,3]]),m=await castSpellFlow(h.actor,i);await resolveCasting(m);
+ await setTargets(h,m);await chooseSpellPowerMode(m,"shared");assert.equal(card(m).damageMode,"shared");
+ await rollSpellPower(m,0,"t:actor");assert.equal(card(m).chain.pending,true);
+ await chooseSpellPowerMode(m,"individual");assert.equal(card(m).damageMode,"shared","cannot change mode after starting");
+ await rollSpellPower(m,1,"t:actor");
+ const full=card(m).power.powerResult,half=Math.ceil(card(m).power.firstTotal/2);
+ await applySpell(m);assert.equal(h.target.system.hp.value,30-full);assert.equal(h.target2.system.hp.value,30-half);
+});
+test("real spell entrypoints: Targeting Sight caster-only, no roll, status applied once",async()=>{
+ const i=mk("Targeting Sight",{castingTime:"Minor Action",target:"Caster",resist:"decide",status:{label:"Targeting Sight",rounds:1,buff:true,changes:[{key:"accuracy",value:1}]}});
+ const h=harness(i),m=await castSpellFlow(h.actor,i);
+ assert.equal(h.rollCount(),0);assert.equal(card(m).stage,"resolved");assert.equal(card(m).cast.total,0);assert.equal(h.actor.system.mp.value,18);
+ await applySpell(m);await applySpell(m);
+ assert.equal(h.effects.size,1);assert.equal([...h.effects][0].changes[0].key,"system.attributes.efhitmod");assert.equal(h.rollCount(),0);
+});
+test("real spell entrypoints: casting natural 2 spends MP once, no damage or effects",async()=>{
+ const i=mk("Bolt",{castingTime:"Major Action",target:"Caster",resist:"decide",power:{rate:10,table:[1,2,3,4,5,6,7,8,9,10]}});
+ const h=harness(i,[[1,1]]),m=await castSpellFlow(h.actor,i);
+ await resolveCasting(m);assert.equal(card(m).stage,"failed");assert.equal(h.actor.system.mp.value,18);
+ await rollSpellPower(m);await applySpell(m);assert.equal(h.rollCount(),1);assert.equal(h.effects.size,0);
+});
+
+test("real Finale entrypoints: Rhythm payment once, per-target damage chains, resisted target cannot crit",async()=>{
+ const i={id:"s",uuid:"Actor.a.Item.s",type:"magicalsong",name:"Beast's Roar",flags:{[SYS]:{slug:"beasts-roar"}},system:{type:"final",upcost:2,checkskill:"Bard",checkbase:8,powerskill:"Bard",powerabi:"mnd",powerbase:3,resist:"halving"}};
+ const h=harness(i,[[3,4],[6,4],[3,3],[6,5]]),resources={id:"r",_id:"r",type:"resource",name:"Uplifting Rhythm",system:{quantity:3,resource:T.rhythmSelector("up")}};h.actor.items.set("r",resources);
+ const m=await postTechnique(h.actor,i),tc=()=>m.flags[SYS].techniqueCard;
+ assert.equal(resources.system.quantity,3);assert.equal(h.rollCount(),0);
+ await resolveCard(m);assert.equal(resources.system.quantity,1);assert.equal(h.rollCount(),1);assert.equal(tc().damageMode,"individual");
+ const list=[{tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null},{tokenId:"t2",actorUuid:h.target2.uuid,name:h.target2.name,part:null}];
+ await m.setFlag(SYS,"techniqueCard",{...tc(),targets:list});
+ for(const t of list)await ChatMessage.create({flags:{[SYS]:{targetResistance:{cardId:m.id,sceneId:"scene",target:t.tokenId+":actor",actorUuid:t.actorUuid,choice:t.tokenId==="t2"?"resist":"accept",roll:t.tokenId==="t2"?{total:15,natural:8}:null}}}});
+ await resolveTechniquePower(m,0,"t:actor");assert.equal(tc().powerByTarget["t:actor"].chain.pending,true);
+ await resolveTechniquePower(m,1,"t:actor");assert.equal(tc().powerByTarget["t:actor"].chain.pending,false);
+ await requestApply(m);assert.equal(h.target.system.hp.value,30);
+ await resolveTechniquePower(m,0,"t2:actor");assert.equal(tc().powerByTarget["t2:actor"].chain.pending,false);
+ const full=tc().powerByTarget["t:actor"].power.total,half=Math.ceil(tc().powerByTarget["t2:actor"].power.firstTotal/2);
+ await requestApply(m);assert.equal(h.target.system.hp.value,30-full);assert.equal(h.target2.system.hp.value,30-half);
+ assert.equal(resources.system.quantity,1);
+ await requestApply(m);assert.equal(h.target.system.hp.value,30-full);assert.equal(h.rollCount(),4);
+});

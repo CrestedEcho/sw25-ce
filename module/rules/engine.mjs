@@ -46,6 +46,7 @@ export const KEY_ALIASES = {
   "spell.armorPenalty": { target: "castPenalty", kind: "legacy" },
   "attack.extraDamage": { target: "weapon.extraDamage", kind: "weapon" },
   "attack.accuracy": { target: "weapon.accuracy", kind: "weapon" },
+  "attack.powerRoll": { target: "weapon.powerRoll", kind: "weapon" },
   "check.evasion": { target: "evasion", kind: "actor" },
   "check.penalty": { target: "check", kind: "check" },
   "check.bonus": { target: "check", kind: "check" },
@@ -301,7 +302,7 @@ export function applyActorTargets(system, active, overrides = {}, ctx = {}, targ
 /** Per-weapon extras (weapon.extraDamage / weapon.accuracy) for one weapon. */
 export function weaponExtras(active, weapon, ctx = {}) {
   const out = {};
-  for (const t of ["weapon.extraDamage", "weapon.accuracy"]) {
+  for (const t of ["weapon.extraDamage", "weapon.accuracy", "weapon.powerRoll"]) {
     const { rules, situational } = rulesFor(active.filter((r) => r.kind === "weapon"), t, { ...ctx, weapon });
     const c = combine(0, rules);
     out[t.split(".")[1]] = { value: c.value, steps: c.steps, situational };
@@ -403,10 +404,17 @@ export function checkMods(active, ctx = {}) {
  * Legacy aggregate (same shape as ce.7 sw25AggregateClassRules) built from rules.
  * Keeps sw25CritModFor / sw25MinStrMultFor / sw25ApplyCastPenalties working unchanged.
  */
-export function toLegacy(active) {
+export function toLegacy(active, ctx = null) {
   const out = { critMod: 0, minStrMult: 1, castPenalty: {}, classes: [] };
   for (const r of active) {
     if (r.kind !== "legacy") continue;
+    // A declaration is not a passive rule: evaluate its predicate using the actor's declaration
+    // state before exporting the legacy aggregate. Armor predicates are evaluated later.
+    if (ctx && ["critMod", "minStrMult"].includes(r.target)) {
+      const declarationPredicates=[].concat(r.predicate??[]).filter(t=>String(t).startsWith("declared:")||String(t)==="duration:1round");
+      const applicable = testPredicate(declarationPredicates,{...ctx,source:r.source});
+      if (!applicable.ok || applicable.situational) continue;
+    }
     const pred = [].concat(r.predicate ?? []);
     const attackOnly = pred.includes("attack.usesThisClass");
     const n = Number(r.value);
@@ -565,6 +573,8 @@ export function ruleSourceLevel(item, { adv = 0, actorType = "character" } = {})
   const raceLv = Number(item.flags?.["sw25-ce"]?.raceLevel) || 0;
   if (raceLv > Math.max(1, Number(adv) || 0)) return null;
   if (item.type === "combatability" && actorType === "character" && !raceLv && !["slot", "auto"].includes(item.system.featSource)) return null;
+  // A previously selected feat must not grant passive bonuses before its slot is unlocked.
+  if (item.type === "combatability" && actorType === "character" && item.system.featSource === "slot" && Number(item.system.featLevel) > Math.max(1, Number(adv) || 0)) return null;
   return level;
 }
 

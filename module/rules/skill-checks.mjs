@@ -5,6 +5,8 @@
  * The player may roll any check with ANY of their classes (or Adventurer level, or none): rows turn green
  * only when the chosen class's data grants that check, and the chat card always names the class used. */
 
+import { explainedRollParts } from "./roll-sources.mjs";
+
 export const PACKAGE_ABILITY = { technique: "dex", movement: "agi", observation: "int", knowledge: "int" };
 /** Package -> existing ActiveEffect key system.effect.package.<x> (SW25.checkpackages). */
 export const PACKAGE_EFFECT = { technique: "fine", movement: "move", observation: "obse", knowledge: "know" };
@@ -118,11 +120,13 @@ export function ruleModApplies(m, id, classId) {
 export function modParts({ id, label, pkg, saved = {}, globalMod = 0, effects = {}, ruleMods = [], classId = null, labels = {} }) {
   const parts = [];
   const push = (value, text, kind) => { const v = num(value); if (v) parts.push({ value: v, label: text, kind }); };
-  push(effects.allck, labels.allck ?? "All checks (effect)", "effect");
-  push(effects.allsc, labels.allsc ?? "Skill checks (effect)", "effect");
-  const pe = PACKAGE_EFFECT[pkg]; if (pe) push(effects.package?.[pe], labels[`pkg.${pe}`] ?? `${checkLabel(pkg)} package (effect)`, "effect");
-  push(effects.byName?.[label] ?? effects.byName?.[id], labels.named ?? "Check effect", "effect");
-  if (id === "monster-knowledge") push(effects.mknow, labels.mknow ?? "Monster Knowledge (effect)", "effect");
+  const effect = (value,text,key) => parts.push(...explainedRollParts(value,text,effects.sources?.[`system.effect.${key}`]));
+  effect(effects.allck, labels.allck ?? "All checks (effect)", "allck");
+  effect(effects.allsc, labels.allsc ?? "Skill checks (effect)", "allsc");
+  const pe = PACKAGE_EFFECT[pkg]; if (pe) effect(effects.package?.[pe], labels[`pkg.${pe}`] ?? `${checkLabel(pkg)} package (effect)`, `package.${pe}`);
+  const nameKey=effects.byName?.[label]!=null?label:id;
+  effect(effects.byName?.[nameKey], labels.named ?? "Check effect", `checkinputmod.${nameKey}`);
+  if (id === "monster-knowledge") effect(effects.mknow, labels.mknow ?? "Monster Knowledge (effect)", "mknow");
   for (const m of ruleMods) if (ruleModApplies(m, id, classId)) push(m.value, m.source ? `${m.label} (${m.source})` : m.label, "rule");
   push(globalMod, labels.global ?? "All checks ±", "player");
   push(saved.mod, labels.situational ?? "Situational ±", "player");

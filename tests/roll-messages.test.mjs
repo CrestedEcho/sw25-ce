@@ -69,7 +69,7 @@ test("card buttons post new roll messages; no in-place roll writes, no manual 3D
   assert.match(fs.readFileSync(new URL("../module/sheets/statblock-sheet.mjs", import.meta.url), "utf8"), /castSpellFlow\(actor, doc, \{ sb:/);
   for (const f of ["../module/rules/spell-flow.mjs"]) {
     const s = fs.readFileSync(new URL(f, import.meta.url), "utf8");
-    assert.match(s, /rollMessageData\(/); assert.match(s, /dmgRolls\.push\(x\)/);
+    assert.match(s, /rollMessageData\(/); assert.match(s, /resolveCasting\(message\)/); assert.match(s, /startPowerChain\("2d6"/);
   }
   assert.doesNotMatch(fs.readFileSync(new URL("../module/sw25.mjs", import.meta.url), "utf8"), /attackUpdate/);
 });

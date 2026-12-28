@@ -79,7 +79,13 @@ export const TECHNIQUE_REGISTRY = {
       "rounds": 1
     },
     "targetMax": 1,
-    "manual": "Apply the rank-based bonus to the qualifying physical weapon power-table roll and consume when appropriate."
+    "rankChanges": {
+      "b": [{"key":"system.cr","value":1}],
+      "a": [{"key":"system.cr","value":2}],
+      "s": [{"key":"system.cr","value":3}],
+      "ss": [{"key":"system.cr","value":6}]
+    },
+    "manual": "Bonus applies only to the first qualifying physical weapon Power roll within one round. The effect is consumed when that roll is made; stat blocks require manual adjudication."
   },
   "alchemytech:crush-fang": {
     "version": 1,

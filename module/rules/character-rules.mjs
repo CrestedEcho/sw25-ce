@@ -34,6 +34,30 @@ export function classTotals(items = []) {
   }
   return {xpSpent,advLevel,magicLevel};
 }
+/** Compatibility for existing world copies of these explicit Core I feats.
+ * The current compendium can supply these exact rules itself; never duplicate such a key.
+ * No name-only guesses for unrelated homebrew; accept canonical slugs and exact legacy names.
+ * Core I pp. 257, 259. Other ranks are not inferred.
+ */
+export function weaponFeatRules(item) {
+  const raw=item?.system?.rules;
+  if (item?.type!=="combatability") return raw;
+  const key=slug(item).replace(/-+$/,"");
+  const existing=RE.normalizeRules(raw);
+  const declaration=existing.flatMap(r=>[].concat(r.predicate??[])).find(t=>String(t).startsWith("declared:"))??`declared:${key}`;
+  let wanted=[];
+  if (key==="aimed-attack-i") wanted=[
+    {key:"attack.accuracy",mode:"add",value:1,predicate:[declaration],label:"Aimed Attack I"},
+    {key:"attack.critThreshold",mode:"add",value:1,predicate:[declaration],label:"Aimed Attack I"}
+  ];
+  if (key==="lethal-strike-i") wanted=[
+    {key:"attack.powerRoll",mode:"add",value:1,predicate:[declaration,"attack.melee"],label:"Lethal Strike I"},
+    {key:"check.evasion",mode:"add",value:-2,predicate:[declaration,"duration:1round"],label:"Lethal Strike I"}
+  ];
+  if (!wanted.length) return raw;
+  const added=wanted.filter(r=>!existing.some(x=>x.key===r.key || (r.key==="check.evasion"&&x.key==="evasion.bonus")));
+  return [...existing,...added];
+}
 export function collectCharacterRules(system, items, {declared=[],lingering=[],counters={}}={}) {
   const {advLevel:adv, magicLevel:mg} = classTotals(items);
   const data = {advlevel:adv,mglevel:mg,counters,abilities:{}};
@@ -43,10 +67,13 @@ export function collectCharacterRules(system, items, {declared=[],lingering=[],c
   }
   const sources = [];
   for (const item of items ?? []) {
-    const lv = RE.ruleSourceLevel(item,{adv,actorType:"character"});
+    if (item.type === "combatability" && !featPrerequisiteStatus(item, items).eligible) continue;
+    const rules=weaponFeatRules(item);
+    const ruleItem=rules===item.system?.rules?item:{type:item.type,system:{...item.system,rules},flags:item.flags};
+    const lv=RE.ruleSourceLevel(ruleItem,{adv,actorType:"character"});
     if (lv == null) continue;
     const choices=item.flags?.["sw25-ce"]?.choices ?? {};
-    sources.push({id:item.id ?? item._id,name:item.name,type:item.type,level:lv,rules:item.system.rules,choices,selectors:{...choices}});
+    sources.push({id:item.id ?? item._id,name:item.name,type:item.type,level:lv,rules,choices,selectors:{...choices}});
   }
   const {active,notes}=RE.collectRules(sources,{data});
   const ctx={armors:equipped(items).filter(i=>i.type==="armor").map(i=>({category:i.system.category,reqstr:i.system.reqstr})),declared,lingering};
@@ -144,6 +171,45 @@ export function validateClasses(items=[]) {
   }
   return issues;
 }
+/** Evaluate explicit level requirements; ambiguous or homebrew prose is advisory, never invented.
+ * Compound prerequisites may contain independently checkable level clauses. Feat-chain/category
+ * requirements remain visible for manual review because upgrades can replace older feat documents. */
+export function featPrerequisiteStatus(feat, items=[], {advLevel:preparedAdvLevel}={}) {
+  const s=feat?.system??{}, flags=feat?.flags?.["sw25-ce"]??{};
+  const advLevel=preparedAdvLevel==null?classTotals(items).advLevel:n(preparedAdvLevel), classes=cls(items);
+  const raceLevel=n(flags.raceLevel);
+  if (raceLevel>Math.max(1,advLevel)) return {eligible:false,reason:`Requires Adventurer Level ${raceLevel}.`,review:false};
+  if(feat?.type==="combatability" && s.featSource==="slot" && n(s.featLevel)>advLevel)
+    return {eligible:false,reason:`Requires Adventurer Level ${n(s.featLevel)} (feat slot).`,review:false};
+  const req=String(datum(feat).prereq??s.cond??s.prereq??"").trim();
+  if(!req||/^none\.?$|^-$/.test(req.toLowerCase())) return {eligible:true,reason:null,review:false};
+  let review=false;
+  for (const raw of req.split(/,\s*(?![^\[]*\])/)) {
+    const part=raw.trim().replace(/\s*\((?:gained automatically|automatic)\)\s*$/i,"");
+    const m=part.match(/^(.+?)\s+(?:class(?:es)?\s+)?(?:level|lvl\.?|lv\.?)\s*(\d+)\s*(?:\+|or higher)?$/i);
+    if(!m) {review=true;continue;}
+    const subject=m[1].trim(), threshold=Number(m[2]);
+    let ok;
+    if(/^(?:adv\.?|adventurer)$/i.test(subject)) ok=advLevel>=threshold;
+    else {
+      const wizard=subject.match(/^(?:(any|\d+)\s+)?wizard(?:-type)?(?:\s+classes?)?$/i);
+      if(wizard) {
+        const count=wizard[1] && /^\d+$/.test(wizard[1]) ? Number(wizard[1]) : 1;
+        ok=new Set(classes.filter(c=>c.system?.skilltype==="magicuserskill"&&level(c)>=threshold).map(slug)).size>=count;
+      } else if(/\band\b/i.test(subject)) {review=true;continue;}
+      else {
+        const names=subject.split(/\s*\/\s*|\s+or\s+/i).map(x=>x.trim().toLowerCase());
+        // Known class names can be absent on the actor; custom class names in level clauses
+        // are only definitive if present on the character or included in the core roster.
+        const known=new Set(["fighter","grappler","fencer","battle dancer","marksman","sorcerer","conjurer","priest","artificer","fairy tamer","druid","daemonologist","abyss gazer","bibliomancer","scout","ranger","sage","enhancer","bard","rider","alchemist","tactician","geomancer","dark hunter","heritor",...classes.map(c=>String(c.name).toLowerCase())]);
+        if(names.some(x=>!known.has(x))) {review=true;continue;}
+        ok=classes.some(c=>names.includes(String(c.name).toLowerCase())&&level(c)>=threshold);
+      }
+    }
+    if(!ok) return {eligible:false,reason:`Requires ${part}.`,review};
+  }
+  return {eligible:true,reason:review?`Review prerequisites: ${req}`:null,review};
+}
 export function validateFeats(items=[]) {
   const issues=[], totals=classTotals(items), seen=new Set(), slots=new Set();
   const allFeats=[...items].filter(i=>i.type==="combatability");
@@ -159,12 +225,9 @@ export function validateFeats(items=[]) {
       if(slots.has(l)) issues.push(issue(`feat-slot-${l}`,`Multiple feats occupy AL ${l}.`)); slots.add(l);
       if(seen.has(k)) issues.push(issue(`feat-duplicate-${k}`,`Duplicate selected feat: ${f.name}.`));
       seen.add(k);
-      // Check explicit class + level requirements, without guessing at free-text alternatives.
-      const req=String(datum(f).prereq ?? s.cond ?? s.prereq ?? "").trim();
-      const m=req.match(/^(.+?)\s+(?:class\s+)?(?:level|lv\.?)\s*(\d+)\+?$/i);
-      if(m && !/\b(?:or|and)\b|\/|,/.test(m[1].toLowerCase()) && !cls(items).some(c=>c.name.toLowerCase()===m[1].toLowerCase()&&level(c)>=+m[2])) issues.push(issue(`feat-prereq-${k}`,`${f.name} requires ${req}.`));
-      // A class-level condition is definitive; other nonempty details remain an explicit review warning.
-      if(!m && req && !/^none\.?$|^-$/.test(req.toLowerCase())) issues.push(issue(`feat-prereq-review-${k}`,`Review prerequisites for ${f.name}: ${req}`,"warn"));
+      const status=featPrerequisiteStatus(f,items);
+      if(!status.eligible && !status.reason.includes("(feat slot)")) issues.push(issue(`feat-prereq-${k}`,`${f.name}: ${status.reason}`));
+      else if(status.review) issues.push(issue(`feat-prereq-review-${k}`,`${f.name}: ${status.reason}`,"warn"));
     }
   }
   return issues;

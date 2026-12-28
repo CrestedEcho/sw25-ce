@@ -52,13 +52,13 @@ test("rowData subline: printed resist words never leak SW25.* keys", () => {
   assert.match(C.rowData(imported({ resist: "Optional" })).sub, /resist: Optional/);
 });
 
-test("spell list header and rows share one grid with the same 7 cells", () => {
+test("spell list header and rows share one grid with the same 9 cells", () => {
   const cells = (f) => { const h = fs.readFileSync(new URL(`../templates/actor/parts/${f}`, import.meta.url), "utf8");
     const i = h.indexOf('class="sw25-spellrow'); assert.ok(i >= 0, f);
     return (h.slice(i).match(/class="sw25-sr-(icon|name|cell|actions)/g) ?? []).map((c) => c.replace('class="', "")); };
   const head = cells("actor-spell-header.hbs"); const row = cells("actor-spell-item.hbs");
-  assert.deepEqual(head.slice(0, 7), ["sw25-sr-icon", "sw25-sr-name", "sw25-sr-cell", "sw25-sr-cell", "sw25-sr-cell", "sw25-sr-cell", "sw25-sr-actions"]);
-  assert.deepEqual(row.slice(0, 7), head.slice(0, 7));
+  assert.deepEqual(head.slice(0, 9), ["sw25-sr-icon", "sw25-sr-name", ...Array(6).fill("sw25-sr-cell"), "sw25-sr-actions"]);
+  assert.deepEqual(row.slice(0, 9), head.slice(0, 9));
 });
 
 test("character sheet: Magic Power uses the NaN-safe helper for every school", () => {

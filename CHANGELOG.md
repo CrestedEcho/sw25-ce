@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## CE Testing 5 (testing channel only)
+
+- Persistent quick combat checks, weapon/class selectors, fumble XP, active-effect badges and independent collapsible Favorites Card; clearer contrast, wrapping and signed effect/modifier indicators.
+- Consistent compact spell and technique rows, explicit timing/check/resistance labels and Edit-only management; level-locked feats and racial abilities remain visible but inactive.
+- Separate Post → Roll Casting/Performance → target resistance → Power roll → Apply Results. Individual target Power rolls by default, with optional shared GM spell roll; resource use is not repeated.
+- Interactive critical continuation, escalating feedback and named calculation breakdowns. Verified Aimed Attack, Lethal Strike, Dual Wielding and one-use Critical Ray; legacy special/shift-click routes remain compatible.
+- Human Change Fate daily tracker explicitly identifies manual dice inversion. Token Flip repairs self-pose actor IDs on import, while preserving intentional transformations.
+- See [playtest acceptance checklist](docs/PLAYTEST-5-CHECKLIST.md), [casting details](docs/TESTING5-CASTING.md), [Power chains](docs/PLAYTEST-POWER-CHAINS.md), and [Token Flip repair](docs/TOKEN-FLIP-IMPORT-REPAIR.md) for rules details and runtime limitations.
+
 ## CE.44 candidate (QA, not a release)
 
 - Unified Post → Resolve → Apply class technique cards with themed class resource displays, manual resource/expiry controls, optional native Status Effects Rings styling and existing recovery integration.

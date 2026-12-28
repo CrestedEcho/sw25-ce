@@ -9,6 +9,7 @@ import { mpLine, shortLine } from "./spell-pay.mjs";
 import { conditionFor } from "./conditions.mjs";
 import { resistLabel } from "./resist-label.mjs";
 import { powerButtonHTML } from "./power-table-ui.mjs";
+import { itemTiming } from "../sheets/sheet-feedback.mjs";
 import { spellActivation, deferredBulletEffect } from "./spell-activation.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -203,6 +204,7 @@ export function hasItemMacro(item) {
 
 export function rowData(item) {
   const i = spellInfo(item);
-  return { sub: subLine(i), mp: isVariableMpText(i.mpText) ? i.mpText : i.mp === "" ? (i.mpText || "—") : `${i.mp} MP`, target: i.target, range: i.range, duration: i.duration, hasStatus: !!i.status,
+  const timing=itemTiming(item);
+  return { sub: subLine(i), shortSub: [i.school,i.level?`Lv${i.level}`:"",i.status?`can cause ${i.status.label}`:""].filter(Boolean).join(" · "), timing:timing.label,timingTip:timing.tip,checkHint:timing.checkHint,resist:i.resist||"—", mp: isVariableMpText(i.mpText) ? i.mpText : i.mp === "" ? (i.mpText || "—") : `${i.mp} MP`, target: i.target, range: i.range, duration: i.duration, hasStatus: !!i.status,
     hasEffects: hasSpellEffects(item), hasMacro: hasItemMacro(item), hasPower:i.powerRate!=null&&i.powerRate!=="" };
 }

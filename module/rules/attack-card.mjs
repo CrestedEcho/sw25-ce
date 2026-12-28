@@ -6,6 +6,7 @@
  */
 import { powerButtonHTML } from "./power-table-ui.mjs";
 import { pairFixed } from "./sb-play.mjs";
+import { explainedRollParts } from "./roll-sources.mjs";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const signed = (n) => (n < 0 ? `− ${Math.abs(n)}` : `+ ${n}`);
@@ -36,14 +37,18 @@ export function pcAccuracy(sys, weaponSys = {}) {
 }
 
 /** PC Evasion: 2d6 + dodgebase. */
-export function pcEvasion(sys = {}, why = {}) {
-  const all = num(sys.effect?.allsc) + num(sys.effect?.allac);
+export function pcEvasion(sys = {}, why = {}, effects={}) {
+  const report=sys.rulesReport?.evasion;
+  const declared=(report?.steps??[]).flatMap((r,i)=>i>0&&num(r.value)!==num(report.steps[i-1].value)?[{label:r.source?`${r.source} (${r.label})`:r.label,value:num(r.value)-num(report.steps[i-1].value)}]:[]);
+  const manual=report?num(report.value)-num(report.base)-declared.reduce((a,p)=>a+p.value,0):0;
   return check("Evasion", sys.dodgebase, [
     { label: "Evasion class level + Agility bonus", value: sys.skillagidodge },
     { label: "Armor and shield", value: sys.itemdodge },
     { label: why.dodgemod ? `Evasion modifier (${why.dodgemod})` : "Evasion modifier", value: sys.attributes?.dodgemod },
-    { label: "Effects", value: sys.attributes?.efdodgemod },
-    { label: "Effects on all checks", value: all },
+    ...explainedRollParts(sys.attributes?.efdodgemod,"Evasion effects",effects["system.attributes.efdodgemod"]),
+    ...explainedRollParts(sys.effect?.allsc,"Effects on skill checks",effects["system.effect.allsc"]),
+    ...explainedRollParts(sys.effect?.allac,"Effects on action checks",effects["system.effect.allac"]),
+    ...declared,...(manual?[{label:report.overridden?"Manual Evasion override":"Manual Evasion adjustment",value:manual}]:[]),
   ]);
 }
 
@@ -93,9 +98,9 @@ export function contest(acc, eva) {
 /** Formula line that expands into the source of each part. */
 export function breakdownHTML(chk, roll = null) {
   if (!chk) return "";
-  const rows = [`<li><span>Dice</span><b>2d6${roll ? ` (${roll.dice.join(" + ")})` : ""}</b></li>`]
+  const rows = [`<li><span>Dice</span><b>2d6${roll ? ` (${roll.dice.join(" + ")} = ${roll.natural})` : ""}</b></li>`]
     .concat(chk.parts.map((p) => `<li><span>${esc(p.label)}</span><b>${signed(p.value)}</b></li>`)).join("");
-  return `<details class="sw25-ac-bd"><summary>${esc(chk.formula)}</summary><ul>${rows}</ul></details>`;
+  return `<details class="sw25-ac-bd"><summary>${esc(chk.formula)}</summary><ul>${rows}${roll?`<li class="tot"><span>Final result</span><b>${esc(roll.total)}</b></li>`:""}</ul></details>`;
 }
 
 function rollHTML(r) {
@@ -118,10 +123,13 @@ export function attackCardHTML(s) {
   const dmgRow = `<div class="sw25-ac-row"><button type="button" class="sw25-ac-btn" data-ac="damage" data-tooltip="Roll damage and post a damage card"><i class="fas fa-burst"></i> Damage</button>`
     + `<div class="sw25-ac-res"><span class="sw25-ac-hint">${esc(s.damageLabel ?? "")}</span> ${s.powerReference ? powerButtonHTML(s.powerReference.power,{row:s.powerReference.row,source:s.powerReference.source}) : ""}</div></div>`;
   const outcome = out ? `<div class="sw25-ac-outcome ${out.result}" data-tooltip="${esc(out.why)}">${out.result === "hit" ? "HIT" : "MISS"} <small>${esc(out.why)}</small></div>` : "";
+  const dual=s.dualOffer?`<div class="sw25-ac-row"><button type="button" class="sw25-ac-btn" data-ac="dual" data-tooltip="Choose before rolling Accuracy. Both distinct weapons attack, each with the listed Accuracy penalty.">Dual Wielding${s.dualOffer.penalty?` (${esc(s.dualOffer.penalty)})`:""}</button><div class="sw25-ac-hint">Optional: follow with ${esc(s.dualOffer.nextName)}.</div></div>`
+    : s.dualPhase?`<div class="sw25-ac-hint">Dual Wielding · ${esc(s.dualPhase)} attack · ${esc(s.dualTarget??"target")}</div>`:"";
+  const next=s.dualPhase==="first"&&!s.dualSecondPosted?`<button type="button" class="sw25-ac-btn" data-ac="dual-second" data-tooltip="After resolving the first attack, optionally use the other weapon.">Second attack</button>`:"";
   const desc = s.desc ? `<details class="sw25-ac-desc"><summary>Description</summary><div>${s.desc}</div></details>` : "";
   return `<div class="sw25-ac" data-sw25-ac>`
     + `<header class="sw25-ac-head">${s.img ? `<img src="${esc(s.img)}" alt="">` : ""}<div><b>${esc(s.name)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</div></header>`
-    + desc + accRow + evaRow + outcome + dmgRow + `</div>`;
+    + desc + dual + accRow + evaRow + outcome + dmgRow + next + `</div>`;
 }
 
 /** Outcome line(s) for a result message. outs = [{ vs, result, why }] (vs = other side's name, optional). */
