@@ -1,5 +1,15 @@
 {
   "SW25": {
+    "SB": {
+      "XpRewardUnset": "未設定",
+      "XpReward": "経験点報酬",
+      "XpRewardHint": "基本ルールブックI、384・387ページ：魔物レベル×総部位数×10点をセッション終了時に各PCへ。剣のかけらで経験点は増加しません。参照用であり、自動加算は行いません。",
+      "XpRewardSuggested": "ルール上の目安",
+      "XpRewardManual": "手動設定",
+      "XpRewardBlank": "空欄で目安を表示",
+      "XpRewardPerPc": "PCごと",
+      "XpRewardInvalid": "0以上の整数を入力してください。空欄にすると目安を表示します。"
+    },
 
     "Setting": "設定",
     "Message": "メッセージ",

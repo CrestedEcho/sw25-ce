@@ -47,6 +47,41 @@ export function roleLine(type, sb) {
   return [`Lv ${sb.level ?? 1}`, sb.monsterType].filter(Boolean).join(" · ");
 }
 
+/** XP is informational only. A blank entry means no authored award; zero
+ * is an intentional manual reward. Reject negative, fractional, or invalid
+ * entries rather than coercing them to zero or replacing a saved reward.
+ */
+export function parseMonsterXpReward(input) {
+  if (input == null || (typeof input === "string" && !input.trim())) return { valid: true, value: null };
+  if (typeof input !== "number" && !(typeof input === "string" && /^\d+$/.test(input.trim()))) return { valid: false, value: null };
+  const value = Number(input);
+  return { valid: Number.isSafeInteger(value) && value >= 0, value: Number.isSafeInteger(value) && value >= 0 ? value : null };
+}
+
+/** Core I pp384,387: bonus XP PER PC = monster level × total sections × 10.
+ * All sections count when the monster is defeated, including grouped counts,
+ * not merely sections reduced to 0 HP. Sword Shards never increase XP (p385).
+ * A legacy stat block lacking authored parts may retain its declared count.
+ * This is a suggestion only; no reward or player data is ever written here.
+ */
+export function monsterXpReward(view = {}, raw = {}, legacy = {}) {
+  // Prepared views historically supply Lv1 even for an untouched blank actor.
+  // A level explicitly authored in the stat block or meaningful older monster
+  // data is the basis for a suggestion, not that fallback alone.
+  const explicit = raw.level != null && String(raw.level).trim() !== "" && Number.isSafeInteger(Number(raw.level)) && Number(raw.level) >= 0;
+  const legacyKnown = Number.isSafeInteger(Number(legacy.monlevel)) && Number(legacy.monlevel) >= 1 &&
+    (Number(legacy.monlevel) > 1 || [legacy.type, legacy.part, legacy.loot, legacy.overview, legacy.hpbase, legacy.popularity].some(Boolean));
+  const level = (explicit || legacyKnown || Number(view.level) > 1) && Number.isSafeInteger(Number(view.level)) && Number(view.level) >= 0
+    ? (explicit && Number(raw.level) === 0 ? 0 : Number(view.level)) : null;
+  const parts = Array.isArray(view.parts) ? view.parts : Object.values(view.parts ?? {});
+  const count = parts.length ? parts.reduce((n,p)=>n+Math.max(1,Math.trunc(Number(p.count)||1)),0) : raw.partCount ?? view.partCount;
+  const sections = Math.max(1, Number.isFinite(Number(count)) ? Math.trunc(Number(count)) : 1);
+  const candidate = level == null ? null : level * sections * 10;
+  const suggested = Number.isSafeInteger(candidate) ? candidate : null;
+  const stored = parseMonsterXpReward(raw.xpReward);
+  const isManual = stored.valid && stored.value !== null;
+  return { suggested, hasSuggestion: suggested != null, sections, level, isManual, hasValue: isManual || suggested != null, value: isManual ? stored.value : "", display: isManual ? stored.value : suggested };
+}
 /** Build the template context. view = system.sbView, raw = system.sb source. */
 export function statBlockDeathCheck(view, index) {
   const p = view.parts?.[index];
@@ -56,7 +91,7 @@ export function statBlockDeathCheck(view, index) {
 }
 
 const tabLabels = {combat: "Actions", magic: "Magic", inventory: "Loot & Inventory", effects: "Effects", person: "Person", lore: "Ecology", notes: "Notes"};
-export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false, img = "", classNames = {}, skillGmMap = {} }) {
+export function buildStatBlockContext({ type, view = {}, raw = {}, legacy = {}, isGM = false, img = "", classNames = {}, skillGmMap = {} }) {
   const hostile = type === "npc" && !!view.hostile;
   const locked = new Set(view.locked ?? []);
   const rawParts = Array.isArray(raw.parts) ? raw.parts : Object.values(raw.parts ?? {});
@@ -123,6 +158,7 @@ export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false,
     playParts, resistances, levelChecks, casters,
     summary, summaryRows: summary ? [summary] : [], vitals, multiPart, showVitalsInCombat,
     type, isNPC: type === "npc", isMonster: type !== "npc", hostile, isGM,
+    xpReward: monsterXpReward(view, raw, legacy),
     hostileToggle: type === "npc" ? hostile : !view.neutral, // monster theme stays rust regardless
     accent: accentFor(type, hostile), roleLine: roleLine(type, view),
     typeIcon: type === "npc" ? null : monsterTypeIcon(view.monsterType), portrait: img,
@@ -154,6 +190,12 @@ export function buildStatBlockContext({ type, view = {}, raw = {}, isGM = false,
 export function foldSubmitData(flat, raw = {}, lockedPaths = []) {
   const out = {}; const arrays = {}; const locked = new Set(lockedPaths);
   for (const [k, v] of Object.entries(flat)) {
+    // The XP field is a nullable manual reward, not a derived stat override.
+    if (k === "system.sb.xpReward") {
+      const parsed = parseMonsterXpReward(v);
+      if (parsed.valid) out[k] = parsed.value;
+      continue;
+    }
     const m = k.match(/^system\.sb\.([A-Za-z]+)\.(\d+)\.(.+)$/);
     if (m && ARRAY_FIELDS.includes(m[1])) {
       const [, field, idx, sub] = m; const path = `${field}.${idx}.${sub}`;

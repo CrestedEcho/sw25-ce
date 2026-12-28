@@ -1665,6 +1665,14 @@
       "Turns": "Turns"
     },
     "SB": {
+      "XpRewardUnset": "Not set",
+      "XpReward": "XP reward",
+      "XpRewardHint": "Core Rulebook I pp. 384, 387: level × total sections × 10 XP per PC, at session end. Sword Shards do not increase XP. For reference only; no automatic awards or player updates.",
+      "XpRewardSuggested": "RAW suggestion",
+      "XpRewardManual": "Manual",
+      "XpRewardBlank": "Blank = suggested",
+      "XpRewardPerPc": "per PC",
+      "XpRewardInvalid": "Enter a nonnegative whole number, or clear the field to use the suggested XP.",
       "Play": "Play",
       "Edit": "Edit",
       "ModeHint": "Play: roll from the sheet. Edit: change values.",

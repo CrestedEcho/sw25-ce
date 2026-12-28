@@ -20,7 +20,7 @@ import { usesOf, stackLabel } from "../ce7/belt-logic.mjs";
 import { actorPortrait, bindPortrait } from "../rules/token-portrait.mjs";
 import { modifierRows } from "../rules/modifier-ledger.mjs";
 import { evaluateDeathCheck } from "../rules/death-check.mjs";
-import { buildStatBlockContext, statBlockDeathCheck, foldSubmitData, NEW_ROWS, ARRAY_FIELDS } from "../rules/statblock-sheet-data.mjs";
+import { buildStatBlockContext, statBlockDeathCheck, parseMonsterXpReward, foldSubmitData, NEW_ROWS, ARRAY_FIELDS } from "../rules/statblock-sheet-data.mjs";
 
 import { buildModularContext, modularDrop, modularAction, postLootRoll, addLibraryItem, bindLootImageFallback } from "./sb-modular-ui.mjs";
 import { isStatBlockAbility, preferredSpellPacks } from "../rules/sb-modular.mjs";
@@ -45,7 +45,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     const tokenDisp = this.actor.isToken ? this.actor.token?.disposition : this.actor.prototypeToken?.disposition; // placed token sheet shows its own token
     const sys = this.actor.system; const raw = this.actor._source.system?.sb ?? {};
     const view = sys.sbView ?? game.sw25.statblock.prepareStatBlock(raw, sys, this.actor.type);
-    const ctx = buildStatBlockContext({ type: this.actor.type, view, raw, isGM: game.user.isGM, img: actorPortrait(this.actor).src, skillGmMap: this.actor.getFlag("sw25-ce", "sbSkillGmOnly") ?? {} });
+    const ctx = buildStatBlockContext({ type: this.actor.type, view, raw, legacy: this.actor._source.system ?? {}, isGM: game.user.isGM, img: actorPortrait(this.actor).src, skillGmMap: this.actor.getFlag("sw25-ce", "sbSkillGmOnly") ?? {} });
     const TE = foundry.applications.ux.TextEditor.implementation;
     const enrich = (h) => TE.enrichHTML(h ?? "", { secrets: this.actor.isOwner, relativeTo: this.actor });
     Object.assign(base, ctx, {
@@ -155,6 +155,14 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
   _getSubmitData(updateData = {}) {
     const flat = foundry.utils.flattenObject(super._getSubmitData(updateData));
     const raw = this.actor._source.system?.sb ?? {};
+    const xpPath = "system.sb.xpReward";
+    if (Object.hasOwn(flat, xpPath)) {
+      if (!game.user.isGM || !this.isEditable || !this._sbEdit || this.actor.type !== "monster") delete flat[xpPath];
+      else if (!parseMonsterXpReward(flat[xpPath]).valid) {
+        ui.notifications.warn(game.i18n.localize("SW25.SB.XpRewardInvalid"));
+        delete flat[xpPath];
+      }
+    }
     for (const k of Object.keys(flat)) if (k.startsWith("sbList.")) { flat[`system.sb.${k.slice(7)}`] = String(flat[k] ?? "").split(",").map((s) => s.trim()).filter(Boolean); delete flat[k]; }
     return foldSubmitData(flat, raw, this.actor.system.sbView?.locked ?? []);
   }

@@ -5,6 +5,19 @@
     <h1>{{#if editMode}}<input class="sb-in sb-name" name="name" type="text" value="{{actor.name}}" placeholder="Name">{{else}}{{actor.name}}{{/if}}</h1>
     <div class="sb-sub">{{roleLine}}{{#if shards}} <span class="sw25-shard-badge" title="{{shards.tip}}"><i class="fas fa-gem"></i> {{shards.label}}</span>{{/if}}</div>
     <div class="sb-src">{{sb.source}}</div>
+    {{#if (and isMonster isGM)}}
+    <div class="sb-xp-reward" title="{{localize 'SW25.SB.XpRewardHint'}}">
+      <i class="fas fa-star" aria-hidden="true"></i>
+      <span class="sb-xp-label">{{localize "SW25.SB.XpReward"}}</span>
+      {{#if editMode}}
+        <input class="sb-in sb-xp-input" name="system.sb.xpReward" type="text" inputmode="numeric" pattern="[0-9]*" value="{{xpReward.value}}" placeholder="{{#if xpReward.hasSuggestion}}{{xpReward.suggested}}{{else}}{{localize 'SW25.SB.XpRewardUnset'}}{{/if}}" aria-label="{{localize 'SW25.SB.XpReward'}}">
+        <span class="sb-xp-note">{{#if xpReward.hasSuggestion}}{{localize "SW25.SB.XpRewardSuggested"}} {{xpReward.suggested}} · {{localize "SW25.SB.XpRewardBlank"}}{{else}}{{localize "SW25.SB.XpRewardUnset"}}{{/if}}</span>
+      {{else}}
+        <strong>{{#if xpReward.hasValue}}{{xpReward.display}} XP{{else}}—{{/if}}</strong>
+        <span class="sb-xp-note">{{#if xpReward.hasValue}}{{#if xpReward.isManual}}{{localize "SW25.SB.XpRewardManual"}}{{else}}{{localize "SW25.SB.XpRewardSuggested"}}{{/if}} · {{localize "SW25.SB.XpRewardPerPc"}}{{else}}{{localize "SW25.SB.XpRewardUnset"}}{{/if}}</span>
+      {{/if}}
+    </div>
+    {{/if}}
   </div>
   <div class="sb-hdr-right">{{#if isNPC}}<label class="sb-toggle{{#if hostile}} on{{/if}}" title="Fight this NPC (token hostile, Combat tab first)">Hostile <input type="checkbox" name="system.sb.hostile" {{checked hostile}} {{#unless editable}}disabled{{/unless}}><i></i></label>
   <label class="sb-toggle sb-fellow-toggle{{#if fellowOn}} on{{/if}}" title="Fellow mode: players see the public Fellow card (system.fellow)">Fellow <input type="checkbox" name="system.fellow.enabled" {{checked fellowOn}} {{#unless editable}}disabled{{/unless}}><i></i></label>

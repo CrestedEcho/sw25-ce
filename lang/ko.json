@@ -1,5 +1,15 @@
 {
   "SW25": {
+    "SB": {
+      "XpRewardUnset": "미설정",
+      "XpReward": "경험점 보상",
+      "XpRewardHint": "기본 룰북 I 384, 387쪽: 몬스터 레벨 × 전체 부위 수 × 10 XP를 세션 종료 시 PC마다 지급합니다. 검의 조각은 경험점을 늘리지 않습니다. 참고용이며 자동 지급하지 않습니다.",
+      "XpRewardSuggested": "규칙상 권장값",
+      "XpRewardManual": "수동 설정",
+      "XpRewardBlank": "빈칸이면 권장값 표시",
+      "XpRewardPerPc": "PC마다",
+      "XpRewardInvalid": "0 이상의 정수를 입력하거나 빈칸으로 두어 권장 경험점을 표시하세요."
+    },
 
     "Setting": "설정",
     "Message": "메시지",
