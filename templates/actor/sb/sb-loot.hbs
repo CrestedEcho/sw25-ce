@@ -7,18 +7,24 @@
   {{#if canEditLoot}}<div class="sb-lib-add">
     <button type="button" class="sb-btn" data-action="sb-lib-pick" data-kind="loot"><i class="fas fa-book-open"></i> Add from compendium</button>
     <button type="button" class="sb-btn" data-action="sb-lib-loot-new"><i class="fas fa-plus"></i> Custom loot</button>
-    <span class="hint">Or drag an Item here</span>
+    <span class="hint">Drag an Item here to add; drop onto a row to replace</span>
   </div>{{/if}}
-  <div class="sb-lib-rowlist">
+  <div class="sb-lib-rowlist sb-loot-table" role="table" aria-label="Loot and rewards">
+    <div class="sb-lib-loot-header" role="row">
+      <span role="columnheader">2d6 Roll</span><span role="columnheader">Loot</span><span role="columnheader">Value</span><span role="columnheader">Quantity</span>{{#if canEditLoot}}<span aria-hidden="true"></span>{{/if}}
+    </div>
     {{#each loot}}
-    <article class="sb-lib-row sb-loot-row">
-      <img class="sb-lib-thumb" data-sb-loot-img src="{{img}}" alt="">
-      <div class="sb-lib-main">
-        {{#if linked}}<a class="content-link" draggable="true" data-link data-uuid="{{uuid}}" data-type="Item"><b>{{name}}</b></a>{{else}}<b>{{name}}</b>{{/if}}
-        <div class="hint">{{priceLabel}}{{#if materialCard}} · {{materialCard}}{{/if}}{{#if missingSource}} · Source unavailable{{/if}}</div>
+    <article class="sb-lib-row sb-loot-row" role="row" {{#if @root.canEditLoot}}data-sb-library-drop="loot" data-sb-loot-index="{{i}}" title="Drop a compendium item here to replace this loot source"{{/if}}>
+      <strong class="sb-loot-roll sb-lib-badge" role="cell">{{range}}</strong>
+      <div class="sb-loot-name" role="cell">
+        <img class="sb-lib-thumb" data-sb-loot-img src="{{img}}" alt="">
+        <div class="sb-lib-main">
+          {{#if linked}}<a class="content-link" draggable="true" data-link data-uuid="{{uuid}}" data-type="Item"><b>{{name}}</b></a>{{else}}<b>{{name}}</b>{{/if}}
+          {{#if materialCard}}<div class="hint">{{materialCard}}</div>{{/if}}{{#if missingSource}}<div class="hint">Source unavailable</div>{{/if}}
+        </div>
       </div>
-      <span class="sb-lib-badge">{{range}}</span><span class="sb-lib-amount">{{quantityLabel}}</span>
-      {{#if @root.canEditLoot}}<span class="sb-lib-tools">
+      <span class="sb-loot-value" role="cell">{{priceLabel}}</span><span class="sb-loot-qty sb-lib-amount" role="cell">{{quantityLabel}}</span>
+      {{#if @root.canEditLoot}}<span class="sb-lib-tools" role="cell">
         <button type="button" class="sb-btn" data-action="sb-lib-loot-edit" data-index="{{i}}" title="Edit loot"><i class="fas fa-pen"></i></button>
         <button type="button" class="sb-btn" data-action="sb-lib-loot-delete" data-index="{{i}}" title="Remove loot"><i class="fas fa-trash"></i></button>
       </span>{{/if}}

@@ -7,7 +7,7 @@ import { spellMeta } from "../rules/sb-cast.mjs";
 import { castIsWhisper } from "../rules/sb-play.mjs";
 import {
   acceptsLibraryItem, abilityRows, lootArray, lootFromItem, lootRowView, editLootRow,
-  lootRowsForRoll, parseLootQuantity, embeddedCopySource, existingAbilityCopy, itemPackEntries, lootImage, lootImagePath, LOOT_FALLBACK_IMG,
+  lootRowsForRoll, parseLootQuantity, replaceLootItem, lootDialogPrice, embeddedCopySource, existingAbilityCopy, itemPackEntries, lootImage, lootImagePath, LOOT_FALLBACK_IMG,
 } from "../rules/sb-modular.mjs";
 
 const SYS = "sw25-ce";
@@ -86,7 +86,7 @@ export async function pickLibraryItem(kind) {
     <label>Results <select name="entry" size="12" style="width:100%; min-height:14rem"></select></label>
     <p class="sb-picker-count hint"></p>
     ${kind === "loot" ? `<div class="sb-loot-picker-preview"><img data-sb-loot-img src="${LOOT_FALLBACK_IMG}" alt=""><div><b class="sb-loot-picker-name">Choose a drop</b><small class="sb-loot-picker-source"></small></div></div>` : ""}
-    <p class="hint">Copies spells and abilities onto this actor. Loot keeps a reference and does not change inventory.</p>
+    <p class="hint">Copies spells and abilities onto this actor. Loot keeps a reference; adding a separate inventory copy is optional.</p>
   </div>`;
   const selected = await dialog().wait({
     window: { title: `Add ${kind === "loot" ? "loot" : kind === "spells" ? "spell" : "feat or ability"} from compendium` },
@@ -128,8 +128,9 @@ export async function pickLibraryItem(kind) {
 
 /** Configure a row before saving it. Editing fields does not edit the linked
  * item. Blank quantity preserves older notation; no arbitrary Roll formula. */
-async function lootDialog(row, title) {
-  const source = row.uuid ? await resolveLootItem(row) : null;
+async function lootDialog(row, title, sourceOverride=null) {
+  const source = sourceOverride ?? (row.uuid ? await resolveLootItem(row) : null);
+  const suggestedPrice=lootDialogPrice(row,source);
   const content = `<div class="sb-loot-editor">
     <div class="sb-loot-picker-preview"><img data-sb-loot-img src="${esc(lootImage(row,source))}" alt=""><div><b>Drop thumbnail</b><small>${row.uuid ? "Uses the linked Item art by default." : "Optional image for a custom drop."}</small></div></div>
     <div class="sb-loot-image-field"><label>Image path <input name="img" type="text" value="${esc(row.img ?? "")}" placeholder="Automatic artwork"></label><button type="button" class="sb-loot-browse" title="Browse Foundry image files"><i class="fas fa-file-image"></i> Browse</button></div>
@@ -139,9 +140,11 @@ async function lootDialog(row, title) {
     <p class="hint">Always, 2-6, 7+, or exact roll (e.g. 12). Each matching row is awarded; overlapping ranges intentionally stack.</p>
     <label>Quantity <input name="quantity" type="text" value="${esc(row.quantity)}" placeholder="1, 1d, 2d6+1"></label>
     <p class="hint">Leave blank for existing quantity text in the name. A new explicit dice quantity rolls only when this row drops.</p>
-    <label>Unit price (G) <input name="price" type="number" min="0" value="${esc(row.price ?? "")}"></label>
+    <label>Unit price (G) <input name="price" type="number" min="0" value="${esc(suggestedPrice ?? "")}" placeholder="Not set"></label>
+    <p class="hint">Blank means no price; 0 means free. Variable or unknown source values are left unset.</p>
     <label>Material card <input name="materialCard" type="text" value="${esc(row.materialCard ?? "")}"></label>
     ${row.uuid ? "<p class=\"hint\">Linked item: preserved as a draggable source reference.</p>" : ""}
+    ${source?'<label class="sb-loot-inventory"><input type="checkbox" name="alsoInventory"> Also add to inventory</label><p class="hint">Optional separate copy of this item; the loot entry itself remains a source reference. Already-owned items are not duplicated.</p>':""}
   </div>`;
   const result = await dialog().wait({
     window: { title }, content, position: { width: 485 }, rejectClose: false,
@@ -167,16 +170,37 @@ async function lootDialog(row, title) {
   if (!result || typeof result !== "object") return null;
   const change = editLootRow(row,result);
   if (!change.ok) { warn(change.reason); return null; }
-  return change.row;
+  return {row:change.row,addToInventory:result.alsoInventory===true||result.alsoInventory==="on",source};
 }
-
-export async function addLibraryItem(sheet, kind, item) {
+async function copyLootToInventory(sheet, selection) {
+  if(!selection.addToInventory||!gmEdit(sheet)||!acceptsLibraryItem("loot",selection.source))return;
+  const item=selection.source;
+  if(existingAbilityCopy(actorItems(sheet.actor),item)) {ui.notifications.info?.("Loot saved. This source item is already in inventory.");return;}
+  try {
+    const copy=embeddedCopySource(item);
+    // A new gear copy is never auto-equipped and the loot quantity does not
+    // become inventory stock. Preserve source stacking/uses metadata.
+    copy.system={...copy.system,equip:false};
+    await sheet.actor.createEmbeddedDocuments("Item",[copy]);
+  } catch(e) {console.warn("sw25 | optional loot inventory copy",e);warn("Loot saved, but the optional inventory copy could not be added.");}
+}
+export async function addLibraryItem(sheet, kind, item, {lootIndex=null}={}) {
   if (!editable(sheet) || (kind === "loot" && !game.user.isGM)) return false;
   if (!acceptsLibraryItem(kind,item)) { warn(`This isn't a matching ${kind === "loot" ? "loot item" : kind === "spells" ? "spell" : "feat or ability"}.`); return false; }
   if (kind === "loot") {
-    const row = await lootDialog(lootFromItem(item), "Configure loot drop");
-    if (!row || !gmEdit(sheet)) return false;
-    await sheet.actor.update({ "system.sb.loot": [...sourceRows(sheet), row] });
+    const replacing=Number.isInteger(lootIndex)&&lootIndex>=0;
+    const before=replacing?sourceRows(sheet)[lootIndex]:null;
+    if(replacing&&!before){warn("That loot row no longer exists.");return false;}
+    const draft=replacing?replaceLootItem(before,item):lootFromItem(item);
+    const selection=await lootDialog(draft,replacing?"Replace loot source":"Configure loot drop",item);
+    if(!selection||!gmEdit(sheet))return false;
+    const current=sourceRows(sheet);
+    if(replacing){
+      if(JSON.stringify(current[lootIndex])!==JSON.stringify(before)){warn("Loot changed while editing; reopen the row.");return false;}
+      current[lootIndex]=selection.row;
+    }else current.push(selection.row);
+    await sheet.actor.update({"system.sb.loot":current});
+    await copyLootToInventory(sheet,selection);
     return true;
   }
   if (existingAbilityCopy(actorItems(sheet.actor), item)) { ui.notifications.info(`${item.name} is already on this actor.`); return false; }
@@ -197,7 +221,9 @@ export async function modularDrop(sheet, event) {
   let item;
   try { item = await fromUuid(data.uuid); } catch {}
   if (!item || !item.testUserPermission?.(game.user,"LIMITED") && !game.user.isGM && !item.isOwner) { warn("Item not found or not accessible."); return true; }
-  await addLibraryItem(sheet, kind, item);
+  const rawIndex=target.dataset.sbLootIndex;
+  const lootIndex=kind==="loot"&&typeof rawIndex==="string"&&/^\d+$/.test(rawIndex)?Number(rawIndex):null;
+  await addLibraryItem(sheet,kind,item,{lootIndex});
   return true;
 }
 
@@ -210,12 +236,11 @@ export async function modularAction(sheet, action, element) {
     const doc=docs.find(d=>uuid&&d.uuid===uuid);
     if (!doc || doc.type!=="spell") {warn("Spell source not found.");return true;}
     const gmOnly=castIsWhisper(spellMeta(doc),sheet.actor.getFlag(SYS,"sbSpellGmOnly")??{});
-    if (gmOnly && !game.user.isGM) return true;
     const info=spellInfo(doc);
     let actual=doc;
     try { actual=await fromUuid(uuid) ?? doc; } catch {}
     info.description=await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description??"", {relativeTo:actual,secrets:gmOnly&&game.user.isGM});
-    await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:sheet.actor}),content:descCardHTML(info),...(gmOnly?{whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id)}:{})});
+    await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:sheet.actor}),content:descCardHTML(info),...(gmOnly?{whisper:[...new Set([game.user.id,...ChatMessage.getWhisperRecipients("GM").map(u=>u.id)])]}:{})});
     return true;
   }
   if (action === "sb-lib-ability-post") {
@@ -251,14 +276,15 @@ export async function modularAction(sheet, action, element) {
   if (!gmEdit(sheet)) return true;
   const rows = sourceRows(sheet);
   if (action === "sb-lib-loot-new") {
-    const row = await lootDialog({ item:"",roll:"Always",price:null,quantity:"1",materialCard:"" }, "Add custom loot");
-    if (row && gmEdit(sheet)) await sheet.actor.update({"system.sb.loot":[...sourceRows(sheet),row]});
+    const selection = await lootDialog({ item:"",roll:"Always",price:null,quantity:"1",materialCard:"" }, "Add custom loot");
+    if (selection && gmEdit(sheet)) await sheet.actor.update({"system.sb.loot":[...sourceRows(sheet),selection.row]});
   } else if (action === "sb-lib-loot-edit") {
     const index = Number(element.dataset.index), old = rows[index]; if (!old) return true;
-    const row = await lootDialog(old, "Edit loot drop"); if (!row || !gmEdit(sheet)) return true;
+    const selection = await lootDialog(old, "Edit loot drop"); if (!selection || !gmEdit(sheet)) return true;
     const current=sourceRows(sheet);
     if (JSON.stringify(current[index]) !== JSON.stringify(old)) { warn("Loot changed while editing; reopen the row."); return true; }
-    current[index]=row; await sheet.actor.update({"system.sb.loot":current});
+    current[index]=selection.row; await sheet.actor.update({"system.sb.loot":current});
+    await copyLootToInventory(sheet,selection);
   } else if (action === "sb-lib-loot-delete") {
     const index = Number(element.dataset.index), old = rows[index]; if (!old) return true;
     const ok = await dialog().confirm({window:{title:"Remove loot row?"},content:`<p>Remove <b>${esc(old.item)}</b> from this encounter's loot table? The source item is retained.</p>`,rejectClose:false}).catch(()=>false);
@@ -280,17 +306,18 @@ export async function postLootRoll(sheet) {
   const got=lootRowsForRoll(sourceRows(sheet), r.total);
   const rolls=[r]; const results=[];
   for (const l of got) {
-    const q=parseLootQuantity(l.quantity); let quantity="";
+    const q=parseLootQuantity(l.quantity); let quantity=q?.kind==="legacy"?"As listed":"<b>1</b>";
     if (q?.kind==="dice") {
       const qr=await new Roll(q.formula).evaluate();
       rolls.push(qr); quantity=` × <b>${Math.max(0,qr.total)}</b> <small>(${esc(q.formula)})</small>`;
     } else if (q?.kind==="fixed" && q.value!==1) quantity=` × <b>${q.value}</b>`;
-    else if (!q && l.quantity) quantity=` <small>(quantity: ${esc(l.quantity)}; adjudicate)</small>`;
+    else if (!q && l.quantity) quantity=` <small>${esc(l.quantity)} (adjudicate)</small>`;
     const source=await resolveLootItem(l);
     const label=String(l.item || source?.name || "?").replace(/[{}\]]/g,"");
     const name=source?.uuid ? `@UUID[${source.uuid}]{${esc(label)}}` : `<b>${esc(label)}</b>`;
-    results.push(`<li class="sb-loot-chat-row"><img data-sb-loot-img src="${esc(lootImage(l,source))}" alt="" width="36" height="36"><div>${l.always || /^always$/i.test(l.roll)? "<small>(Always)</small> ":""}${name}${quantity}${l.price!=null&&l.price!==""?` — ${esc(l.price)} G/unit`:""}${l.materialCard?` <small>[${esc(l.materialCard)}]</small>`:""}${l.uuid&&!source?'<small> (source unavailable)</small>':""}</div></li>`);
+    const outcome=l.always||/^always$/i.test(l.roll)?"Always":String(l.roll??"—");
+    results.push(`<tr class="sb-loot-chat-row"><td><b>${esc(outcome)}</b></td><td><div class="sb-loot-chat-item"><img data-sb-loot-img src="${esc(lootImage(l,source))}" alt="" width="36" height="36"><div>${name}${l.materialCard?` <small>[${esc(l.materialCard)}]</small>`:""}${l.uuid&&!source?'<small> (source unavailable)</small>':""}</div></div></td><td>${l.price!=null&&l.price!==""?`${esc(l.price)} G/unit`:"—"}</td><td>${quantity}</td></tr>`);
   }
-  const content=`<div class="sw25-sbloot"><div class="sw25-gmonly"><i class="fas fa-eye-slash"></i> Whisper · GM only</div><header><b>${esc(sheet.actor.name)}</b> — loot 🎲 2d6 = <b>${r.total}</b></header><ul>${results.join("") || '<li class="muted">Nothing dropped</li>'}</ul>${view.swordShards ? `<div>Sword Shards: <b>${esc(view.swordShards)}</b></div>`:""}<p class="hint">Results only. Drag linked items to sheets manually; quantity shown above is not automatically transferred.</p></div>`;
+  const content=`<div class="sw25-sbloot"><div class="sw25-gmonly"><i class="fas fa-eye-slash"></i> Whisper · GM only</div><header><b>${esc(sheet.actor.name)}</b> — loot 🎲 2d6 = <b>${r.total}</b></header><table class="sb-loot-chat-table"><thead><tr><th>2d6 Roll</th><th>Loot</th><th>Value</th><th>Quantity</th></tr></thead><tbody>${results.join("") || '<tr><td colspan="4" class="muted">Nothing dropped</td></tr>'}</tbody></table>${view.swordShards ? `<div>Sword Shards: <b>${esc(view.swordShards)}</b></div>`:""}<p class="hint">Results only. Drag linked items to sheets manually; quantity shown above is not automatically transferred.</p></div>`;
   return ChatMessage.create({ speaker:ChatMessage.getSpeaker({actor:sheet.actor}), rolls, content:await foundry.applications.ux.TextEditor.implementation.enrichHTML(content), whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id) });
 }

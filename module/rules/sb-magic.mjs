@@ -161,7 +161,7 @@ export function spellCard(meta, doc, gmMap = {}, extra = {}) {
   const resist = meta.resist || sys.resist || "";
   const sub = [sys.target || d.target, sys.range || d.range, resist ? `resist ${resist}` : ""].filter(Boolean).join(" · ");
   const img = String(doc?.img ?? "");
-  return { name: meta.name, uuid: meta.uuid ?? null, level: meta.level, sub: sub || "—",
+  return { name: meta.name, uuid: meta.uuid ?? null, level: meta.level, sub: sub || "—", description: sys.description ?? "",
     cost: meta.cost?.raw || (meta.cost?.base != null ? `${meta.cost.base} MP` : "—"),
     img: BAD_IMG.test(img) ? null : img, fallback: SPELL_FALLBACK,
     hasPower: power != null && power !== "", power, key: slugKey(meta.name), gmOnly: !power && spellGmOnly(gmMap, meta.name),

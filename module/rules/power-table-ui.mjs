@@ -9,11 +9,11 @@ const sourceName = s=>({item:"Item-specific table",journal:"World Reference Powe
 export function powerButtonHTML(power, {row=null,source=null,highlight=null,label=null}={}) {
   if (!validRate(power)) return "";
   const rate=Number(power);
-  return `<button type="button" class="sw25-power-lookup" data-sw25-power="${rate}"${validRow(row)?` data-sw25-row="${esc(JSON.stringify(row.map(Number)))}"`:""}${source?` data-sw25-source="${esc(source)}"`:""}${highlight!=null?` data-sw25-highlight="${Number(highlight)||2}"`:""} title="View Power Table" aria-label="View Power ${rate} table">${esc(label??`K${rate}`)}</button>`;
+  return `<button type="button" class="sw25-power-lookup" data-sw25-power="${rate}"${validRow(row)?` data-sw25-row="${esc(JSON.stringify(row.map(Number)))}"`:""}${source?` data-sw25-source="${esc(source)}"`:""}${highlight!=null?` data-sw25-highlight="${Number(highlight)||2}"`:""} title="View Power Table" aria-label="View Power ${rate} table">${esc(label??`Power ${rate}`)}</button>`;
 }
 /** Explicit raw roll for a posted reference/item. Not a damage/apply action. */
 export function powerRollButtonHTML(power,{row=null,source=null,label=null}={}) {
-  const button=powerButtonHTML(power,{row,source,label:label??`Roll K${Number(power)}`});
+  const button=powerButtonHTML(power,{row,source,label:label??`Roll Power ${Number(power)}`});
   return button.replace('class="sw25-power-lookup"','class="sw25-power-lookup sw25-power-direct" data-sw25-direct-roll="true"')
     .replace('title="View Power Table"','title="Roll the raw Power Table value (no automatic item effects)"')
     .replace('aria-label="View Power ','aria-label="Roll raw Power ');
@@ -76,7 +76,7 @@ export function referenceAudience(message, mode=currentRollMode(), user=globalTh
 }
 
 const rawNote="Raw Power Table value only; no bonuses, critical chain, resource costs, XP award or automatic damage.";
-const controls=ref=>`<div class="sw25-power-tools"><button type="button" data-sw25-power-action="roll"><i class="fas fa-dice" aria-hidden="true"></i> Roll K${Number(ref.power)}</button><button type="button" data-sw25-power-action="post"><i class="fas fa-comment" aria-hidden="true"></i> Post Table</button></div>`;
+const controls=ref=>`<div class="sw25-power-tools"><button type="button" data-sw25-power-action="roll"><i class="fas fa-dice" aria-hidden="true"></i> Roll Power ${Number(ref.power)}</button><button type="button" data-sw25-power-action="post"><i class="fas fa-comment" aria-hidden="true"></i> Post Table</button></div>`;
 const statusHTML=message=>`<div class="sw25-power-result" role="status" aria-live="polite">${message??""}</div>`;
 export function referencePanelHTML(ref,highlight=null,status="") {
   return powerRowHTML(ref.power,ref.row,ref.source,highlight)+controls(ref)+statusHTML(status);
@@ -87,7 +87,7 @@ function resultHTML(result) {
     : `<strong>2d6 = ${result.total} · table value ${esc(result.value)}</strong>`;
 }
 function referenceLink(ref,highlight=null) {
-  return powerButtonHTML(ref.power,{row:ref.row,source:ref.source,highlight,label:`K${ref.power} table`});
+  return powerButtonHTML(ref.power,{row:ref.row,source:ref.source,highlight,label:`Power ${ref.power} table`});
 }
 
 /** Real Foundry roll message, honoring source/current visibility and Dice So Nice.

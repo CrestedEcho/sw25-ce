@@ -43,7 +43,7 @@ export function tokenForTarget(card,t){
 export function linkedResistance(message,card,t){
   const matches=Array.from(game.messages?.contents??[]).filter(m=>{
     const d=m.flags?.[SYS]?.targetResistance;
-    if(d?.cardId!==message.id||d.target!==targetKey(t)||d.actorUuid!==t.actorUuid||d.sceneId!==card.sceneId)return false;
+    if(d?.cardId!==(card.resistancePromptId??message.id)||d.target!==targetKey(t)||d.actorUuid!==t.actorUuid||d.sceneId!==card.sceneId)return false;
     const token=tokenForTarget(card,t),user=game.users.get(authorId(m));
     return !!(token&&user&&(user.isGM||token.actor.testUserPermission?.(user,"OWNER")));
   }).sort((a,b)=>(a.timestamp??0)-(b.timestamp??0)||String(a.id).localeCompare(String(b.id)));
@@ -54,7 +54,7 @@ export function outcomeForTarget(message,card,t,raw,cast){
 }
 function visibleTo(message){return message?.isContentVisible!==false&&!message?.blind;}
 async function decide(message,card,t,mode,cast,choice){
-  const key=message.id+":"+targetKey(t),token=tokenForTarget(card,t);
+  const key=(card.resistancePromptId??message.id)+":"+targetKey(t),token=tokenForTarget(card,t);
   if(!token?.actor?.isOwner||!visibleTo(message)||locks.has(key)||linkedResistance(message,card,t))return;
   if(!["accept","resist","refuse"].includes(choice))return;
   locks.add(key);
@@ -68,7 +68,7 @@ async function decide(message,card,t,mode,cast,choice){
       const dice=r.dice?.[0]?.results?.filter(d=>d.active!==false).map(d=>d.result)??[];
       roll={dice,natural:dice.reduce((a,b)=>a+b,0),total:r.total};
     }
-    const decision={cardId:message.id,sceneId:card.sceneId,target:targetKey(t),actorUuid:t.actorUuid,choice,roll};
+    const decision={cardId:card.resistancePromptId??message.id,sceneId:card.sceneId,target:targetKey(t),actorUuid:t.actorUuid,choice,roll};
     const outcome=resistanceOutcome(mode,cast,decision);
     if(!outcome)return;
     const label={full:"Full effect",half:"Half damage",temporary:"Temporary effect",skip:"Negated",manual:"Manual"}[outcome];

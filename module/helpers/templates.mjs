@@ -22,6 +22,7 @@ export const preloadHandlebarsTemplates = async function () {
     "systems/sw25-ce/templates/actor/sb/sb-inventory.hbs",
     "systems/sw25-ce/templates/actor/sb/sb-loot.hbs",
     "systems/sw25-ce/templates/actor/sb/sb-embedded-actions.hbs",
+    "systems/sw25-ce/templates/actor/sb/sb-skillchecks.hbs",
     "systems/sw25-ce/templates/actor/sb/sb-spell-add.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-skills.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-feats-quick.hbs",

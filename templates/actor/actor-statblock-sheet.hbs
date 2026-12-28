@@ -58,7 +58,10 @@
     {{> "systems/sw25-ce/templates/actor/sb/sb-unique-skills.hbs"}}
     {{> "systems/sw25-ce/templates/actor/sb/sb-embedded-actions.hbs"}}
   </div>
-  <div class="tab" data-group="primary" data-tab="magic">
+  <div class="tab" data-group="primary" data-tab="skills">
+    {{> "systems/sw25-ce/templates/actor/sb/sb-skillchecks.hbs"}}
+  </div>
+  <div class="tab sb-magic-tab" data-group="primary" data-tab="magic">
     {{> "systems/sw25-ce/templates/actor/sb/sb-spell-add.hbs"}}
     {{> "systems/sw25-ce/templates/actor/sb/sb-magic.hbs"}}
     {{#unless magic.has}}{{#unless magic.unassigned.length}}{{#unless editMode}}<p class="sb-empty">No spellcasting configured. Use Edit to add magic or drag spells from a compendium.</p>{{/unless}}{{/unless}}{{/unless}}

@@ -423,8 +423,12 @@ a.sb-sk-name:hover { text-decoration:underline; color:#8a3b12; }
 .sb-loot-image-field .sb-loot-browse {width:auto;flex:0 0 auto;}
 .sb-loot-img-override {display:flex;align-items:center;gap:4px;}
 .sw25-sbloot ul {margin:5px 0;padding:0;list-style:none;}
-.sw25-sbloot .sb-loot-chat-row {display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #8a735044;}
-.sw25-sbloot .sb-loot-chat-row > div {min-width:0;overflow-wrap:anywhere;}
+.sw25-sbloot .sb-loot-chat-table {width:100%;table-layout:fixed;border-collapse:collapse;}
+.sw25-sbloot .sb-loot-chat-row {display:table-row;border-bottom:1px solid #8a735044;}
+.sw25-sbloot .sb-loot-chat-table :is(td,th) {padding:4px 3px;vertical-align:middle;overflow-wrap:anywhere;font-size:.78rem;line-height:1.3;}
+.sw25-sbloot .sb-loot-chat-table :is(td,th):first-child {width:46%;}
+.sw25-sbloot .sb-loot-chat-item {display:flex;gap:5px;align-items:center;min-width:0;flex-wrap:wrap;}
+.sw25-sbloot .sb-loot-chat-item > div {min-width:0;overflow-wrap:anywhere;flex:1 1 60px;}
 
 /* Monster reward is a visible, informational marker, independent of combat. */
 .sb-sheet .sb-xp-reward {display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px;color:#624333;}
@@ -432,3 +436,93 @@ a.sb-sk-name:hover { text-decoration:underline; color:#8a3b12; }
 .sb-sheet .sb-xp-reward strong {font-size:14px;color:#713941;}
 .sb-sheet .sb-xp-reward .sb-xp-note {font-size:11px;color:#64584c;}
 .sb-sheet .sb-xp-reward .sb-xp-input {width:8ch;min-width:4ch;max-width:100%;text-align:center;min-height:24px;background:#fffaf0;border:1px solid #b99a64;border-radius:4px;padding:2px 4px;}
+
+/* Skill-check tab: manual NPC/monster bonuses, shared glyphs, expandable notes. */
+.sb-sheet .sw-creature-checks{container-type:inline-size;--cc-border:#a98d62;}
+.sb-sheet .sw-creature-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.sb-sheet .sw-creature-heading h2{margin:0;border:none;color:inherit;font-size:20px;}
+.sb-sheet .sw-creature-heading p,.sw-creature-guide{font-size:11px;margin:4px 0;}
+.sb-sheet .sw-creature-filters{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;}
+.sb-sheet .sw-creature-checks button{background:#f9f1db;color:#3f2918;border:1px solid #a98d62;border-radius:4px;line-height:1.2;min-height:24px;margin:0;padding:4px 7px;width:auto;font-size:11px;}
+.sb-sheet .sw-creature-filters button.active{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:700;}
+.sb-sheet .sw-creature-group{border:1px solid var(--cc-border);border-radius:5px;padding:6px;margin:8px 0;background:#fff2da60;}
+.sb-sheet .sw-creature-group h3{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;padding:4px 6px;background:#e7d6b5;color:#4b2d17;border:none;border-radius:3px;}
+.sb-sheet .sw-creature-group h3 label{display:flex;align-items:center;gap:5px;font-size:11px;text-transform:none;letter-spacing:0;}
+.sb-sheet .sw-creature-checks input[type="number"]{width:52px;height:24px;text-align:center;min-width:0;color:inherit;background:#fffaf0;border-color:#a98d62;}
+.sb-sheet .sw-creature-check-row,.sb-sheet .sw-creature-check-head{display:grid;grid-template-columns:minmax(84px,1fr) 60px 52px 64px 58px;gap:4px;align-items:center;padding:4px;border:1px solid transparent;border-radius:4px;}
+.sb-sheet .sw-creature-check-head{font-size:10px;font-weight:bold;background:#e7d6b5;color:#4b2d17;}
+.sb-sheet .sw-creature-check-row.applies{background:#84ae6040;border-color:#628c56;}
+.sb-sheet .sw-creature-check-row .skc-name{min-width:0;overflow-wrap:anywhere;}
+.sb-sheet .sw-creature-check-row .skc-name b{font-size:13px;}
+.sb-sheet .sw-creature-usebonus{display:flex;justify-content:center;}
+.sb-sheet .sw-creature-usebonus input{margin:0;width:17px;height:17px;}
+.sb-sheet .sw-creature-check-row .skc-reference{margin-left:31px;}
+.sb-sheet .sw-creature-custom-edit{display:grid;gap:5px;}
+.sb-sheet .sw-creature-custom-edit label{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}
+.sb-sheet .sw-creature-custom-edit :is(input,select,textarea){flex:1 1 140px;min-width:0;}
+.sb-sheet .sw-creature-custom-add{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+.sb-sheet .sw-creature-custom-add label{flex:1;}
+.sb-sheet .sw-creature-checks [hidden]{display:none!important;}
+@container (max-width:375px){.sb-sheet .sw-creature-check-row{display:flex;flex-wrap:wrap;}.sb-sheet .sw-creature-check-row .skc-name,.sb-sheet .sw-creature-check-row .skc-reference{flex-basis:100%;margin-left:0;}.sb-sheet .sw-creature-check-head{display:none;}}
+
+/* Stat-block tabs fill the usable area from the top, not the global sticky sheet-body bottom margin. */
+.sb-sheet .sb-shell {align-items:stretch;grid-template-rows:minmax(0,1fr);}
+.sb-sheet .sb-body {position:static;margin:0;align-self:stretch;min-height:0;min-width:0;overflow:auto;z-index:auto;background:var(--sb-panel);color:var(--sb-ink);}
+.sb-sheet .sb-body > .tab {display:none;margin:0;height:auto;min-height:0;min-width:0;align-self:start;}
+.sb-sheet .sb-body > .tab.active {display:block;}
+.sb-sheet .sb-body:has(> .sb-magic-tab.active) {display:flex;flex-direction:column;overflow:hidden;}
+.sb-sheet .sb-body > .sb-magic-tab.active {display:flex;flex:1 1 0;flex-direction:column;min-height:0;min-width:0;align-self:stretch;overflow:hidden;}
+.sb-sheet .sb-magic-tab > :not(.sb-magic) {flex:none;}
+.sb-sheet .sb-magic {display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden;}
+.sb-sheet .sb-magic > :not(.sb-magic-list) {flex:none;}
+.sb-sheet .sb-magic-list {min-height:0;min-width:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+.sb-sheet .sb-magic-list > .sb-mg-skill:first-child {margin-top:0;}
+.sb-sheet .sb-mg-payer {display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:0 0 7px;}
+.sb-sheet .sb-mg-payer select {min-width:0;max-width:100%;height:auto;}
+.sb-sheet .sb-mg-payer small {font-size:.72rem;color:#625448;}
+.sb-sheet .sb-mg-card,.sb-sheet .sb-mg-hdr {grid-template-columns:1.8rem minmax(0,1fr) minmax(2.1rem,.32fr) minmax(2.4rem,.38fr) minmax(3rem,.55fr) minmax(5.4rem,.8fr);}
+.sb-sheet .sb-mg-card > *,.sb-sheet .sb-mg-hdr>* {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.sb-sheet .sb-mg-card .sb-row-description {grid-column:1/-1;align-self:start;}
+.sb-sheet .sb-mg-card .sb-lib-magic-tools {justify-content:flex-end;}
+.sb-sheet .sb-mg-card .sb-lib-magic-tools a {height:auto;white-space:normal;line-height:1.3;overflow-wrap:anywhere;min-width:0;}
+.sb-sheet .sb-row-description {display:block;min-width:0;width:100%;max-width:100%;padding:3px 5px;margin:3px 0 0;border-top:1px dotted var(--sb-line);font-size:.82rem;line-height:1.4;}
+.sb-sheet .sb-row-description > summary {cursor:pointer;color:#624333;font-weight:650;text-align:left;}
+.sb-sheet .sb-row-description > div {overflow-wrap:anywhere;max-width:100%;min-width:0;padding:4px 0;}
+.sb-sheet :is(.sb-row-description,.sb-skill-detail,.sb-notes,.sb-secret) img {max-width:100%;height:auto;}
+.sb-sheet :is(.sb-row-description,.sb-skill-detail,.sb-notes,.sb-secret) table {max-width:100%;table-layout:fixed;overflow-wrap:anywhere;}
+.sb-sheet .sb-items li.item {display:block;}
+.sb-sheet .sb-inv-row {display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;}
+.sb-sheet .sb-inv-row > span:not(.sb-qty) {min-width:0;flex:1 1 90px;overflow-wrap:anywhere;}
+.sb-sheet .sb-inv-row img {width:32px;height:32px;object-fit:contain;flex:none;}
+.sb-sheet :is(.sb-btn,.sb-mg-chip,.sb-mg-roll,.sb-mg-cast,.sb-token-badge) {height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
+.sb-sheet :is(.sb-mg-skill,.sb-pcard,.sb-library-picker,.sb-lib-row,.sb-grid,.sb-effect-row) {max-width:100%;min-width:0;}
+.sb-sheet h3 {font-size:.9rem;line-height:1.35;}
+.sb-sheet .sb-body {font-size:.875rem;line-height:1.4;}
+.sb-sheet :is(.sb-mg-note,.sb-mg-nm div,.sb-grid .f label,.sb-lib-badge) {font-size:.73rem;line-height:1.35;}
+.sb-sheet .sb-grid .f > :is(input,select) {min-width:0;max-width:100%;height:auto;}
+/* Loot rows share their exact visible column order with the header. */
+.sb-sheet .sb-lib-loot-header,.sb-sheet .sb-loot-row {display:grid;align-items:center;grid-template-columns:minmax(3.2rem,.8fr) minmax(0,2.1fr) minmax(3.2rem,.8fr) minmax(2.6rem,.6fr) auto;gap:6px;}
+.sb-sheet .sb-lib-loot-header {font-size:.72rem;font-weight:700;padding:5px 7px;color:#624333;border-bottom:1px solid var(--sb-line);}
+.sb-sheet .sb-loot-name {display:flex;align-items:center;gap:6px;min-width:0;}
+.sb-sheet .sb-loot-name > :not(img) {min-width:0;overflow-wrap:anywhere;}
+.sb-sheet .sb-loot-row :is(.sb-loot-roll,.sb-loot-value,.sb-loot-qty) {min-width:0;overflow-wrap:anywhere;}
+.sb-sheet .sb-loot-row .sb-lib-tools {min-width:0;justify-content:flex-end;}
+@container (max-width:790px) {
+ .sb-sheet .sb-mg-card,.sb-sheet .sb-mg-hdr {grid-template-columns:1.6rem minmax(0,1fr) minmax(2rem,.35fr) minmax(2.4rem,.42fr);}
+ .sb-sheet .sb-mg-card > :nth-child(5),.sb-sheet .sb-mg-card > :nth-child(6) {grid-column:span 2;}
+ .sb-sheet .sb-mg-card > .sb-row-description {grid-column:1/-1;}
+ .sb-sheet .sb-lib-loot-header,.sb-sheet .sb-loot-row {grid-template-columns:minmax(2.6rem,.75fr) minmax(0,2fr) minmax(2.7rem,.8fr) minmax(2.4rem,.65fr);}
+ .sb-sheet .sb-loot-row .sb-lib-tools {grid-column:1/-1;}
+}
+@container (max-width:510px){
+ .sb-sheet .sb-shell {display:block;overflow:auto;}
+ .sb-sheet .sb-body:has(> .sb-magic-tab.active),.sb-sheet .sb-body > .sb-magic-tab.active,.sb-sheet .sb-magic {display:block;overflow:visible;}
+ .sb-sheet .sb-magic-list {max-block-size:65dvh;overflow:auto;}
+ .sb-sheet .sb-loot-name {flex-wrap:wrap;}
+}
+.sb-sheet .sb-body > .tab.active:not(.sb-magic-tab) {display:flow-root;}
+.sb-sheet .sb-body > .tab > :first-child {margin-top:0;}
+/* Content-box defaults in native inputs can spill several pixels into the next grid cell. */
+.sb-sheet,.sb-sheet * {box-sizing:border-box;}
+.sb-sheet .sw-creature-check-row > :is(input,button,div,label) {min-width:0;max-width:100%;}
+.sb-sheet .sw-creature-check-row > button {height:auto;white-space:normal;}

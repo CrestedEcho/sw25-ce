@@ -12,6 +12,7 @@ import { rollMessageData, currentRollMode, rollModeFields } from "./dice-fx.mjs"
 import { usableStones, makoLimit, finalCost, payPlan, stoneAfterPay, mpLine, shortLine } from "./spell-pay.mjs";
 import { conditionFor } from "./conditions.mjs";
 import { selectedSpellActivation, resolveSpellCheck } from "./spell-activation.mjs";
+import { spellCastingBonus } from "./spell-activation.mjs";
 import { spellInfo, descCardHTML, castCardHTML, castWindowHTML, rowData, effectData, spellTargetMode } from "./spell-card.mjs";
 import { checkPartsFor, breakdownHTML, criticalPartsFor } from "./roll-breakdown.mjs";
 import { resistanceMode, renderResistancePanel, outcomeForTarget, tokenForTarget, linkedResistance, registerResistanceRefresh } from "./resistance-flow.mjs";
@@ -29,7 +30,9 @@ const beltN = () => { try { return Number(game.settings.get("sw25-ce", "beltSlot
 export async function postSpellDescription(actor, item) {
   const info = spellInfo(item);
   info.description = await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description ?? "", { relativeTo: item });
-  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: descCardHTML(info) });
+  const gmOnly=usesSbPool(actor)&&castIsWhisper(spellMeta(item),actor.getFlag?.("sw25-ce","sbSpellGmOnly")??{});
+  if(gmOnly&&!actor.isOwner)return;
+  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: descCardHTML(info),...(gmOnly?{whisper:[...new Set([game.user.id,...ChatMessage.getWhisperRecipients("GM").map(u=>u.id)])]}:{}) });
 }
 
 /**
@@ -129,14 +132,15 @@ async function cardItem(c,a){try{return a.items.get(c.itemId)??(c.itemUuid?await
 function castAudience(isSb,item,hasPower,actor){
   const mode=currentRollMode();
   if(mode==="blindroll")return null; // a player-owned interactive card cannot contain a hidden result.
-  if(isSb&&castIsWhisper({name:item.name,power:hasPower?item.system.power:null},actor.getFlag?.(SYS,"sbSpellGmOnly")??{}))return ChatMessage.getWhisperRecipients("GM").map(u=>u.id);
+  if(isSb)return [...new Set([game.user.id,...ChatMessage.getWhisperRecipients("GM").map(u=>u.id)])];
   return rollModeFields(mode,{selfId:game.user.id,gmIds:Array.from(game.users??[]).filter(u=>u.isGM).map(u=>u.id)}).whisper;
 }
 function spellPt(item,info){
   const s=item.system??{}, rate=Number(info.powerRate??s.power?.rate??s.power?.value??s.power);
   if(!Number.isInteger(rate)||rate<0||rate>100) return null;
   const pt=Array.isArray(s.powertable)?[...s.powertable]:Array(21).fill(0);pt[0]=rate;
-  const delta=Number.isFinite(Number(s.totalcvalue))&&Number.isFinite(Number(s.cvalue))?Number(s.totalcvalue)-Number(s.cvalue):0;
+  const hasNumber=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
+  const delta=hasNumber(s.totalcvalue)&&hasNumber(s.cvalue)?Number(s.totalcvalue)-Number(s.cvalue):0;
   pt[1]=info.heal?13:(Number(s.powerCrit)||Number(s.cvalue)||10)+delta;
   for(let i=0;i<10;i++)pt[3+i]=info.powerRow?.[i]??s.power?.table?.[i]??s["pt"+(i+3)]??null;
   pt[13]=Number(s.powerbase)||0;
@@ -163,6 +167,8 @@ export async function castSpellFlow(actor,item,opts={}){
   info.resistanceRaw=item.system?.resist||info.resist;
   info.embeddedEffects=!!itemEffectTemplates(original).length;
   const audience=castAudience(isSb,item,hasPower,actor);
+  const publishResult=isSb&&(!currentRollMode()||currentRollMode()==="publicroll");
+  const concealTitle=isSb&&castIsWhisper({name:item.name,power:hasPower?item.system.power:null},actor.getFlag?.(SYS,"sbSpellGmOnly")??{});
   if(audience===null)return ui.notifications.warn("A blind cast needs manual GM resolution. Choose a non-blind mode to create an interactive card.");
   actorLocks.add(actor.uuid);
   let message=null;
@@ -179,7 +185,8 @@ export async function castSpellFlow(actor,item,opts={}){
     const mode=selectedSpellActivation(info.activation,r.activation),cast=mode.check?null:(await resolveSpellCheck(mode,0,()=>{throw Error("No roll expected");})).cast;
     info.description=await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description??"",{relativeTo:original instanceof foundry.abstract.Document?original:actor});
     const cb=Number(item.system?.checkbase)||0;
-    const data={version:1,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,itemUuid:original.uuid??null,author:game.user.id,sceneId:scene(),stage:"paying",info:{...info,description:""},mode,cost,short:p.short,statBlock:isSb,checkBase:cb,checkParts:checkPartsFor(actor,item,cb,{statBlock:isSb}),cast,powerPt:pt,powerParts:pt?checkPartsFor(actor,item,pt[13],{power:true,statBlock:isSb}):[],criticalParts:pt?criticalPartsFor(actor,item,pt[1],info.heal):[],targets:[],casterOnly:casterOnly(info),casterPart:r.part??null,targetMax:spellTargetMode(info.target,info.range)==="single"?Math.max(1,Math.floor(Number(r.targets)||1)):50,damageMode:"individual",powerByTarget:{},chain:null};
+    const specialCasting=spellCastingBonus(original), finalCb=cb+specialCasting.reduce((sum,p)=>sum+p.value,0);
+    const data={version:1,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,itemUuid:original.uuid??null,author:game.user.id,sceneId:scene(),stage:"paying",info:{...info,description:""},mode,cost,short:p.short,statBlock:isSb,publishResult,concealTitle,checkBase:finalCb,checkParts:[...checkPartsFor(actor,item,cb,{statBlock:isSb}),...specialCasting],cast,powerPt:pt,powerParts:pt?checkPartsFor(actor,item,pt[13],{power:true,statBlock:isSb}):[],criticalParts:pt?criticalPartsFor(actor,item,pt[1],info.heal):[],targets:[],casterOnly:casterOnly(info),casterPart:r.part??null,targetMax:spellTargetMode(info.target,info.range)==="single"?Math.max(1,Math.floor(Number(r.targets)||1)):50,damageMode:"individual",powerByTarget:{},chain:null};
     const costNote=`${cost} MP${notes.length?` (${notes.join(", ")})`:""}`;
     message=await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:shell(info,{mode,pay:p,actorName:actor.name,costNote}),whisper:audience,flags:{[SYS]:{spellWorkflow:data}}});
     if(!message)throw Error("Chat card not created");
@@ -193,6 +200,42 @@ async function postSpellRoll(message,actor,roll,label,body){
   const data=rollMessageData({speaker:ChatMessage.getSpeaker({actor}),content:`<div class="sw25-spellcard"><b>${safe(label)}</b>${body??""}</div>`,rolls:[roll]},{mode:"publicroll"});data.whisper=whisperOf(message);delete data.blind;
   return ChatMessage.create(data);
 }
+// Only the chosen result (and automatic-success/failure category necessary for
+// contests) is copied to a player-accessible message, never the die array,
+// fixed Magic Power, formula, item snapshot, or MP pool.
+export function publicSpellCheck(cast){
+  if(!cast)return null;
+  return {total:cast.total,automatic:!!cast.automatic,fumble:!!cast.fumble,natural:cast.natural===2||cast.natural===12?cast.natural:7};
+}
+const publicSpellName=c=>c.concealTitle?"Unknown spell":c.info.name;
+async function publicSpellResult(message,actor,c,text){
+  if(!c.publishResult)return;
+  return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:`<div class="sw25-spellcard"><b>${safe(publicSpellName(c))}</b><p>${safe(text)}</p></div>`,whisper:[]});
+}
+// A sanitized prompt is owned by the GM; target owners may post their own
+// linked decision without needing the private mechanics card. All decisions
+// are validated against the GM's frozen token/part list by linkedResistance.
+async function syncPublicResistance(message,c,actor,targets){
+  const mode=resistanceMode(c.info.resistanceRaw??c.info.resist);
+  if(!c.publishResult||!actor.isOwner||!mode.required&&!mode.optional)return null;
+  const publicCard={sceneId:c.sceneId,targets,cast:publicSpellCheck(c.cast),raw:c.info.resistanceRaw??c.info.resist};
+  const content=`<div class="sw25-spellcard"><b>${safe(publicSpellName(c))} · Resistance</b><p>${publicCard.cast?.automatic?"No casting check":`Casting result: ${safe(publicCard.cast?.total)}`}</p><div class="sw25-public-resistance"></div></div>`;
+  const old=c.resistancePromptId&&game.messages.get(c.resistancePromptId);
+  if(old){await old.update({content,[`flags.${SYS}.publicResistance`]:publicCard});return old.id;}
+  const posted=await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content,whisper:[],flags:{[SYS]:{publicResistance:publicCard}}});
+  return posted?.id??null;
+}
+export async function setSpellTargets(message,targets){
+  const c=getCard(message),actor=c&&await cardActor(c);
+  if(!c||!owns(message,actor)||c.stage!=="resolved"||castLocks.has(message.id)||powerStarted(c)||c.targets?.some(t=>linkedResistance(message,c,t)))return;
+  if(!Array.isArray(targets)||targets.length>(c.targetMax??50)||targets.some(t=>!tokenForTarget({...c,sceneId:scene()},t)))return;
+  castLocks.add(message.id);
+  try{
+    const next={...c,sceneId:scene(),targets};
+    const id=await syncPublicResistance(message,next,actor,targets);
+    await setCard(message,{...next,...(id?{resistancePromptId:id}:{})});
+  }finally{castLocks.delete(message.id);}
+}
 export async function resolveCasting(message){
   let c=getCard(message);const a=c&&await cardActor(c);c=getCard(message);
   if(!c||c.stage!=="posted"||!c.mode.check||!owns(message,a)||castLocks.has(message.id))return;
@@ -205,6 +248,7 @@ export async function resolveCasting(message){
     const next={...c,cast:result,stage:cast.fumble?"failed":"resolved"};
     await setCard(message,next);
     if(roll)await postSpellRoll(message,a,roll,`${c.info.name}: Casting ${result.total}${result.fumble?" · Fumble (+50 XP)":""}`,breakdownHTML(result));
+    await publicSpellResult(message,a,next,result.fumble?"Casting failed (automatic failure).":`Casting result: ${result.total}`);
   }catch(e){await setCard(message,{...c,stage:"error",error:"Casting interrupted. Costs were paid; do not repeat."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
 }
@@ -238,6 +282,11 @@ export async function rollSpellPower(message,expectedStep=null,targetKey=null){
     const half=shared?targets.every(t=>t.outcome==="half"):t.outcome==="half";
     const shownTotal=half?Math.ceil(result.firstTotal/2):result.powerResult;
     await postSpellRoll(message,a,roll,`${c.info.name} · ${shared?"Shared (GM option)":t.name}: ${c.info.heal?"Healing":"Damage"} roll ${chain.rolls.length}${chain.pending?" · CRITICAL!":""}`,`<div>Table value: ${safe(result.powerRolls?.at(-1)?.value)} · ${half?"Resisted, half":"Running total"}: ${safe(shownTotal)}</div>`);
+    if(!chain.pending){
+      const eligible=shared?targets:[t];
+      for(const target of eligible){const resisted=target.outcome==="half",amount=resisted?Math.ceil(result.firstTotal/2):result.powerResult;
+        await publicSpellResult(message,a,c,`${target.name}: ${c.info.heal?"Healing":"Damage"} ${amount}${resisted?" (resisted, half)":""}`);}
+    }
   }catch(e){await setCard(message,{...c,stage:"error",error:"Power roll interrupted; review the cast."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
 }
@@ -305,8 +354,9 @@ export async function applySpell(message,{remote=false,userId=null}={}){
     }
     await setCard(message,{...c,stage:"applied",applied:names});
     // Private cast contents never become public through an application summary.
-    if(hits.length&&!whisperOf(message).length)await postApplyResults(c.info.heal?"heal":"magic",hits,targets.map(t=>t.actor));
+    if(hits.length&&(!whisperOf(message).length||c.publishResult))await postApplyResults(c.info.heal?"heal":"magic",hits,targets.map(t=>t.actor));
     await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:a}),content:`<div class="sw25-spelldmg">${safe(c.info.name)} applied to ${safe(names.join(", ")||"no targets (all resisted)")}</div>`,whisper:whisperOf(message)});
+    if(c.publishResult)await publicSpellResult(message,a,c,`Applied to ${names.join(", ")||"no targets (all resisted)"}.`);
   }catch(e){await setCard(message,{...c,stage:"error",error:"Application interrupted after "+(names.join(", ")||"no confirmed target")+". Check target effects before retrying."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
 }
@@ -335,7 +385,7 @@ async function renderWorkflow(message,root){
     const section=document.createElement("section");box.append(section);
     renderResistancePanel(section,message,c,{raw:c.info.resistanceRaw??c.info.resist,cast,canEdit:can&&!powerStarted(c),max:c.targetMax,updateTargets:async targets=>{
       const live=getCard(message);if(live.stage!=="resolved"||castLocks.has(message.id)||powerStarted(live)||live.targets?.some(t=>linkedResistance(message,live,t)))return;
-      await setCard(message,{...live,sceneId:scene(),targets});
+      await setSpellTargets(message,targets);
     }});
   }else if(c.casterOnly)box.insertAdjacentHTML("beforeend","<p>Target: caster only.</p>");
   if(c.powerPt){
@@ -393,11 +443,22 @@ async function applyStatusToActors(actors, st, {quiet=false,part=null}={}) {
   if (!st || !(st.id || st.label)) return;
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const eff = { ...st, label: st.label || (cond ? game.i18n.localize(`SW25.Condition.${cond.id}.Name`) : st.id) };
+  // Resistance modifiers and whole-character Stun are global, not per-part.
+  const global=st.id==="stun" || (!!st.changes?.length&&st.changes.every(c=>["fortitude","willpower","system.effect.vitres","system.effect.mndres"].includes(c.key)));
+  if(global)part=null;
   const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null,part });
   for (const a of new Map(actors.map(a=>[a.uuid??a.id,a])).values()) {
     // Same source and same effect refresh its timer instead of stacking an accidental second apply.
     const scope=e=>e.flags["sw25-ce"].spellEffect.part??(sbParts(a).length===1?0:null);
-    const existing=data.origin?a.effects.find(e=>e.origin===data.origin&&e.name===data.name&&e.flags?.["sw25-ce"]?.spellEffect&&scope(e)===scope(data)):null;
+    const verified=data.flags["sw25-ce"].spellEffect.verified;
+    const matches=Array.from(a.effects??[]).filter(e=>{
+      const meta=e.flags?.["sw25-ce"]?.spellEffect;
+      return !!meta&&e.name===data.name&&((verified&&meta.spell===data.flags["sw25-ce"].spellEffect.spell)||(data.origin&&e.origin===data.origin))&&(global||scope(e)===scope(data));
+    });
+    const existing=matches[0]??null;
+    // Same named audited spell does not stack across casters; clean up only
+    // previous copies of this spell in the identical scope.
+    if(matches.length>1)await a.deleteEmbeddedDocuments("ActiveEffect",matches.slice(1).map(e=>e.id));
     if(existing)await a.updateEmbeddedDocuments("ActiveEffect",[{...foundry.utils.deepClone(data),_id:existing.id}]);
     else await a.createEmbeddedDocuments("ActiveEffect",[foundry.utils.deepClone(data)]);
   }
@@ -408,10 +469,16 @@ async function applyStatusToActors(actors, st, {quiet=false,part=null}={}) {
 
 export function registerSpellCards() {
   registerResistanceRefresh();
+  Hooks.on("createChatMessage",m=>{
+    const id=m.flags?.[SYS]?.targetResistance?.cardId;if(!id)return;
+    for(const parent of game.messages.contents??[])if(parent.isContentVisible!==false&&getCard(parent)?.resistancePromptId===id)ui.chat?.updateMessage?.(parent);
+  });
   globalThis.Handlebars?.registerHelper("sw25SpellRow", (item) => rowData(item ?? {}));
   Hooks.on("renderChatMessageHTML", (_msg, el) => {
     el=el?.[0]??el;
     renderWorkflow(_msg,el).catch(e=>console.warn("sw25 | spell card render",e));
+    const prompt=_msg.flags?.[SYS]?.publicResistance,box=el.querySelector(".sw25-public-resistance");
+    if(prompt&&box&&_msg.isContentVisible!==false)renderResistancePanel(box,_msg,prompt,{raw:prompt.raw,cast:prompt.cast,canEdit:false});
     el.querySelectorAll?.("[data-sw25-status]").forEach((b) => b.addEventListener("click", (ev) => {
       ev.preventDefault();
       let st = null; try { st = JSON.parse(b.dataset.sw25Effect || "null"); } catch { st = null; }

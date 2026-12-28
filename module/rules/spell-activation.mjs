@@ -96,3 +96,11 @@ export function nativeActivationLabel(item={}) {
     s.prep?"Combat Preparation":null,
     s.decla||(feat&&s.type==="declaration")?"Declared":null].filter(Boolean).join(" / ")||"Timing unspecified";
 }
+
+/** Audited item-specific Spellcasting modifier, separate from damage Magic Power. */
+export function spellCastingBonus(item={}) {
+  const f=item.flags?.["sw25-ce"];
+  const value=Number(f?.effectAudit?.castingCheckBonus);
+  if(!Number.isFinite(value)||!value)return [];
+  return [{label:item.name+" — casting modifier",value}];
+}

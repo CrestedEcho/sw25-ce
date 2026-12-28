@@ -73,7 +73,7 @@ export function readRoll(dice, total) {
 /** "auto-fail" | "auto-success" | null for one roll. */
 export function natural(r) {
   if (!r) return null;
-  if (r.natural === 2) return "auto-fail";
+  if (r.forcedFailure || r.natural === 2) return "auto-fail";
   if (r.natural === 12) return "auto-success";
   return null;
 }
@@ -87,7 +87,7 @@ export function contest(acc, eva) {
   if (!acc || !eva) return null;
   const a = natural(acc), e = natural(eva);
   if (a === "auto-fail") return { result: "miss", why: "Accuracy rolled a natural 2 (automatic failure)" };
-  if (e === "auto-fail") return { result: "hit", why: "Evasion rolled a natural 2 (automatic failure)" };
+  if (e === "auto-fail") return { result: "hit", why: eva.forcedFailure ? "Evasion automatically failed: "+eva.forcedFailure : "Evasion rolled a natural 2 (automatic failure)" };
   if (a === "auto-success" && e !== "auto-success") return { result: "hit", why: "Accuracy rolled a natural 12 (automatic success)" };
   if (e === "auto-success" && a !== "auto-success") return { result: "miss", why: "Evasion rolled a natural 12 (automatic success)" };
   if (acc.total > eva.total) return { result: "hit", why: `${acc.total} beats ${eva.total}` };
@@ -97,7 +97,7 @@ export function contest(acc, eva) {
 
 /** Formula line that expands into the source of each part. */
 export function breakdownHTML(chk, roll = null) {
-  if (!chk) return "";
+  if (!chk || roll?.forcedFailure) return "";
   const rows = [`<li><span>Dice</span><b>2d6${roll ? ` (${roll.dice.join(" + ")} = ${roll.natural})` : ""}</b></li>`]
     .concat(chk.parts.map((p) => `<li><span>${esc(p.label)}</span><b>${signed(p.value)}</b></li>`)).join("");
   return `<details class="sw25-ac-bd"><summary>${esc(chk.formula)}</summary><ul>${rows}${roll?`<li class="tot"><span>Final result</span><b>${esc(roll.total)}</b></li>`:""}</ul></details>`;
@@ -105,9 +105,10 @@ export function breakdownHTML(chk, roll = null) {
 
 function rollHTML(r) {
   if (!r) return "";
+  if(r.forcedFailure)return `<span class="sw25-ac-nat fail">${esc(r.forcedFailure)}: automatic failure (no dice; no fumble XP)</span>`;
   const n = natural(r);
   const tag = n === "auto-fail" ? ` <span class="sw25-ac-nat fail">natural 2: automatic failure</span>` : n === "auto-success" ? ` <span class="sw25-ac-nat crit">natural 12: automatic success</span>` : "";
-  return `<span class="sw25-ac-total">${esc(r.total)}</span><span class="sw25-ac-dice">(${r.dice.join(" + ")})</span>${tag}`;
+  return `<span class="sw25-ac-total">${esc(r.total)}</span>${r.dice?.length?`<span class="sw25-ac-dice">(${r.dice.join(" + ")})</span>`:""}${tag}`;
 }
 
 /**

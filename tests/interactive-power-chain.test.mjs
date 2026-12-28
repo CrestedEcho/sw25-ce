@@ -184,3 +184,33 @@ test("physical Critical Ray is read at damage time and only its tagged technique
  chain=msg.flags["sw25-ce"].dmgcard.chain;
  assert.equal(chain.rolls[0].total,11);assert.deepEqual(consumed,["ray"]);assert.equal(spy.count,2);
 });
+test("NPC attack declaration and public rolls contain no fixed stats or formulas; GM-only damage still uses Apply",async()=>{
+ const {flow}=await loadRollAndFlow();
+ const spy=scripted([[4,3],[5,4]]);
+ const actor={id:"npc",name:"Bee",type:"monster",isOwner:true,items:new Map(),system:{sb:{},sbView:{parts:[{name:"Stinger",accuracy:{fixed:19},damage:"2d+12"}]}}};
+ let messages=[];
+ globalThis.game={user:{id:"gm",isGM:true,targets:[]},users:[{id:"gm",isGM:true}],actors:new Map([[actor.id,actor]]),messages:{get:id=>messages.find(m=>m.id===id),get contents(){return messages}},settings:{get:()=>"publicroll"}};
+ globalThis.canvas={scene:{id:"s"},tokens:{controlled:[]}};
+ globalThis.ui={notifications:{warn:x=>assert.fail(x)}};
+ globalThis.ChatMessage={getSpeaker:()=>({actor:actor.id}),getWhisperRecipients:()=>[{id:"gm"}],applyRollMode:(data,mode)=>{if(mode==="gmroll")data.whisper=["gm"]},create:async data=>{
+  const msg={...data,id:"m"+messages.length,isOwner:true,isContentVisible:true,getFlag:(s,k)=>msg.flags?.[s]?.[k],async setFlag(s,k,v){msg.flags[s][k]=v;}};
+  messages.push(msg);return msg;
+ }};
+ const m=await flow.postAttackCard(actor,{partIndex:0});
+ assert.doesNotMatch(JSON.stringify(m),/2d\+12|Standard Value|2d6 \+ 12/);
+ assert.equal(m.flags["sw25-ce"].attack.state.acc,null);assert.equal(m.flags["sw25-ce"].attack.damage,null);
+ await flow.onAccuracy(m);assert.equal(spy.count,1);
+ const detail=messages[1],publicCheck=messages[2];assert.deepEqual(detail.whisper,["gm"]);assert.ok(detail.rolls?.length);assert.equal(detail.flags,undefined);assert.deepEqual(publicCheck.whisper,[]);assert.equal(publicCheck.rolls,undefined);
+ assert.doesNotMatch(publicCheck.content,/Standard Value|2d6|4 \+ 3/);
+ assert.deepEqual(publicCheck.flags["sw25-ce"].attackRoll.roll.dice,[]);
+ await flow.onDamage(m);assert.equal(spy.count,2);
+ const damage=messages[3],publicDamage=messages[4];assert.deepEqual(damage.whisper,["gm"]);assert.match(damage.content,/sw25-dc-panel/);
+ assert.equal(publicDamage.rolls,undefined);assert.equal(publicDamage.flags,undefined);assert.doesNotMatch(publicDamage.content,/2d6|Damage bonus|sw25-dc-panel/);
+});
+test("Healing Potion Power 20, dice 3 + 1: two recovered points, zero critical hits",async()=>{
+ const {roll}=await loadRollAndFlow();
+ const chain=roll.advancePowerChain(roll.createPowerChain("2d6",p(20,13,0),{}),[3,1]);
+ const r=roll.summarizePowerChain(chain);
+ assert.equal(r.rawPowerResult,2);assert.deepEqual(r.eachPowerResult,[2]);assert.equal(r.powerResult,2);
+ assert.equal(r.rollCount,0);assert.equal(chain.pending,false);
+});

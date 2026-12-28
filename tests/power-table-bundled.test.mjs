@@ -12,7 +12,7 @@ test("bundled table: Power 0..100, totals 3..12, credited as unofficial communit
   assert.match(readFileSync(new URL("../module/data/power-table.mjs", import.meta.url), "utf8"), /Unofficial, community-made/);
 });
 
-test("spot values match the community CSV", () => {
+test("spot values match the audited community table", () => {
   assert.deepEqual(POWER_TABLE[0], [0, 0, 0, 1, 2, 2, 3, 3, 4, 4]);
   assert.deepEqual(POWER_TABLE[1], [0, 0, 0, 1, 2, 3, 3, 3, 4, 4]);
   assert.deepEqual(POWER_TABLE[2], [0, 0, 0, 1, 2, 3, 4, 4, 4, 4]);
@@ -21,6 +21,10 @@ test("spot values match the community CSV", () => {
   assert.deepEqual(powerLookup(100, 12), { value: 30, source: "bundled" });
   assert.deepEqual(powerLookup(99, 3), { value: 8, source: "bundled" });
   assert.equal(powerLookup(0, 7).value, 2);
+  // Full appendix audit: only K96 / total 10 was incorrect in the original community data.
+  assert.equal(powerLookup(96, 10).value,23);
+  assert.equal(powerLookup(96,9).value,22);
+  assert.equal(powerLookup(97,10).value,24);
 });
 
 test("precedence: filled journal row wins per Power, blank journal row falls back, nothing -> source null", () => {

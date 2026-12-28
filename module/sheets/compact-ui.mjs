@@ -101,10 +101,19 @@ function applyFilter(sheet,root,tab) {
   if(tab==="combat")for(const group of pane.querySelectorAll(".sw-cp-action-list"))group.classList.toggle("sw-cp-filter-hide",filter!=="all"&&group.dataset.group!==filter);
   for(const btn of pane.querySelectorAll("[data-compact-filter]"))btn.classList.toggle("active",btn.dataset.compactFilter===filter);
 }
+/** Preserve row controls and columns while opening a full-width sibling panel. */
+export function toggleCompactDescription(sheet,button) {
+  const panel=button.closest(".sw-cp-action")?.querySelector(":scope > .sw-cp-desc");
+  if(!panel)return;
+  const expanded=button.getAttribute("aria-expanded")!=="true";
+  button.setAttribute("aria-expanded",String(expanded));panel.hidden=!expanded;
+  (sheet._sw25Adv??={})[button.dataset.cpDetail]=expanded;
+}
 export function bindCompactListeners(sheet,html) {
   const root=html?.[0]??html;
   if(!root?.querySelector(".sw-compact"))return;
   decorateCompactRows(sheet,root);
+  html.on("click","[data-cp-detail]",ev=>{ev.preventDefault();ev.stopPropagation();toggleCompactDescription(sheet,ev.currentTarget);});
   html.on("click","[data-compact-run]",async ev=>{ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget;if(b.disabled)return;b.disabled=true;try{await runCompactShortcut(sheet,b.dataset.compactRun,b.dataset.compactAction);}finally{b.disabled=b.getAttribute("aria-disabled")==="true";}});
   html.on("click","[data-fav-key]",async ev=>{
     ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget,key=b.dataset.favKey,op=b.dataset.favOp??"toggle";

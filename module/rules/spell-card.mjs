@@ -22,11 +22,11 @@ const val = (v) => { const t = txt(v); return t === "-" || t === "—" ? "" : t;
 /** Friendly stat keys for spell effects -> ActiveEffect change keys (mode ADD). Unknown keys pass through as-is. */
 export const EFFECT_KEYS = {
   accuracy: "system.attributes.efhitmod", evasion: "system.attributes.efdodgemod", damage: "system.attributes.efdmod",
-  defense: "system.attributes.efppmod", move: "system.attributes.move.efmovemod",
+  defense: "system.attributes.efppmod", fortitude: "system.effect.vitres", willpower: "system.effect.mndres", move: "system.attributes.move.efmovemod",
   dex: "system.abilities.dex.efvaluemodify", agi: "system.abilities.agi.efvaluemodify", str: "system.abilities.str.efvaluemodify",
   vit: "system.abilities.vit.efvaluemodify", int: "system.abilities.int.efvaluemodify", mnd: "system.abilities.mnd.efvaluemodify",
 };
-const STAT_WORDS = { accuracy: "Accuracy", evasion: "Evasion", damage: "Damage", defense: "Defense", move: "Movement", dex: "Dexterity", agi: "Agility", str: "Strength", vit: "Vitality", int: "Intelligence", mnd: "Spirit" };
+const STAT_WORDS = { accuracy: "Accuracy", evasion: "Evasion", damage: "Damage", defense: "Defense", fortitude: "Fortitude", willpower: "Willpower", move: "Movement", dex: "Dexterity", agi: "Agility", str: "Strength", vit: "Vitality", int: "Intelligence", mnd: "Spirit" };
 const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 /** Rounds from a spell time text: "(18 rounds)", "3 minutes" (x6), "10 seconds" (/10), "1 round". 0 when unknown/instant. */
@@ -63,7 +63,7 @@ export function effectData(st, { img = null, origin = null, spell = "", combat =
   const changes = (st.changes ?? []).map((c) => ({ key: EFFECT_KEYS[c.key] ?? c.key, mode: 2, value: String(c.value), priority: 20 }));
   const desc = [st.description, changesText(st.changes)].filter(Boolean).map(esc).join("<br>");
   return { name: st.label || cond?.name || "Effect", img, statuses, changes, system:{changes:changes.map(c=>({key:c.key,type:"add",value:c.value,priority:c.priority}))}, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
-    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review, ...(Number.isInteger(part)?{part}:{}) }, appliedRestThrough:null } } };
+    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review, verified: /^Verified: /.test(st.note??""), ...(Number.isInteger(part)?{part}:{}) }, appliedRestThrough:null } } };
 }
 /** Damage-type tags (poison, curse...) are labels, not statuses. */
 export function tagsOf(sys = {}) {
@@ -106,7 +106,7 @@ export function spellTargetMode(target, range = "") {
   if (/\bany number\b|\bmultiple\b|\ball (allies|characters|targets|enemies|creatures)\b/.test(t)) return "multi";
   const n = t.match(/\b(\d+)\s+characters?\b/);
   if (n && Number(n[1]) > 1) return "multi";
-  if (/\b1 character\b|\bone character\b|\bcaster\b|\b1 target\b|\btouch\b/.test(t)) return "single";
+  if (/\b1 (?:entire )?character\b|\bone (?:entire )?character\b|\bcaster\b|\b1 target\b|\btouch\b/.test(t)) return "single";
   return "unknown";
 }
 /** Short line under the name in the list: "Truespeech · Lv1 · resist: Half". */
@@ -161,8 +161,8 @@ export function statusButtonHTML(st) {
   if (!st) return "";
   const what = [st.description, changesText(st.changes)].filter(Boolean).join(" · ");
   const verb = st.buff ? "Apply Buff" : "Apply Effect";
-  const tip = `${st.buff ? "Adds this buff to" : "Adds this effect to"} the tokens on the Applies to line${st.rounds ? ` for ${st.rounds} rounds` : ""}.${what ? ` ${what}.` : ""}${st.buff ? "" : " Skip it for targets that resisted."}${st.review ? " Unreviewed: guessed from the spell text, check before use." : ""}`;
-  return `<button type="button" class="sw25-sc-btn status${st.buff ? " buff" : ""}" data-sw25-status="${esc(st.id)}" data-sw25-effect="${esc(JSON.stringify(st))}" data-label="${esc(st.label)}" data-rounds="${st.rounds}" data-tooltip="${esc(tip)}">${verb}: ${esc(st.label)}${st.rounds ? ` (${st.rounds} rd)` : ""}${st.review ? ` <span class="sw25-sc-unrev">unreviewed</span>` : ""}</button>`;
+  const tip = `${st.buff ? "Adds this buff to" : "Adds this effect to"} the tokens on the Applies to line${st.rounds ? ` for ${st.rounds} rounds` : ""}.${what ? ` ${what}.` : ""}${st.buff ? "" : " Skip it for targets that resisted."}${st.review ? " Manual review required before application." : ""}`;
+  return `<button type="button" class="sw25-sc-btn status${st.buff ? " buff" : ""}" data-sw25-status="${esc(st.id)}" data-sw25-effect="${esc(JSON.stringify(st))}" data-label="${esc(st.label)}" data-rounds="${st.rounds}" data-tooltip="${esc(tip)}">${verb}: ${esc(st.label)}${st.rounds ? ` (${st.rounds} rd)` : ""}${st.review ? ` <span class="sw25-sc-unrev">review</span>` : ""}</button>`;
 }
 
 /** Cast window body. ctx = { info, base, mp, mpMax, targets:{source,multiplier}|null, sur:{label,mp}|null, stones:makoInfo[], limit, nTargets }. */

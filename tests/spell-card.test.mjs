@@ -96,7 +96,7 @@ test("effectData: custom label, mapped ADD changes, duration, review flag, no st
 test("cast card: unreviewed hint, buff wording, effect JSON on the button, damage-type tags", () => {
   const info = C.spellInfo(spell({ tags: ["poison"], tagsReview: true, status: { label: "Poisonous Attacker", buff: true, rounds: 1, review: true, changes: [{ key: "damage", value: 5 }] } }));
   const { html } = C.castCardHTML(info, {});
-  assert.match(html, /Apply Buff: Poisonous Attacker/); assert.match(html, /sw25-sc-unrev">unreviewed/);
+  assert.match(html, /Apply Buff: Poisonous Attacker/); assert.match(html, /sw25-sc-unrev">review/);
   assert.match(html, /data-sw25-effect="\{&quot;id&quot;/); assert.match(html, />poison</);
   const plain = C.castCardHTML(C.spellInfo(spell({ status: { id: "stun", rounds: 1 } })), {}).html;
   assert.doesNotMatch(plain, /unreviewed/); assert.match(plain, /Apply Effect: Stunned/);

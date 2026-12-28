@@ -1,6 +1,7 @@
 /**
  * sw25-ce: unofficial community power table (bundled default).
- * Unofficial, community-made: not an official publication and not taken from the rulebook.
+ * Unofficial, community-made, not an official publication. Checked against user-owned Core III
+ * pp. 462–465; K96/10 corrected during the independent audit.
  * POWER_TABLE[power] = values for 2d6 totals 3..12 (index 0 = total 3). A natural 2 is always
  * an automatic failure with no damage, so it has no column.
  * A world's "Reference Power Table" journal row, when filled, takes priority per Power (see powerroll.mjs).
@@ -103,7 +104,7 @@ export const POWER_TABLE = Object.freeze([
   [8, 11, 13, 15, 18, 20, 22, 23, 25, 27], // 93
   [8, 11, 13, 16, 18, 20, 22, 23, 25, 28], // 94
   [8, 11, 14, 16, 18, 20, 22, 23, 26, 28], // 95
-  [8, 11, 14, 16, 19, 20, 22, 24, 26, 28], // 96
+  [8, 11, 14, 16, 19, 20, 22, 23, 26, 28], // 96
   [8, 12, 14, 16, 19, 20, 22, 24, 26, 28], // 97
   [8, 12, 15, 16, 19, 20, 22, 24, 27, 28], // 98
   [8, 12, 15, 17, 19, 20, 22, 24, 27, 29], // 99

@@ -7,4 +7,5 @@
   {{else}}{{#if @root.editable}}<a class="sb-mg-gm{{#unless s.gmOnly}} pub{{/unless}}" data-action="sb-gmonly" data-key="{{s.key}}" title="{{localize 'SW25.SB.GmOnlyHint'}}"><i class="fas {{#if s.gmOnly}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if s.gmOnly}}{{localize "SW25.SB.GmOnly"}}{{else}}{{localize "SW25.SB.Public"}}{{/if}}</a>{{else}}<span></span>{{/if}}{{/if}}
   <span class="sb-lib-magic-tools">{{#if (and @root.editable s.uuid)}}<a class="sb-btn sb-mg-post" data-action="sb-lib-spell-post" data-uuid="{{s.uuid}}" title="Post free reference to chat"><i class="fas fa-comment"></i> Post</a>{{/if}}
   {{#if (and @root.editable (not (eq s.castable false)))}}<a class="sb-mg-cast" data-action="sb-mg-cast" data-pos="{{pos}}" data-spell="{{s.name}}" data-uuid="{{s.uuid}}">✦ {{localize "SW25.SB.Cast"}}</a>{{else}}<span></span>{{/if}}</span>
+  {{#if s.description}}<details class="sb-row-description" data-sb-detail="spell-{{pos}}-{{s.uuid}}"><summary>Details</summary><div>{{{s.description}}}</div></details>{{/if}}
 </div>

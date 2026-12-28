@@ -56,7 +56,7 @@ const hook=registerHooks({resolve(specifier,context,next){
  if(specifier.endsWith("/sw25.mjs")&&context.parentURL?.includes("/module/"))return {url:"data:text/javascript,export const rpt={};",shortCircuit:true};
  return next(specifier,context);
 }});
-const {castSpellFlow,resolveCasting,rollSpellPower,applySpell,chooseSpellPowerMode}=await import("../module/rules/spell-flow.mjs");
+const {castSpellFlow,resolveCasting,rollSpellPower,applySpell,chooseSpellPowerMode,setSpellTargets,postSpellDescription,handleSpellWorkflowSocket}=await import("../module/rules/spell-flow.mjs");
 const {postTechnique,resolveCard,resolveTechniquePower,requestApply}=await import("../module/rules/technique-ui.mjs");
 function harness(item,rolls=[]){
  let seq=0,rollCount=0;const messages=new Col(),effects=new Col(),notices=[];
@@ -70,7 +70,7 @@ function harness(item,rolls=[]){
  globalThis.fromUuid=async uuid=>uuid===actor.uuid?actor:uuid===item.uuid?item:null;
  globalThis.ui={notifications:{warn:s=>notices.push(s),info(){}},chat:{updateMessage(){}}};
  globalThis.foundry={abstract:{Document:class{}},utils:{escapeHTML:String,deepClone:structuredClone},applications:{api:{DialogV2:{prompt:async cfg=>cfg.ok.callback(null,{form:{querySelector:k=>k==="[data-tech-confirm]"?{checked:true}:null,querySelectorAll:()=>[]}}),wait:async cfg=>cfg.buttons[0].callback(null,{form:{elements:{spendMP:{checked:true},activation:{value:item.system.castingTime==="Minor Action"?"minor":"major"}},querySelectorAll:()=>[]}})}},ux:{TextEditor:{implementation:{enrichHTML:async x=>x}}}}};
- globalThis.ChatMessage={create:async data=>{const m={...data,id:"m"+(++seq),isOwner:true,author:owner,async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);}};messages.set(m.id,m);return m;},getSpeaker:({actor})=>({actor:actor.id}),getWhisperRecipients:()=>[owner],applyRollMode(){}};
+ globalThis.ChatMessage={create:async data=>{const m={...data,id:"m"+(++seq),isOwner:true,author:owner,async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);},async update(d){patch(this,d);}};messages.set(m.id,m);return m;},getSpeaker:({actor})=>({actor:actor.id}),getWhisperRecipients:()=>[owner],applyRollMode(){}};
  globalThis.Roll=class {constructor(formula){this.formula=formula;}async evaluate(){rollCount++;const r=rolls.shift();assert.ok(r,"unrequested roll");const mods=Number(this.formula.match(/\+\s*(-?\d+)$/)?.[1]??0);this.dice=[{total:r[0]+r[1],results:r.map(result=>({result}))}];this.terms=this.dice;this.total=this.dice[0].total+mods;return this;}};
  return {actor,target,token,target2,token2,messages,notices,effects,rollCount:()=>rollCount};
 }
@@ -142,4 +142,58 @@ test("real Finale entrypoints: Rhythm payment once, per-target damage chains, re
  await requestApply(m);assert.equal(h.target.system.hp.value,30-full);assert.equal(h.target2.system.hp.value,30-half);
  assert.equal(resources.system.quantity,1);
  await requestApply(m);assert.equal(h.target.system.hp.value,30-full);assert.equal(h.rollCount(),4);
+});
+
+test("NPC Spirit Knife: free Post, private mechanics, public resistance, half roll and application exactly once",async()=>{
+ const i=mk("Spirit Knife",{castingTime:"Major Action",target:"1 character",resist:"halving",usepower:true,power:0,powerCrit:10,cvalue:10,totalcvalue:null});
+ const h=harness(i,[[3,4],[6,5]]);
+ h.actor.type="npc";h.actor._source={system:{sb:{parts:[{name:"Body",mpValue:17}]}}};h.actor.system.sbView={parts:[{name:"Body",mp:17,mpValue:17,isCore:true}]};
+ const post=await postSpellDescription(h.actor,i);
+ assert.match(post.content,/Roll Power 0/);assert.equal(post.whisper,undefined);assert.equal(h.actor._source.system.sb.parts[0].mpValue,17);assert.equal(h.rollCount(),0);
+ const m=await castSpellFlow(h.actor,i,{sb:{skill:{check:{fixed:15}},spellDoc:i}});
+ assert.ok(m);assert.deepEqual(m.whisper,["u"]);assert.equal(card(m).powerPt[0],0);assert.equal(card(m).powerPt[1],10,"unprepared null crit does not reduce threshold");
+ assert.equal(h.actor.system.sb.parts[0].mpValue,15);assert.equal(h.rollCount(),0);
+ await resolveCasting(m);assert.equal(h.rollCount(),1);assert.equal(card(m).cast.total,15);
+ const result=h.messages.contents.at(-1);assert.equal(result.flags,undefined);assert.equal(result.rolls,undefined);assert.match(result.content,/Casting result: 15/);assert.doesNotMatch(result.content,/Standard Value|Magic Power|2d6/);
+ await rollSpellPower(m);assert.equal(h.rollCount(),1);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};
+ await setSpellTargets(m,[t]);
+ const prompt=h.messages.get(card(m).resistancePromptId);
+ assert.ok(prompt);assert.deepEqual(prompt.whisper,[]);assert.equal(prompt.flags[SYS].spellWorkflow,undefined);
+ assert.doesNotMatch(JSON.stringify(prompt.flags),/powerPt|checkBase|checkParts|dice|mpValue/);
+ await ChatMessage.create({flags:{[SYS]:{targetResistance:{cardId:prompt.id,sceneId:"scene",target:"t:actor",actorUuid:h.target.uuid,choice:"resist",roll:{total:15,natural:9}}}}});
+ assert.ok(linkedResistance(m,card(m),t));
+ await rollSpellPower(m,0,"t:actor");
+ const power=card(m).powerByTarget["t:actor"];assert.equal(power.chain.pending,false);assert.equal(h.rollCount(),2);
+ await applySpell(m);assert.equal(h.target.system.hp.value,30-Math.ceil(power.power.firstTotal/2));
+ const hp=h.target.system.hp.value;await applySpell(m);assert.equal(h.target.system.hp.value,hp);assert.equal(h.actor.system.sb.parts[0].mpValue,15);
+});
+test("NPC Pessimism: free Post and mechanics private; target-owner prompt without spell name",async()=>{
+ const i=mk("Pessimism",{castingTime:"Major Action",target:"1 character",resist:"disappear",usepower:false,power:0,status:{label:"Pessimism",rounds:1}});
+ const h=harness(i,[[3,4]]);
+ h.actor.type="npc";h.actor._source={system:{sb:{parts:[{name:"Body",mpValue:17}]}}};h.actor.system.sbView={parts:[{name:"Body",mp:17,mpValue:17,isCore:true}]};
+ const reference=await postSpellDescription(h.actor,i);assert.deepEqual(reference.whisper,["u"]);
+ const m=await castSpellFlow(h.actor,i,{sb:{skill:{check:{fixed:15}},spellDoc:i}});
+ assert.ok(m);assert.equal(card(m).powerPt,null);await resolveCasting(m);assert.equal(h.rollCount(),1);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};await setSpellTargets(m,[t]);
+ const prompt=h.messages.get(card(m).resistancePromptId);assert.ok(prompt);assert.doesNotMatch(prompt.content,/Pessimism/);assert.match(prompt.content,/Unknown spell/);
+});
+
+test("player-owned familiar can cast privately with GM and publish resistance, remote target applies once",async()=>{
+ const i=mk("Spirit Knife",{castingTime:"Major Action",target:"1 character",resist:"halving",usepower:true,power:0,powerCrit:10});
+ const h=harness(i,[[3,4],[3,4]]),owner=game.user,gm={id:"gm",isGM:true};
+ owner.isGM=false;game.users.set(gm.id,gm);game.users.activeGM=gm;
+ ChatMessage.getWhisperRecipients=()=>[gm];
+ h.actor.type="npc";h.actor._source={system:{sb:{parts:[{name:"Body",mpValue:17}]}}};h.actor.system.sbView={parts:[{name:"Body",mp:17,mpValue:17,isCore:true}]};
+ h.target.isOwner=false;
+ const m=await castSpellFlow(h.actor,i,{sb:{skill:{check:{fixed:15}},spellDoc:i}});assert.ok(m);assert.deepEqual(m.whisper,["u","gm"]);
+ await resolveCasting(m);assert.equal(h.rollCount(),1);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};await setSpellTargets(m,[t]);
+ const prompt=h.messages.get(card(m).resistancePromptId);assert.ok(prompt);assert.deepEqual(prompt.whisper,[]);
+ const d=await ChatMessage.create({flags:{[SYS]:{targetResistance:{cardId:prompt.id,sceneId:"scene",target:"t:actor",actorUuid:h.target.uuid,choice:"resist",roll:{total:15,natural:9}}}}});
+ d.author=gm;assert.ok(linkedResistance(m,card(m),t));
+ await rollSpellPower(m,0,"t:actor");assert.equal(h.rollCount(),2);
+ let request;game.socket={emit:(_channel,data)=>{request=data;}};await applySpell(m);assert.equal(request.userId,owner.id);assert.equal(h.target.system.hp.value,30);
+ game.user=gm;h.target.isOwner=true;await handleSpellWorkflowSocket(request);assert.ok(h.target.system.hp.value<30);const hp=h.target.system.hp.value;
+ await handleSpellWorkflowSocket(request);assert.equal(h.target.system.hp.value,hp);assert.equal(h.actor.system.sb.parts[0].mpValue,15);
 });

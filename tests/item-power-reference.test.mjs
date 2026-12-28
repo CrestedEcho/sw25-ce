@@ -24,12 +24,12 @@ test("prepared rates and rows; item-specific legacy cells and power-rate modifie
 test("free descriptions offer direct raw roll and view, staged use has view only, no duplicate badges",()=>{
  const item=mk("combatability",{power:12,usepower:true});
  const h=featCardHtml(item);
- assert.match(h,/View K12/);assert.match(h,/Roll K12/);assert.match(h,/data-sw25-direct-roll="true"/);
+ assert.match(h,/View Power 12/);assert.match(h,/Roll Power 12/);assert.match(h,/data-sw25-direct-roll="true"/);
  assert.doesNotMatch(itemPowerReferencesHTML(item,{direct:false}),/data-sw25-direct-roll/);
  assert.equal(itemPowerReferencesHTML(item,{existingContent:'<button data-sw25-power="12">' }),"");
  const info=spellInfo(mk("spell",{power:{rate:20,table:[1,2,3,4,5,6,7,8,9,10]}}));
- assert.match(descCardHTML(info),/Roll K20/);
- assert.match(castCardHTML(info).html,/Table K20/);
+ assert.match(descCardHTML(info),/Roll Power 20/);
+ assert.match(castCardHTML(info).html,/Table Power 20/);
  assert.doesNotMatch(castCardHTML(info).html,/data-sw25-direct-roll/);
 });
 test("canonical technique metadata uses actual rating and reference posting leaves actor untouched",async()=>{
@@ -42,13 +42,13 @@ test("canonical technique metadata uses actual rating and reference posting leav
  globalThis.ChatMessage={getSpeaker:({actor})=>({actor:actor.id}),create:async data=>data};
  globalThis.Roll=class{constructor(){throw Error("No roll until explicitly requested");}};
  const msg=await postTechnique(actor,item,{reference:true});
- assert.match(msg.content,/Roll K20/);assert.match(msg.content,/Reference only — no resources spent/);
+ assert.match(msg.content,/Roll Power 20/);assert.match(msg.content,/Reference only — no resources spent/);
  assert.equal(msg.flags["sw25-ce"],undefined);assert.equal(actor.system.mp.value,8);
 });
 test("manual reference with no structured rate opens search, without guessing a number",()=>{
  const item=mk("item",{power:0,description:"Consult the Power Table for the result."});
  const h=itemPowerReferencesHTML(item);
  assert.match(h,/Open Power Table/);
- assert.doesNotMatch(h,/Roll K|data-sw25-direct-roll/);
+ assert.doesNotMatch(h,/Roll Power |data-sw25-direct-roll/);
  assert.equal(itemPowerReferencesHTML(mk("item",{power:0,description:"Plain prose"})),"");
 });

@@ -38,7 +38,7 @@ export function spellMeta(doc) {
   const rule = sys.mpRule ?? data.mpRule ?? null;
   const ranks = rule?.byDeityRank ?? null;
   return { id: doc._id ?? doc.id, uuid: doc.uuid ?? null, name: doc.name, school: canonicalSpellSchool(doc), level: spellLevelOf(doc),
-    power: (typeof sys.power === "object" && sys.power) ? sys.power : (data.power ?? null), powerCrit: Number(sys.powerCrit ?? sys.cvalue ?? data.powerCrit) || 10, resist: sys.resist ?? data.resistance ?? "", heal: isHealSpell({ name: doc.name, summary: data.summary ?? sys.summary, description: sys.description }),
+    power: (typeof sys.power === "object" && sys.power) ? sys.power : (sys.usepower===true&&sys.power!=null&&sys.power!==""?sys.power:data.power ?? null), powerCrit: Number(sys.powerCrit ?? sys.cvalue ?? data.powerCrit) || 10, resist: sys.resist ?? data.resistance ?? "", heal: isHealSpell({ name: doc.name, summary: data.summary ?? sys.summary, description: sys.description }),
     cost, ranks, ritual: rule?.ritualCasting ?? null, needsDialog: cost.open || !!ranks || !!rule?.ritualCasting };
 }
 

@@ -3807,6 +3807,8 @@ button.chat-target[data-buttontype="target-select"]{display:none}
 .sw25-ct-banner .sw25-ct-modelabel, .sw25-ct-banner .sw25-ct-mode { color: #e0b84a; font-size: 0.85em; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
 .sw25-ct-banner .sw25-ct-mode { width: auto; margin: 2px auto 0; background: transparent; border: none; text-align: center; cursor: pointer; }
 .sw25-ct-banner .sw25-ct-mode option { color: #222; text-transform: none; }
+.sw25-ct-npc-init { display:flex;align-items:center;justify-content:center;gap:5px;margin:5px 0 0;font-size:.78em;line-height:1.25;color:#f0e6c8;text-align:left; }
+.sw25-ct-npc-init input { flex:none;margin:0; }
 .sw25-ct-lock { margin-top: 6px; padding: 4px 6px; border-radius: 4px; font-size: 0.85em; text-align: left; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; background: #444; }
 .sw25-ct-lock.locked { background: #2f4a33; border: 1px solid #5c9a63; }
 .sw25-ct-lock .sw25-ct-ovr { opacity: 0.8; font-style: italic; }
@@ -3934,3 +3936,15 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .sw25-power-reference .sw25-power-result strong { font-size:1.05em; }
 .sw25-power-post .sw25-power-grid { table-layout:fixed; font-size:0.82em; }
 .sw25-power-post .sw25-power-grid td,.sw25-power-post .sw25-power-grid th { padding:2px 1px; overflow-wrap:anywhere; }
+
+/* Chat cards: long target or effect labels and larger user fonts must wrap,
+   and multi-action rows cannot clip text in a narrow chat sidebar. */
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-power-chain,.sw25-growth-card,.sw25-skill-card,.sw25-weaponcard,.sw25-sbshow,.sw-companion-request) {
+ max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;word-break:normal;line-height:1.4;
+}
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-power-chain,.sw25-skill-card,.sw25-weaponcard,.sw25-sbshow,.sw-companion-request) :is(header,button,a,span,div) {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-power-chain,.sw25-skill-card,.sw25-weaponcard,.sw25-sbshow,.sw-companion-request) :is(button, a.button) {height:auto;white-space:normal;line-height:1.3;overflow-wrap:anywhere;}
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-power-chain,.sw25-skill-card,.sw25-weaponcard,.sw25-sbshow) img {max-width:100%;object-fit:contain;}
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-skill-card,.sw25-weaponcard) table {max-width:100%;overflow-wrap:anywhere;}
+.chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-weaponcard,.sw-tech-card,.sw-tech-rich) header,.chat-message .message-content .sw-tech-card-head {flex-wrap:wrap;max-width:100%;}
+.chat-message .message-content .sw25-chain-dice,.chat-message .message-content .sw25-pcard ol.dice-rolls {flex-wrap:wrap;}

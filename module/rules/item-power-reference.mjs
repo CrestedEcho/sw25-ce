@@ -92,7 +92,7 @@ export function powerReferencesHTML(refs=[], {direct=true,existingContent="",des
   for(const ref of refs){
     const {power,row,source,label}=ref;
     if(!validRate(power))continue;
-    const heading=label?`${label} K${power}`:`K${power}`;
+    const heading=label?`${label} · Power ${power}`:`Power ${power}`;
     const duplicate=new RegExp(`data-sw25-power=["']${Number(power)}["']`).test(existingContent);
     if(!duplicate)buttons.push(powerButtonHTML(power,{row,source,label:direct?`View ${heading}`:`Table ${heading} · Roll / View`}));
     if(direct&&!duplicate)buttons.push(powerRollButtonHTML(power,{row,source,label:`Roll ${heading}`}));

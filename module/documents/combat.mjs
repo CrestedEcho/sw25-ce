@@ -1,6 +1,7 @@
 import { effectInitPC } from "../sw25.mjs";
 import * as CSD from "../rules/combat-sides.mjs";
 import { combatantSide, turnEntries, postCombatNotice } from "../rules/combat-tracker.mjs";
+import {evaluateCombatantInitiative} from "../rules/npc-initiative.mjs";
 
 const SYS = "sw25-ce";
 /** Natural dice of a 2d6 roll (for the double-1 rule), [] when not a dice roll (fixed monster values). */
@@ -26,27 +27,19 @@ export class SW25Combat extends Combat {
     for (const combatant of combatants) {
       const actor = combatant?.actor;
       if (!actor) continue;
-      const actorData = actor.system;
-
-      let initiativeFormula = actorData.initiativeFormula;
-
-      // Initiative roll
-      const roll = new Roll(initiativeFormula, actor.getRollData());
-      await roll.evaluate();
-      updates.push({
-        _id: combatant.id,
-        initiative: roll.total,
-        [`flags.${SYS}.initDice`]: naturalDice(roll),
-      });
+      const {roll,plan,update}=await evaluateCombatantInitiative(combatant,this);
+      updates.push(update);
 
       // Chat message
       let flavor =
         `${actor.name}` + " - " + game.i18n.localize("SW25.Monster.Preemptive");
       if (actor.type == "character")
         flavor = `${actor.name}` + " - " + effectInitPC;
-      roll.toMessage({
+      else if(plan.mode==="rolled") flavor+=` (Rolled NPC initiative — house rule; fixed ${plan.fixed})`;
+      await roll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor: actor }),
         flavor: flavor,
+        ...(plan.mode&&(combatant.hidden||combatant.token?.hidden)?{whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id)}:{}),
       });
     }
 

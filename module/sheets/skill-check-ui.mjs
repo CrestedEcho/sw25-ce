@@ -1,4 +1,5 @@
 /* sw25-ce: Skill Checks section + Initiative button (Foundry glue). Pure logic: module/rules/skill-checks.mjs. */
+import { postSkillCheckCard as postCard } from "./skill-check-card.mjs";
 import * as SK from "../rules/skill-checks.mjs";
 import { additiveRollSources } from "../rules/roll-sources.mjs";
 import { SKILL_CHECK_CATALOG } from "../data/skill-check-catalog.mjs";
@@ -58,20 +59,6 @@ export function initiativeModel(actor) {
     ability: abil ? labelsFor().ability[abil] : null, abilityMod: abil ? Number(actor.system?.abilities?.[abil]?.mod) || 0 : 0,
     ruleMods: actor.system?._rules?.checkMods ?? [], labels: { other: i18n("SW25.V2.Initiative.Other", "Other modifiers") } });
   return { ...res, itemId: item.id, className: cls, classLevel: lvl, label: item.name };
-}
-
-async function postCard(actor, { title, head, parts, roll }) {
-  const d = roll.dice?.[0]?.total ?? roll.terms?.[0]?.total;
-  const tooltip = await roll.getTooltip();
-  const R = foundry.applications.handlebars.renderTemplate;
-  const skcHead = await R("systems/sw25-ce/templates/roll/skill-check-head.hbs", {
-    title, ...head, parts: parts.map((p) => ({ ...p, valueText: p.value < 0 ? `${p.value}` : `+${p.value}` })) });
-  const body = await R("systems/sw25-ce/templates/roll/roll-check.hbs", {
-    formula: roll.formula, tooltip, total: roll.total, critical: d === 12 ? 1 : null, fumble: d === 2 ? 1 : null, apply: "-", checktype: "", selfCheck: true });
-  return ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }), flavor: title, rollMode: globalThis.sw25RollMode?.(), rolls: [roll], content: skcHead + body,
-    flags: { sw25: { total: roll.total, orgtotal: roll.total, formula: roll.formula, rolls: roll, tooltip, apply: "-", checktype: "", selfCheck: true, skcHead, skillCheck: head.checkId ?? null } },
-  });
 }
 
 /** Click on a Skill Checks die: roll 2d6 + parts, post the card. Never called automatically. */
@@ -142,3 +129,5 @@ export function bindSkillCheckListeners(sheet, html) {
   html.on("click", ".sw-init", (ev) => { ev.preventDefault(); ev.stopPropagation(); rollInitiativeButton(actor); });
   html.on("click", ".sw-racial-of", (ev) => { ev.preventDefault(); ev.stopPropagation(); sheet._tabs?.[0]?.activate?.("bio"); });
 }
+
+export {creatureSkillCheckModel,bindCreatureSkillChecks,rollCreatureCheck,changeCreatureCheck} from "./creature-check-ui.mjs";

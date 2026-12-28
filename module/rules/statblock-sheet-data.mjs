@@ -33,7 +33,7 @@ const dash = (v) => (v === null || v === undefined || v === "" ? "—" : v);
 
 /** Keep identical capabilities accessible in calm and hostile play. */
 export function sheetTabs(type, hostile) {
-  const common = ["combat", "magic", "inventory", "effects"];
+  const common = ["combat", "skills", "magic", "inventory", "effects"];
   if (type !== "npc") return [...common, "lore", "notes"];
   return hostile ? [...common, "person", "notes"] : ["person", ...common, "notes"];
 }
@@ -90,7 +90,7 @@ export function statBlockDeathCheck(view, index) {
     ? { tn: Math.abs(Math.trunc(Number(p.hpValue))), fortitude: fixed - 7 } : null;
 }
 
-const tabLabels = {combat: "Actions", magic: "Magic", inventory: "Loot & Inventory", effects: "Effects", person: "Person", lore: "Ecology", notes: "Notes"};
+const tabLabels = {combat: "Actions", skills: "Skills & Checks", magic: "Magic", inventory: "Loot & Inventory", effects: "Effects", person: "Person", lore: "Ecology", notes: "Notes"};
 export function buildStatBlockContext({ type, view = {}, raw = {}, legacy = {}, isGM = false, img = "", classNames = {}, skillGmMap = {} }) {
   const hostile = type === "npc" && !!view.hostile;
   const locked = new Set(view.locked ?? []);

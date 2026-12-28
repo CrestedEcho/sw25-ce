@@ -4,7 +4,8 @@
  * Numbers and HTML come from the pure attack-card.mjs / damage-card.mjs.
  */
 import { check, pcEvasion, monsterCheck, readRoll, attackCardHTML, checkRollHTML, contest, linkedRolls, accuracyOutcomes, outcomeLinesHTML } from "./attack-card.mjs";
-import { rollMessageData } from "./dice-fx.mjs";
+import { activeStun, stunnedEvasionResult } from "./stunned-evasion.mjs";
+import { rollMessageData, currentRollMode } from "./dice-fx.mjs";
 import { damageBreakdown, damageCardHTML, applyPanelHTML, applyRow, validMult } from "./damage-card.mjs";
 import { formatDamage } from "./damage-display.mjs";
 import { parseSbDamage } from "./sb-play.mjs";
@@ -84,24 +85,35 @@ export async function attackWithWeapon(actor, item, route) {
   if (!actor.isOwner) return ui.notifications.warn(`Only the owner of ${actor.name} can attack with ${item.name}.`);
   return route === "damage" ? rollWeaponDamage(actor, { itemId: item.id }) : postAttackCard(actor, { itemId: item.id });
 }
+// For a stat-block attack the public declaration contains no numerical stats.
+ // Re-read the GM-owned stat block when its actual Accuracy/Damage button runs.
+function npcAttackData(actor, partIndex) {
+  const p=actor.system?.sbView?.parts?.[partIndex];
+  if(!p)return null;
+  const acc=monsterCheck("Accuracy",p.accuracy),d=parseSbDamage(p.damage);
+  return {state:{name:`${actor.name}${p.name?`: ${p.name}`:""}`,img:actor.img,sub:"Attack",acc,damageLabel:d?`Damage ${p.damage}`:"No damage on the stat block"},damage:d?{type:"dice",formula:d.formula,text:p.damage}:null};
+}
+const gmWhisper=()=>[...new Set([game.user.id,...ChatMessage.getWhisperRecipients("GM").map(u=>u.id??u)])];
+const publicMode=()=>!currentRollMode()||currentRollMode()==="publicroll";
+export const publicMonsterRoll=r=>({dice:[],natural:r.natural===2||r.natural===12?r.natural:7,total:r.total});
 /** Post the attack card for a PC weapon (opts.itemId, default the Accuracy-tile weapon), or for a stat-block part (opts.partIndex). */
 export async function postAttackCard(actor, { partIndex = null, itemId: wantId = null } = {}) {
   let state, damage, itemId = null, resuse = null, item = null;
   if (partIndex != null && actor.system?.sb) {
-    const p = (actor.system.sbView?.parts ?? [])[partIndex];
-    if (!p) return;
-    const acc = monsterCheck("Accuracy", p.accuracy);
-    if (!acc) return ui.notifications.warn(`${p.name || actor.name}: no Accuracy on the stat block.`);
-    const d = parseSbDamage(p.damage);
-    damage = d ? { type: "dice", formula: d.formula, text: p.damage } : null;
-    state = { name: `${actor.name}${p.name ? `: ${p.name}` : ""}`, img: actor.img, sub: "Attack", acc, damageLabel: d ? `Damage ${p.damage}` : "No damage on the stat block" };
+    if(!actor.isOwner)return ui.notifications.warn("Only the actor owner may declare its attack.");
+    const data=npcAttackData(actor,partIndex);if(!data?.state.acc)return ui.notifications.warn("No Accuracy on this stat block.");
+    // The public card has only the actor/part selector, never standard values
+    // or damage dice expressions. The same GM button re-reads them on demand.
+    state={...data.state,acc:null,damageLabel:data.damage?"":"No damage on the stat block"};
+    damage=null;
   } else {
     const w = await pcAttackData(actor, wantId); if (!w) return;
     ({ state, damage, itemId, resuse, item } = w);
   }
   const dual=actor.type==="character"&&itemId ? dualWieldPlan(actor,itemId):null;
   if(dual)state.dualOffer={nextName:dual.nextName,penalty:dual.penalty};
-  const flag = { dual, resuse, actorId: actor.id, tokenId: actor.token?.id ?? actor.getActiveTokens?.()[0]?.id ?? null, itemId, partIndex, damage, state };
+  const hiddenNpc=partIndex!=null&&!!actor.system?.sb;
+  const flag = { hiddenNpc, dual, resuse, actorId: actor.id, tokenId: actor.token?.id ?? actor.getActiveTokens?.()[0]?.id ?? null, itemId, partIndex, damage, state };
   const msg = await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: attackCardHTML(state), flags: { [SYS]: { attack: flag } } });
   if (itemId) await annotateAttackCard(actor, msg?.id, "hit", item);
   return msg;
@@ -112,22 +124,37 @@ const linkedFor = (cardId) => linkedRolls(game.messages.contents.map((m) => ({ i
 
 /** Roll a 2d6 check and post it as its own roll message (dice sound + Dice So Nice + roll mode come from core). */
 async function postCheckRoll(card, kind, chk, { actor, who, outs = [], note = "", extra = {} }) {
-  const r = await new Roll(chk.formula).evaluate();
-  const roll = readRoll(diceOf(r), r.total);
+  const stun=kind==="evasion"?activeStun(actor):null;
+  if(stun&&!actor.isOwner)return;
+  const r = stun?null:await new Roll(chk.formula).evaluate();
+  const roll = stun?stunnedEvasionResult():readRoll(diceOf(r), r.total);
+  // Remove before publishing: the next Evasion check is no longer stunned.
+  if(stun)await actor.deleteEmbeddedDocuments("ActiveEffect",[stun.id]);
   const f = card.getFlag(SYS, "attack");
   const html = checkRollHTML({ kind, title: f.state.name, who, chk, roll, outs: typeof outs === "function" ? outs(roll) : outs, note: typeof note === "function" ? note(roll) : note });
-  const data = rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: html, rolls: [r],
+  const data = rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: html, rolls: r?[r]:[],
     flags: { [SYS]: { attackRoll: { kind, cardId: card.id, roll, who, ...extra } } } });
+  if(actor?.type!=="character"&&actor?.isOwner&&publicMode()){
+    // Detailed roll with the real Foundry dice is whispered to GMs.
+    const {flags,...details}=data;
+    await ChatMessage.create({...details,whisper:gmWhisper(),blind:false});
+    // A single public linked result is used for player Evasion comparisons.
+    // No formula, die array, or Standard Value is included in its flags.
+    const clean=publicMonsterRoll(roll);
+    return ChatMessage.create({speaker:data.speaker,content:checkRollHTML({kind,title:f.state.name,who,chk:null,roll:clean,outs:typeof outs==="function"?outs(roll):outs,note:typeof note==="function"?note(roll):note}),flags:{[SYS]:{attackRoll:{kind,cardId:card.id,roll:clean,who,...extra}}},whisper:[]});
+  }
   return ChatMessage.create(data);
 }
 
-async function onAccuracy(msg) {
+export async function onAccuracy(msg) {
   const f = msg.getFlag(SYS, "attack"); const actor = game.actors.get(f.actorId);
   if (!actor?.isOwner || !msg.isOwner) return ui.notifications.warn("Only the attacker rolls Accuracy.");
   // Ammunition is spent on the first Accuracy roll of a card only (rerolls are free, as before).
   const first = !f.accRolled && !f.state.accRoll && !linkedFor(msg.id).lastAccuracy;
   if (f.resuse && first && !(await spendAmmo(actor, f.resuse))) return;
-  const out = await postCheckRoll(msg, "accuracy", f.state.acc, { actor, who: actor.name, note: "Waiting for Evasion…" });
+  const check=f.hiddenNpc?(actor.isOwner?npcAttackData(actor,f.partIndex)?.state.acc:null):f.state.acc;
+  if(!check)return ui.notifications.warn("Accuracy unavailable.");
+  const out = await postCheckRoll(msg, "accuracy", check, { actor, who: actor.name, note: "Waiting for Evasion…" });
   if (first) await msg.setFlag(SYS, "attack.accRolled", true);
   return out;
 }
@@ -230,15 +257,16 @@ async function onDualSecond(msg){
   const second=await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:attackCardHTML(state),flags:{[SYS]:{attack:flag}}});
   await msg.update({content:attackCardHTML({...f.state,dualSecondPosted:true}),[`flags.${SYS}.attack.secondMessageId`]:second.id});
 }
-async function onDamage(msg) {
+export async function onDamage(msg) {
   const f = msg.getFlag(SYS, "attack"); const actor = game.actors.get(f.actorId);
   if (!actor?.isOwner) return ui.notifications.warn("Only the attacker rolls damage.");
-  if (!f.damage) return ui.notifications.warn("This attack has no damage.");
+  const live=f.hiddenNpc?(actor.isOwner?npcAttackData(actor,f.partIndex):null):f;
+  if (!live?.damage) return ui.notifications.warn("This attack has no damage.");
   if (!msg.isOwner) return ui.notifications.warn("Only the attacker rolls damage.");
   // One damage result per posted attack, including an unfinished critical chain.
   const existing = game.messages.contents.find(m=>m.getFlag?.(SYS,"dmgcard")?.cardId===msg.id);
   if (existing) return ui.notifications.warn("Damage has already been rolled for this attack. Continue its existing damage card.");
-  await postDamageCard(actor, f, { cardId: msg.id });
+  await postDamageCard(actor, {...f,...live}, { cardId: msg.id });
   if (f.itemId) await afterWeaponDamage(actor, actor.items.get(f.itemId) ?? null);
 }
 
@@ -326,7 +354,9 @@ export async function postDamageCard(actor, f, { cardId = null } = {}) {
     state = { name: f.state.name, img: f.state.img, total: r.total, label: d.text, formula: d.formula, breakdown, fumble: false };
     rolls = [r];
   }
-  const msg = await ChatMessage.create(rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor.id, total: state.total, fumble: state.fumble, kind: d.kind??"physical", pool: "hp", cardId, lockedTarget, singleTarget:lethalAttack(f), partPicks: evasionPartPicks(cardId), ...(chain ? {chain,meta} : {}) } } } }));
+  const npcDice=d.type==="dice"&&actor.type!=="character"&&actor.isOwner, showResult=npcDice&&publicMode();
+  const msg = await ChatMessage.create(rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor.id, total: state.total, fumble: state.fumble, kind: d.kind??"physical", pool: "hp", cardId, lockedTarget, singleTarget:lethalAttack(f), partPicks: evasionPartPicks(cardId), ...(chain ? {chain,meta} : {}) } } } },showResult?{mode:"gmroll"}:undefined));
+  if(showResult)await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:`<div class="sw25-ac"><b>${esc(state.name)} · Damage</b><p class="sw25-ac-total big">${esc(state.total)}</p></div>`,whisper:[]});
   if(rayEffects.length&&actor.isOwner) {
     try { await actor.deleteEmbeddedDocuments("ActiveEffect",rayEffects.map(e=>e.id)); }
     catch(err){ui.notifications.warn("Critical Ray was used. Remove its effect manually before the next damage roll.");console.error(err);}

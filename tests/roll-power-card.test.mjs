@@ -28,6 +28,11 @@ test("power card renders labelled rows and spelled-out buttons", { skip: !Handle
   H.registerHelper("sw25dmgf", () => "17 / 10 / +4");
   const html = H.compile(tpl)({ formula: "k17@10+4", tooltip: "<div class='dice-tooltip'>6 3</div>", power: 17, result: [6], results: 6, mod: 4, total: 10, showhalf: true, apply: "on" });
   assert.ok(!html.includes("k17@10"));
-  for (const s of ["Dice", "Table result", "Bonus", "Crits", "Power 17", "Physical", "Magic", "Fixed", "Heal HP", "Restore MP", "Half"]) assert.ok(html.includes(s), s);
+  for (const s of ["Dice", "Table result", "Bonus", "Power 17", "Physical", "Magic", "Fixed", "Heal HP", "Restore MP", "Half"]) assert.ok(html.includes(s), s);
+  assert.doesNotMatch(html,/Crits:/);
+  const simple=H.compile(tpl)({power:20,total:2,result:[2],results:2,mod:0,tooltip:"3 1",apply:"off"});
+  assert.doesNotMatch(simple,/>Crits|>Bonus|Power \/ Crit \/ Bonus/);
+  const chain=H.compile(tpl)({power:20,total:10,result:[8,2],results:10,mod:0,extraRoll:1});
+  assert.match(chain,/Crits: 1/);
   assert.ok(!/>\s*(PD|MD|FD|HPR|MPR)\s*</.test(html));
 });

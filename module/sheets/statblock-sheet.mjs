@@ -1,3 +1,6 @@
+import { postStatblockResult } from "../rules/sb-result.mjs";
+
+import { bindCreatureSkillChecks, creatureSkillCheckModel } from "./skill-check-ui.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 /**
  * Styled NPC / Monster stat-block sheet (Artist mockups, SHEET_SPEC_NPC_MONSTER.md).
@@ -74,6 +77,8 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     // Inventory: weapons roll, everything else is shown to chat; consumable belt (shared with the PC sheet).
     const onBelt = beltFlags(this.actor);
     for (const it of base.items) {
+      const item = this.actor.items.get(it._id);
+      it.description = await TE.enrichHTML(item?.system?.description ?? "", {relativeTo:item ?? this.actor,secrets:game.user.isGM});
       it.rollable = it.type === "weapon";
       if (it.type === "consumable") { const d = this.actor.items.get(it._id); it.consumable = true; it.onBelt = onBelt.has(it._id); it.limited = !!d?.system?.limitedUses; it.left = d ? stackLabel(d) : ""; }
       else if (it.type === "item") it.showable = true;
@@ -84,6 +89,20 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     const hasMagic = magicBlocks(raw).length > 0;
     base.magic = buildMagicContext({ rawSb: raw, viewParts: view.parts ?? [], docs: hasMagic || this._sbOwnedSpells().length ? await this._sbPackSpells() : [], owned: this._sbOwnedSpells(), gmMap,
       partIndex: this.actor.getFlag("sw25-ce", "sbMagicPart") ?? null });
+    const spellCards=base.magic.blocks.flatMap(b=>[...b.shown,...b.more]).concat(base.magic.unassigned.flatMap(g=>g.cards));
+    const descriptionCache=new Map();
+    // The source docs are already part of the card model. Do not fetch every
+    // compendium entry a second time just to enrich a description.
+    for (const card of spellCards) {
+      if (card.gmOnly && !game.user.isGM) { card.description="";continue; }
+      const key=card.uuid??card.itemId??card.name;
+      if (!descriptionCache.has(key)) {
+        const owned=card.itemId ? this.actor.items.get(card.itemId) : null;
+        descriptionCache.set(key,TE.enrichHTML(card.description??"",{relativeTo:owned??this.actor,secrets:game.user.isGM}));
+      }
+      card.description=await descriptionCache.get(key);
+    }
+    base.creatureSkillChecks=creatureSkillCheckModel(this.actor);
     Object.assign(base, await buildModularContext(this, Array.isArray(raw.loot) ? raw.loot : Object.values(raw.loot ?? {})));
     this._sbMigrateMagic(raw);
     return base;
@@ -145,6 +164,11 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
   _render(force, options) {
     // keep an unsaved Lore description draft across re-renders (other updates re-draw the sheet)
     if (this._sbDescEdit) { const pm = this.element?.[0]?.querySelector?.(".sb-desc-pm prose-mirror"); if (pm) this._sbDescDraft = pm.value; }
+    // Keep independent lists where the GM was reading after an actor update.
+    const currentRoot=this.element?.[0];
+    if(currentRoot) {
+      this._sbScroll = {body:currentRoot.querySelector(".sb-body")?.scrollTop??0,sidebar:currentRoot.querySelector(".sb-sidebar")?.scrollTop??0,magic:currentRoot.querySelector(".sb-magic-list")?.scrollTop??0};
+    }
     const t = this._tabs?.[0];
     const hostile = this.actor.type === "npc" && !!this.actor.system.sb?.hostile;
     const first = this.actor.type === "npc" ? (hostile ? "combat" : "person") : "combat";
@@ -197,6 +221,11 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     super.activateListeners(html);
     const root = html[0] ?? html;
     bindLootImageFallback(root);
+    bindCreatureSkillChecks(this,html);
+    for (const [key,selector] of Object.entries({body:".sb-body",sidebar:".sb-sidebar",magic:".sb-magic-list"})) {
+      const list=root.querySelector(selector);if(list&&this._sbScroll) list.scrollTop=this._sbScroll[key]??0;
+    }
+    for (const tab of root.querySelectorAll(".sb-tabs .item")) tab.addEventListener("click",()=>{const body=root.querySelector(".sb-body");if(body)body.scrollTop=0;});
     // Round portrait shows the token art; clicking edits the token art (not actor.img).
     bindPortrait(this, root, ".sb-por-img", this.isEditable && this._sbEdit);
     // HP/MP vitals inputs (Person summary / Combat block) have no form name: they write the same per-part
@@ -391,19 +420,14 @@ SW25StatBlockSheet.prototype._sbDeath = async function (index) {
 /** Fixed button posts the value; dice button rolls 2d6 + (fixed - 7). */
 SW25StatBlockSheet.prototype._sbCheck = async function (label, fixed, mode) {
   const d = fixedToDice(fixed); if (!d) return;
-  const speaker = ChatMessage.getSpeaker({ actor: this.actor }); const esc = foundry.utils.escapeHTML;
-  if (mode === "fixed") return ChatMessage.create({ speaker, content: `<div class="sw25-sbcheck"><b>${esc(label)}</b>: fixed value <b>${d.fixed}</b></div>` });
-  const r = await new Roll(d.formula).evaluate();
-  return r.toMessage({ speaker, flavor: `${esc(label)} <small>(fixed ${d.fixed})</small>` });
+  return postStatblockResult(this.actor,{label,formula:d.formula,fixed:d.fixed,mode});
 };
 
 /** Damage: dice rolls the stat-block formula; fixed posts the average (2d+X -> 7 + X). */
 SW25StatBlockSheet.prototype._sbDamage = async function (label, text, mode) {
-  const d = parseSbDamage(text); const esc = foundry.utils.escapeHTML; const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-  if (!d) return ui.notifications.warn(`Can't read damage "${text}".`);
-  if (mode === "fixed") return ChatMessage.create({ speaker, content: `<div class="sw25-sbcheck"><b>${esc(label)}</b>: fixed (average) <b>${d.average}</b> <small>(${esc(text)})</small></div>` });
-  const r = await new Roll(d.formula).evaluate();
-  return r.toMessage({ speaker, flavor: `${esc(label)} <small>(${esc(text)})</small>` });
+  const d=parseSbDamage(text);
+  if(!d)return ui.notifications.warn(`Can't read damage "${text}".`);
+  return postStatblockResult(this.actor,{label,formula:d.formula,fixed:d.average,mode});
 };
 
 /** Damage/Heal (HP) and Spend/Restore (MP) on one part: writes the same per-part current value the Parts table edits. */

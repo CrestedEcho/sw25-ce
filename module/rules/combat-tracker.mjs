@@ -5,6 +5,7 @@
  */
 import * as CSD from "./combat-sides.mjs";
 import { initiativeModel, rollInitiativeButton } from "../sheets/skill-check-ui.mjs";
+import {isNpcInitiativeActor,npcFixedInitiative,refreshNpcEnemyInitiative,rolledNpcInitiative,setRolledNpcInitiative} from "./npc-initiative.mjs";
 
 const SYS = "sw25-ce";
 const loc = (k, fb, data) => {
@@ -118,6 +119,7 @@ function ownRollPC(c) {
 }
 function monsterValueOf(c) {
   if (c.initiative !== null && c.initiative !== undefined) return c.initiative;
+  if(isNpcInitiativeActor(c.actor))return npcFixedInitiative(c.actor);
   const sd = c.actor?.system ?? {};
   const v = Number(sd.sb?.initiative || sd.preemptive);
   return Number.isFinite(v) && v ? v : (Number(sd.initiativeFormula) || null);
@@ -137,6 +139,10 @@ export async function rollSideInitiative(combat) {
     if (c.initiative !== null && c.initiative !== undefined) continue;
     await rollInitiativeButton(c.actor, { combat, combatant: c });
   }
+  // Resolve any optional rolled NPC initiative through the same actual
+  // Combat.rollInitiative entry point used by Foundry's individual roll.
+  // Also refresh previously rolled NPCs after a switch back to fixed mode.
+  await refreshNpcEnemyInitiative(combat,c=>combatantSide(c)===CSD.ENEMY);
   const enemyUpdates = [];
   const mvals = [];
   for (const c0 of combat.combatants) {
@@ -144,7 +150,7 @@ export async function rollSideInitiative(combat) {
     if (combatantSide(c) !== CSD.ENEMY) continue;
     const v = monsterValueOf(c);
     mvals.push(v);
-    if ((c.initiative === null || c.initiative === undefined) && v !== null) enemyUpdates.push({ _id: c.id, initiative: v });
+    if ((c.initiative === null || c.initiative === undefined) && v !== null) enemyUpdates.push({ _id: c.id, initiative: v, ...(isNpcInitiativeActor(c.actor)?{[`flags.${SYS}.npcInitMode`]:"fixed",[`flags.${SYS}.initDice`]:[]}:{} ) });
   }
   if (enemyUpdates.length) await combat.updateEmbeddedDocuments("Combatant", enemyUpdates);
   const pcs = combat.combatants.filter(eligiblePC).filter((c) => c.initiative !== null && c.initiative !== undefined)
@@ -273,14 +279,19 @@ function onRenderTracker(app, html) {
       <button type="button" class="sw25-ct-swap" title="${esc(loc(`${K}SwapTip`, "GM override: swap which side acts first"))}"><i class="fa-solid fa-right-left"></i></button>
       ${ini.locked ? `<button type="button" class="sw25-ct-unlock" title="${esc(loc(`${K}UnlockTip`, "Unlock initiative (roll again)"))}"><i class="fa-solid fa-lock-open"></i></button>` : ""}
     </span>` : "";
+  const rollNpc=rolledNpcInitiative(combat);
+  const npcCtl=gm?`<label class="sw25-ct-npc-init" title="${esc(loc(`${K}NpcRollTip`,"Optional house rule: NPCs and monsters roll 2d6 + (fixed Initiative − 7). Takes effect on the next initiative roll. Uncheck for fixed RAW."))}"><input type="checkbox" class="sw25-ct-roll-npc"${rollNpc?" checked":""}${ini.locked?" disabled":""}> ${esc(loc(`${K}NpcRoll`,"Roll NPC / monster initiative (house rule)"))}</label>`:
+   rollNpc?`<div class="sw25-ct-npc-init">${esc(loc(`${K}NpcRollActive`,"NPC / monster initiative: rolled (house rule)"))}</div>`:"";
   const banner = h(`<div class="sw25-ct sw25-ct-banner">
     <div class="sw25-ct-round">${started ? esc(loc(`${K}Round`, "Round {n}", { n: round })) : esc(loc(`${K}NotStarted`, "Not started"))}</div>
     ${modeCtl}
+    ${npcCtl}
     <div class="sw25-ct-lock${ini.locked ? " locked" : ""}">${lockText}${gmBtns}</div>
   </div>`);
   list.before(banner);
   stop(banner);
   banner.querySelector(".sw25-ct-mode")?.addEventListener("change", (ev) => { ev.stopPropagation(); combat.setFlag(SYS, "mode", CSD.normMode(ev.currentTarget.value)); });
+  banner.querySelector(".sw25-ct-roll-npc")?.addEventListener("change",async (ev)=>{ev.stopPropagation();await setRolledNpcInitiative(combat,ev.currentTarget.checked);});
   banner.querySelector(".sw25-ct-roll")?.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); rollSideInitiative(combat); });
   banner.querySelector(".sw25-ct-swap")?.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); setFirstSide(combat, CSD.otherSide(first), { override: true }); });
   banner.querySelector(".sw25-ct-unlock")?.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); unlockInitiative(combat); });

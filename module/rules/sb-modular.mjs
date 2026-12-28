@@ -41,7 +41,31 @@ export function abilityRows(items = [], gmMap = {}) {
 }
 export const lootArray = raw => structuredClone(Array.isArray(raw) ? raw : Object.values(raw ?? {}));
 const trim = v => String(v ?? "").trim();
-const money = v => v !== "" && v != null && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null;
+const money = v => {
+  if(typeof v!=="number"&&typeof v!=="string")return null;
+  const txt=trim(v);
+  if(!txt)return null;
+  const bare=/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(txt)?txt.replaceAll(",",""):txt;
+  const n=Number(bare);
+  return Number.isFinite(n)&&n>=0?n:null;
+};
+/** A prepared schema default (0) does not establish the source price. Read
+ * the actual stored native field, and reject known variable price metadata. */
+export function linkedLootUnitPrice(item) {
+  const s=item?._source?.system??item?.system??{};
+  const f=item?.flags?.["sw25-ce"]??{};
+  const printed=f.legacyConversion?.sourcePrice??f.data?.sourcePrice??f.data?.price??s.priceText;
+  if(typeof printed==="string"&&trim(printed)) {
+    const p=trim(printed);
+    if(!/^\d[\d,]*(?:\.\d+)?\s*(?:G|gamels?)?$/i.test(p)&&!/^\d[\d,]*\s*\+\s*\d[\d,]*\s*(?:rep(?:utation)?\.?)$/i.test(p)) return null;
+  }
+  // A raw native blank is deliberately unset. If no native value exists at
+  // all, a fixed factual amount in the source metadata can establish price.
+  if(Object.hasOwn(s,"price"))return money(s.price);
+  if(typeof printed==="number")return money(printed);
+  const match=trim(printed).match(/^(\d[\d,]*(?:\.\d+)?)\s*(?:G|gamels?)?$/i);
+  return match?money(match[1]):null;
+}
 const validBound = v => v != null && v !== "" && Number.isFinite(Number(v));
 
 /** Strict authored range (legacy parsing stays available for existing data). */
@@ -101,9 +125,23 @@ export function lootFromItem(item) {
   if (!isLootItem(item)) return null;
   // Compendium loot names often include ", 150G" or repeated quantity prose;
   // keep the document itself intact and treat price/quantity as encounter data.
-  const price = money(item.system?.price);
+  const price = linkedLootUnitPrice(item);
   return { roll: "Always", min: null, max: null, always: true,
     item: trim(item.name), price, materialCard: trim(item.flags?.["sw25-ce"]?.data?.materialCard), uuid: item.uuid ?? "", img: item.img ?? "", quantity: "1" };
+}
+/** Replace a row's source without appending or changing its threshold/quantity.
+ * A previous "Nothing" row is a valid target. Keep the old explicit range
+ * fields, even on a legacy entry. The new source provides its own art/value. */
+export function replaceLootItem(previous, item) {
+  const linked=lootFromItem(item);
+  if(!linked||!previous)return null;
+  const out={...previous,...linked,roll:previous.roll,min:previous.min,max:previous.max,always:previous.always,
+    quantity:previous.quantity??"",imgOverride:false,priceExplicit:false};
+  return out;
+}
+export function lootDialogPrice(row, source) {
+  if(row.priceExplicit===true||money(row.price)!=null)return money(row.price);
+  return linkedLootUnitPrice(source);
 }
 export function editLootRow(previous = {}, fields = {}) {
   const item = trim(fields.item ?? previous.item);
@@ -122,7 +160,7 @@ export function editLootRow(previous = {}, fields = {}) {
   const imgFields = hasImageField ? {img, imgOverride: !!img && (fields.imgOverride === true || fields.imgOverride === "on")} : {};
 
   return { ok: true, row: {
-    ...previous, ...range, item, price: money(priceText), materialCard: trim(fields.materialCard ?? previous.materialCard),
+    ...previous, ...range, item, price: money(priceText), ...(Object.hasOwn(fields,"price")?{priceExplicit:true}:{}), materialCard: trim(fields.materialCard ?? previous.materialCard),
     quantity: qty.raw, ...imgFields,
   } };
 }

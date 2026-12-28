@@ -1615,7 +1615,10 @@
         "DropHere": "Drop a combatant here",
         "MoveParty": "Move to Party",
         "MoveEnemies": "Move to Enemies",
-        "BackToToken": "Back to token side"
+        "BackToToken": "Back to token side",
+        "NpcRoll": "Roll NPC / monster initiative (house rule)",
+        "NpcRollTip": "Optional house rule: NPCs and monsters roll 2d6 + (fixed Initiative − 7). Takes effect on the next initiative roll. Uncheck for fixed RAW.",
+        "NpcRollActive": "NPC / monster initiative: rolled (house rule)"
       },
       "DeathCheck": {
         "Button": "Death Check",
@@ -1765,7 +1768,7 @@
       "Bonus": "Bonus",
       "BonusTip": "Flat damage added after the table lookup (extra damage, ability bonus, etc.).",
       "Crits": "Crits",
-      "CritsTip": "Table result of each roll. More than one means the attack crit and rolled again.",
+      "CritsTip": "Number of critical successes, followed by the separate Power Table results.",
       "Total": "Total damage",
       "Minus": "Lower the damage by 1",
       "Plus": "Raise the damage by 1",

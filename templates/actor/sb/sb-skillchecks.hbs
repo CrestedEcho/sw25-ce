@@ -1,0 +1,42 @@
+<section class="sw-creature-checks">
+  <header class="sw-creature-heading">
+    <div><h2>Skills &amp; Checks <small class="skc-homebrew" title="Optional GM-defined manual check rules">Homebrew</small></h2><p>Assign a group bonus, select which checks use it, and add any individual modifier.</p></div>
+    <input type="search" data-creature-search placeholder="Find a check…" aria-label="Find a check"/>
+  </header>
+  <div class="sw-creature-filters" aria-label="Check categories">
+    <button type="button" data-creature-filter="all">All checks</button>
+    {{#each creatureSkillChecks.groups}}<button type="button" data-creature-filter="{{key}}">{{label}}</button>{{/each}}
+  </div>
+  <p class="sw-creature-guide">Each checked row includes its group's bonus. Roll = 2d6 + selected bonus + individual ±; Fixed = 7 + those modifiers. These are manual GM-assigned checks, not derived from PC class or ability scores.</p>
+  {{#each creatureSkillChecks.groups as |g|}}
+    <section class="sw-creature-group" data-creature-group="{{g.key}}">
+      <h3><span>{{g.label}}</span><label>Group bonus <input class="sb-keep" type="number" min="-999" max="999" step="1" data-creature-change="bonus" data-group="{{g.key}}" value="{{g.bonus}}" aria-label="{{g.label}} group bonus" {{#unless @root.editable}}disabled{{/unless}}/></label></h3>
+      <div class="sw-creature-check-head"><span>Check</span><span>Use bonus</span><span>±</span><span>Roll</span><span>Fixed</span></div>
+      {{#each g.rows as |r|}}
+      <article class="sw-creature-check-row{{#if r.applies}} applies{{/if}}" data-creature-row="{{r.id}}">
+        <div class="skc-name"><span class="skc-thumbnail"><i class="fas fa-{{r.reference.icon}}" aria-hidden="true"></i></span><b>{{r.label}}</b>{{#if r.homebrew}} <small class="skc-homebrew">Homebrew</small>{{/if}}</div>
+        <label class="sw-creature-usebonus" title="Include {{g.label}} group bonus"><input class="sb-keep" type="checkbox" data-creature-change="applies" data-id="{{r.id}}" {{checked r.applies}} aria-label="Apply group bonus to {{r.label}}" {{#unless @root.editable}}disabled{{/unless}}/></label>
+        <input class="sb-keep sw-creature-mod" type="number" min="-999" max="999" step="1" data-creature-change="mod" data-id="{{r.id}}" value="{{r.mod}}" aria-label="{{r.label}} individual modifier" {{#unless @root.editable}}disabled{{/unless}}/>
+        <button type="button" data-creature-roll="{{r.id}}" title="{{r.calc}}" {{#unless @root.editable}}disabled{{/unless}}><i class="fas fa-dice"></i> {{r.valueText}}</button>
+        <button type="button" data-creature-roll="{{r.id}}" data-fixed="1" title="Fixed 7 {{r.valueText}}" {{#unless @root.editable}}disabled{{/unless}}><i class="fas fa-square"></i> {{r.fixed}}</button>
+        <details class="skc-reference" data-creature-detail="{{r.id}}"><summary><i class="fas fa-info-circle"></i> Details</summary><div>
+          <p>{{r.reference.purpose}}</p>
+          <p><b>PC classes (reference):</b> {{r.reference.classes}} · <b>Timing:</b> {{r.reference.timing}}</p>
+          <p><b>Restrictions:</b> {{r.reference.restrictions}}</p><small>{{r.reference.source}}</small>
+          {{#if r.homebrew}}{{#if @root.editMode}}
+          <div class="sw-creature-custom-edit">
+            <label>Name <input type="text" maxlength="80" data-creature-change="label" data-id="{{r.id}}" value="{{r.label}}"/></label>
+            <label>Category <select data-creature-change="group" data-id="{{r.id}}">{{#each @root.creatureSkillChecks.groups}}<option value="{{key}}" {{#if (eq key r.group)}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+            <label>Purpose <textarea maxlength="300" data-creature-change="purpose" data-id="{{r.id}}">{{r.purpose}}</textarea></label>
+            <label>Timing <input type="text" maxlength="80" data-creature-change="timing" data-id="{{r.id}}" value="{{r.timing}}"/></label>
+            <label>Restrictions <textarea maxlength="300" data-creature-change="restrictions" data-id="{{r.id}}">{{r.restrictions}}</textarea></label>
+            <button type="button" data-creature-remove="{{r.id}}"><i class="fas fa-trash"></i> Remove custom check</button>
+          </div>
+          {{/if}}{{/if}}
+        </div></details>
+      </article>
+      {{else}}<p class="sb-empty">No checks in this category.</p>{{/each}}
+    </section>
+  {{/each}}
+  {{#if editMode}}<div class="sw-creature-custom-add"><label>New custom check <input type="text" data-creature-new maxlength="80" placeholder="Check name"/></label><button type="button" data-creature-add><i class="fas fa-plus"></i> Add</button></div>{{/if}}
+</section>

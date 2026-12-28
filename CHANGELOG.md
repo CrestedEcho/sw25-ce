@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## CE Testing 13 (testing channel only)
+
+- Skills & Checks now have distinct pictograms and concise source-cited expandable references. NPCs and monsters have an optional homebrew checks tab with manual category bonuses, per-check toggles, individual adjustments, custom checks, and fixed or dice results.
+- Reworked player expanded rows and creature tabs for independent scrolling, stable controls, readable headers, and responsive text and chat layouts.
+- Loot & Rewards now shows labeled results, item thumbnails and names, unit value and quantity. Drop a source item onto an existing result, preserve its range, optionally copy the item to inventory, and leave unknown prices blank.
+- GM-controlled per-encounter NPC initiative option: fixed (default) or optional rolled formula. PC initiative is unchanged.
+- Corrected NPC Power 0 casting, staged target resistance, visible selected results without private monster formulas, and consumable roll presentation. Owner-controlled creatures retain access.
+- Verified all 101 Power Table rows against the Core III appendix: Power 96 on roll 10 corrected from 24 to 23. Additional verified spell modifiers and Stun's next Evasion failure; unusual contexts remain manual.
+- Testing world runtime validation is still recommended; live installation is untouched.
+
 ## CE Testing 7 (testing channel only)
 
 - Redesigned NPC and monster sheets around persistent vital tracks, per-section attack/defense cards and compact, distinct Actions, Magic, Loot & Inventory, Effects, Person/Ecology, and Notes tabs. Edit mode keeps structural controls separate from encounter play.

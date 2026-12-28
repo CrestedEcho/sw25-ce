@@ -63,7 +63,7 @@ test("card buttons post new roll messages; no in-place roll writes, no manual 3D
   const src = fs.readFileSync(new URL("../module/rules/attack-flow.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /showForRoll|AudioHelper|patchAttack|attackUpdate/);
   assert.match(src, /async function postCheckRoll[\s\S]*?ChatMessage\.create\(data\)/);
-  assert.match(src, /rolls: \[r\]/);
+  assert.match(src, /rolls: r\?\[r\]:\[\]/);
   assert.match(src, /rollMessageData\(\{ speaker: ChatMessage\.getSpeaker\(\{ actor \}\), content: damageCardHTML/);
   // Stat-block casting goes through spell-flow's castSpellFlow (same roll message path as PCs).
   assert.match(fs.readFileSync(new URL("../module/sheets/statblock-sheet.mjs", import.meta.url), "utf8"), /castSpellFlow\(actor, doc, \{ sb:/);

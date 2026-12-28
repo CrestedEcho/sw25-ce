@@ -80,5 +80,6 @@ export const slugKey = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/
 
 /** Whisper target for a cast: GM-only when no Power and the toggle is on. */
 export function castIsWhisper(meta, flagMap) {
-  return !meta?.power && spellGmOnly(flagMap, meta?.name);
+  const power=meta?.power;
+  return (power==null||power===""||power===false) && spellGmOnly(flagMap, meta?.name);
 }

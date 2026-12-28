@@ -10,9 +10,9 @@ const captain = { title: "Guard Captain", settlement: "Harvesgard", level: 6, at
   loot: [{ roll: "Always", item: "Badge", price: 100 }], overrides: { parts: { 0: { defense: { value: 7, locked: true } } } } };
 
 test("tabs + accent: NPC teal/Person first, hostile rust/Combat first, monster rust", () => {
-  assert.deepEqual(sheetTabs("npc", false), ["person", "combat", "magic", "inventory", "effects", "notes"]);
+  assert.deepEqual(sheetTabs("npc", false), ["person", "combat", "skills", "magic", "inventory", "effects", "notes"]);
   assert.equal(sheetTabs("npc", true)[0], "combat");
-  assert.deepEqual(sheetTabs("monster"), ["combat", "magic", "inventory", "effects", "lore", "notes"]);
+  assert.deepEqual(sheetTabs("monster"), ["combat", "skills", "magic", "inventory", "effects", "lore", "notes"]);
   assert.equal(accentFor("npc", false), "teal"); assert.equal(accentFor("npc", true), "rust"); assert.equal(accentFor("monster"), "rust");
 });
 

@@ -52,6 +52,7 @@ test("no-damage spells whisper to GM by default; flag off posts publicly", () =>
   assert.equal(spellGmOnly({ [slugKey("Blindness")]: false }, "Blindness"), false);
   assert.equal(castIsWhisper({ name: "Sleep", power: null }, {}), true);
   assert.equal(castIsWhisper({ name: "Energy Bolt", power: { rate: 10 } }, {}), false);
+  assert.equal(castIsWhisper({ name: "Spirit Knife", power: 0 }, {}), false);
   assert.equal(castIsWhisper({ name: "Blindness", power: null }, { blindness: false }), false);
 });
 

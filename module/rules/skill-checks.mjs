@@ -5,6 +5,7 @@
  * The player may roll any check with ANY of their classes (or Adventurer level, or none): rows turn green
  * only when the chosen class's data grants that check, and the chat card always names the class used. */
 
+import { checkReference } from "../data/check-reference.mjs";
 import { explainedRollParts } from "./roll-sources.mjs";
 
 export const PACKAGE_ABILITY = { technique: "dex", movement: "agi", observation: "int", knowledge: "int" };
@@ -29,8 +30,8 @@ export const ADV_PREFIX = "adv-";
 export const CHECK_TIMES = {
   acrobatics: "1min", appraise: "10min", appraisal: "10min", archaeology: "10min", cartography: "10min", climb: "1min",
   conceal: "1min", concealment: "1min", "danger-sense": "instant", "sense-danger": "instant", detect: "1round",
-  "disable-device": "1min", disable: "1min", disguise: "10min", "evade-trap": "instant", "spot-trap": "instant", evocation: "instant",
-  "first-aid": "10min", follow: "10min", herbology: "1min", hide: "1min", stealth: "1min", insight: "10sec", investigation: "1hour",
+  "disable-device": "1min", disable: "1min", disguise: "10min", "evade-trap": "instant", "spot-trap": "instant", evocation: "instant", engineering: "10min",
+  "first-aid": "10min", follow: "10min", herbology: "1min", hide: "1min", stealth: "1min", insight: "instant", investigation: "1hour",
   jump: "10sec", knowledge: "instant", "monster-knowledge": "instant", listen: "10sec", medicine: "10min", pathology: "10min",
   notice: "instant", perception: "instant", performance: "instant", pickpocket: "10sec", literature: "10min", reference: "10min",
   riding: "1min", ride: "1min", search: "10min", "set-trap": "10min", strength: "10sec", swim: "1min", "swim-combat": "10sec",
@@ -182,7 +183,7 @@ export function buildSkillChecks({ catalog = [], classes = [], advLevel = 0, abi
     const parts = [...base, ...mods];
     const value = parts.reduce((t, p) => t + num(p.value), 0);
     rows.push({
-      id: c.id, label, group: c.group, homebrew: !!c.homebrew, selected: sel, grants: !!grant,
+      id: c.id, label, reference:checkReference(c.id,{homebrew:!!c.homebrew}), group: c.group, homebrew: !!c.homebrew, selected: sel, grants: !!grant,
       override, overrideSaved: !!s.override, canOverride: !!cls, byOverride: override && !dataGrant,
       limit: grant?.limit ?? null, natural: !!grant?.natural, flat: sel === NONE, time: checkTime(c.id),
       grantedBy: granting.map((x) => x.k.name + (x.g.limit ? ` (${x.g.limit})` : "") + (x.g.natural ? " *" : "")),
@@ -215,7 +216,7 @@ export function buildAdventurerChecks({ advLevel = 0, abilities = {}, saved = {}
     ];
     const parts = [...base, ...modParts({ id: c.id, label, pkg: "other", saved: s, globalMod, effects, ruleMods, classId: null, labels })];
     const value = parts.reduce((t, p) => t + num(p.value), 0);
-    return { id: key, checkId: c.id, label, ability: c.ability, abilityLabel: ABBR[c.ability] ?? c.ability, abilityMod: amod, sitMod: num(s.mod),
+    return { id: key, checkId: c.id, label, reference:checkReference(key), ability: c.ability, abilityLabel: ABBR[c.ability] ?? c.ability, abilityMod: amod, sitMod: num(s.mod),
       times: c.times.map((t, i) => ({ code: t, combat: i > 0 })), parts, value, valueText: signed(value), formula: rollFormula(parts), calc: calcText(parts) };
   });
 }

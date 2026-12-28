@@ -2,9 +2,9 @@
 <section class="sb-magic">
 <h3>{{localize "SW25.SB.Magic"}}{{#if magic.has}} <small>({{localize "SW25.SB.MagicHint"}})</small>{{/if}}</h3>
 {{#if magic.has}}
-<div class="sb-mg-mp"><b>MP</b><div class="sb-mg-bar"><i style="width:{{magic.mp.pct}}%"></i></div><span><b>{{magic.mp.cur}}</b> / {{magic.mp.max}}</span>
-  <span class="hint">{{localize "SW25.SB.PaidBy"}}</span>{{#if magic.multiPart}}<select class="sb-mg-part" title="{{localize 'SW25.SB.PaidByHint'}}">{{#each magic.partChoices}}<option value="{{i}}"{{#if selected}} selected{{/if}}>{{name}}{{#if isCore}} ★{{/if}}</option>{{/each}}</select>{{else}}<span>{{magic.mp.name}}</span>{{/if}}</div>
+{{#if magic.multiPart}}<label class="sb-mg-payer"><b>{{localize "SW25.SB.PaidBy"}}</b><select class="sb-mg-part" title="{{localize 'SW25.SB.PaidByHint'}}" {{#unless editable}}disabled{{/unless}}>{{#each magic.partChoices}}<option value="{{i}}"{{#if selected}} selected{{/if}}>{{name}}{{#if isCore}} ★{{/if}}</option>{{/each}}</select><small>MP values are shown in Vital tracks.</small></label>{{/if}}
 {{/if}}
+<div class="sb-magic-list" data-sb-scroll="magic">
 {{#each magic.blocks as |b pos|}}
 <div class="sb-mg-skill sb-mg-s-{{b.school}}">
   <header>
@@ -25,7 +25,7 @@
   <div class="sb-mg-cards">
   {{#each b.shown}}{{> "systems/sw25-ce/templates/actor/sb/sb-magic-card.hbs" s=this pos=pos}}{{else}}<div class="muted sb-mg-none">{{localize "SW25.SB.NoSpells"}}</div>{{/each}}
   </div>
-  {{#if b.more.length}}<details class="sb-mg-more"><summary>+ {{b.more.length}} {{localize "SW25.SB.MoreSpells"}}</summary><div class="sb-mg-cards">
+  {{#if b.more.length}}<details class="sb-mg-more" data-sb-detail="magic-more-{{pos}}"><summary>+ {{b.more.length}} {{localize "SW25.SB.MoreSpells"}}</summary><div class="sb-mg-cards">
   {{#each b.more}}{{> "systems/sw25-ce/templates/actor/sb/sb-magic-card.hbs" s=this pos=pos}}{{/each}}
   </div></details>{{/if}}
 </div>
@@ -40,6 +40,7 @@
   <div class="sb-mg-cards">{{#each g.cards}}{{> "systems/sw25-ce/templates/actor/sb/sb-magic-card.hbs" s=this pos=-1}}{{/each}}</div>
 </div>
 {{/each}}
+</div>
 {{#if editMode}}
 <div class="sb-mg-add"><b>＋ {{localize "SW25.SB.AddMagic"}}</b>
   <select class="sb-mg-new-school"><option value="">{{localize "SW25.SB.School"}}…</option>{{#each magic.schools}}<option value="{{key}}">{{label}}</option>{{/each}}</select>
