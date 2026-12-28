@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {createRequire} from "node:module";
-import {powerButtonHTML,powerRollButtonHTML,powerSearchButtonHTML,referenceRollResult,referenceAudience,postReferencePowerRoll,postReferencePowerTable,mountReferenceDialog,openPowerTableDialog,registerPowerTableUI} from "../module/rules/power-table-ui.mjs";
+import {powerButtonHTML,powerRollButtonHTML,powerSearchButtonHTML,powerRowHTML,referenceRollResult,referenceAudience,postReferencePowerRoll,postReferencePowerTable,mountReferenceDialog,openPowerTableDialog,registerPowerTableUI} from "../module/rules/power-table-ui.mjs";
 
 const row=[1,2,3,4,5,6,7,8,9,10], item={power:8,row:[11,12,13,14,15,16,17,18,19,20],source:"item"};
 const world={power:8,row,source:"journal"};
@@ -77,4 +77,11 @@ test("character sheet presents shared Power Table header option in either layout
  const s=fs.readFileSync(new URL('../module/sheets/actor-sheet.mjs',import.meta.url),'utf8');
  assert.match(s,/if \(this\.actor\?\.type === "character"\) buttons\.unshift\(\{/);assert.match(s,/class: "sw-power-table"/);assert.match(s,/openPowerTableDialog\(\{actor:this\.actor\}\)/);
  for(const lang of ['en','ja','ko'])assert.ok(JSON.parse(fs.readFileSync(new URL(`../lang/${lang}.json`,import.meta.url))).SW25.PowerTable.Open);
+});
+
+test("bundled table headings remain compact while explicit item and world overrides identify their sources",()=>{
+ assert.match(powerRowHTML(8,row,"bundled"),/^<p><strong>Power 8<\/strong><\/p>/);
+ assert.doesNotMatch(powerRowHTML(8,row,"bundled"),/Unofficial community table/);
+ assert.match(powerRowHTML(8,row,"journal"),/World Reference Power Table/);
+ assert.match(powerRowHTML(8,row,"item"),/Item-specific table/);
 });

@@ -5,7 +5,7 @@ import { currentRollMode, rollMessageData, rollModeFields } from "./dice-fx.mjs"
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const validRate = v => (typeof v==="number"||typeof v==="string"&&/^\d+$/.test(v.trim())) && Number.isInteger(Number(v)) && Number(v)>=0 && Number(v)<=100;
 const validRow = row => Array.isArray(row) && row.length===10 && row.every(v=>(typeof v==="number"||typeof v==="string"&&v.trim()!=="")&&Number.isFinite(Number(v)));
-const sourceName = s=>({item:"Item-specific table",journal:"World Reference Power Table",bundled:"Unofficial community table",mixed:"Item + reference cells",reference:"Reference Power Table"})[s]??"Reference Power Table";
+const sourceName = s=>({item:"Item-specific table",journal:"World Reference Power Table",bundled:"",mixed:"Item + reference cells",reference:"Reference Power Table"})[s]??"Reference Power Table";
 export function powerButtonHTML(power, {row=null,source=null,highlight=null,label=null}={}) {
   if (!validRate(power)) return "";
   const rate=Number(power);
@@ -30,7 +30,8 @@ export function powerRowHTML(power,row,source,highlight=null) {
   if(!validRate(power)||!validRow(row))return "";
   const columns=[2,...Array.from({length:10},(_,i)=>i+3)];
   const highlightCell=t=>Number(highlight)===t?' class="sw25-power-highlight" aria-current="true" style="background:#e3bd58;color:#17130c;font-weight:bold"':'';
-  return `<p><strong>Power ${Number(power)}</strong> · ${esc(sourceName(source))}</p><table class="sw25-power-grid" style="width:100%;text-align:center"><thead><tr><th>2d6</th>${columns.map(t=>`<th${highlightCell(t)}>${t}</th>`).join("")}</tr></thead><tbody><tr><th>Value</th><td${highlightCell(2)} title="Initial double one: fumble (0 damage, +50 XP)">—</td>${row.map((v,i)=>`<td${highlightCell(i+3)}>${esc(v)}</td>`).join("")}</tr></tbody></table><small>First natural 2 = fumble (0 damage, +50 XP). A critical reroll of 2 ends the chain and keeps prior damage.</small>`;
+  const sourceLabel=sourceName(source);
+  return `<p><strong>Power ${Number(power)}</strong>${sourceLabel?` · ${esc(sourceLabel)}`:""}</p><table class="sw25-power-grid" style="width:100%;text-align:center"><thead><tr><th>2d6</th>${columns.map(t=>`<th${highlightCell(t)}>${t}</th>`).join("")}</tr></thead><tbody><tr><th>Value</th><td${highlightCell(2)} title="Initial double one: fumble (0 damage, +50 XP)">—</td>${row.map((v,i)=>`<td${highlightCell(i+3)}>${esc(v)}</td>`).join("")}</tr></tbody></table><small>First natural 2 = fumble (0 damage, +50 XP). A critical reroll of 2 ends the chain and keeps prior damage.</small>`;
 }
 export function weaponPowerButton(pt,journal={}) {
   if(!Array.isArray(pt)||!validRate(pt[0]))return "";
