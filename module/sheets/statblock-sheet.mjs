@@ -7,6 +7,7 @@ import { DISPOSITION_LABELS } from "../rules/statblock.mjs";
 import { syncDisposition } from "../rules/statblock-ui.mjs";
 import { postAttackCard } from "../rules/attack-flow.mjs";
 import { parseMagicSkill, spellsForSkill } from "../rules/sb-cast.mjs";
+import {spellCatalogReview} from "../rules/spell-catalog.mjs";
 import { castSpellFlow } from "../rules/spell-flow.mjs";
 import { usesSbPool } from "../rules/sb-spell.mjs";
 import { buildMagicContext, magicBlocks, migrateMagic, newMagicEntry, schoolLabel } from "../rules/sb-magic.mjs";
@@ -21,7 +22,7 @@ import { modifierRows } from "../rules/modifier-ledger.mjs";
 import { evaluateDeathCheck } from "../rules/death-check.mjs";
 import { buildStatBlockContext, statBlockDeathCheck, foldSubmitData, NEW_ROWS, ARRAY_FIELDS } from "../rules/statblock-sheet-data.mjs";
 
-import { buildModularContext, modularDrop, modularAction, postLootRoll, addLibraryItem } from "./sb-modular-ui.mjs";
+import { buildModularContext, modularDrop, modularAction, postLootRoll, addLibraryItem, bindLootImageFallback } from "./sb-modular-ui.mjs";
 import { isStatBlockAbility, preferredSpellPacks } from "../rules/sb-modular.mjs";
 
 const T = "systems/sw25-ce/templates/actor";
@@ -80,7 +81,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
     // Magic section (approved mockup): one block per magic skill, aligned spell cards, shared MP bar (paying part).
     const gmMap = this.actor.getFlag("sw25-ce", "sbSpellGmOnly") ?? {};
     const hasMagic = magicBlocks(raw).length > 0;
-    base.magic = buildMagicContext({ rawSb: raw, viewParts: view.parts ?? [], docs: hasMagic ? await this._sbPackSpells() : [], owned: this._sbOwnedSpells(), gmMap,
+    base.magic = buildMagicContext({ rawSb: raw, viewParts: view.parts ?? [], docs: hasMagic || this._sbOwnedSpells().length ? await this._sbPackSpells() : [], owned: this._sbOwnedSpells(), gmMap,
       partIndex: this.actor.getFlag("sw25-ce", "sbMagicPart") ?? null });
     Object.assign(base, await buildModularContext(this, Array.isArray(raw.loot) ? raw.loot : Object.values(raw.loot ?? {})));
     this._sbMigrateMagic(raw);
@@ -186,6 +187,7 @@ export class SW25StatBlockSheet extends foundry.appv1.sheets.ActorSheet {
   activateListeners(html) {
     super.activateListeners(html);
     const root = html[0] ?? html;
+    bindLootImageFallback(root);
     // Round portrait shows the token art; clicking edits the token art (not actor.img).
     bindPortrait(this, root, ".sb-por-img", this.isEditable && this._sbEdit);
     // HP/MP vitals inputs (Person summary / Combat block) have no form name: they write the same per-part
@@ -421,6 +423,7 @@ SW25StatBlockSheet.prototype._sbShowItem = async function (item) {
 
 /** Chat buttons on spell cards: apply magic damage to targeted tokens (Defense ignored, "Magic Damage +N" weak point added). */
 Hooks.on("renderChatMessageHTML", (_msg, el) => {
+  bindLootImageFallback(el);
   el.querySelectorAll?.("[data-sw25-resisted]").forEach((b) => b.addEventListener("click", (ev) => {
     ev.preventDefault(); const names = [...(game.user.targets ?? [])].map((t) => foundry.utils.escapeHTML(t.name)).join(", ");
     ChatMessage.create({ content: `<div class="sw25-spelldmg"><b>Resisted</b>: no effect${names ? ` on ${names}` : ""}.</div>` });
@@ -472,10 +475,25 @@ SW25StatBlockSheet.prototype._sbMagicAction = async function (a, el, raw) {
     const b = magicBlocks(raw)[pos]; if (!b) return;
     if (!usesSbPool(this.actor)) return ui.notifications.warn("This stat block has no parts to pay MP from.");
     const docs = await this._sbSpellDocs(); const uuid = el.dataset.uuid;
-    const doc = docs.find((x) => uuid && x.uuid === uuid) ?? docs.find((x) => x.name === el.dataset.spell);
+    const doc = uuid ? docs.find(x=>x.uuid===uuid) : docs.find(x=>x.name===el.dataset.spell);
     if (!doc) return ui.notifications.warn(`Spell "${el.dataset.spell}" not found.`);
+    if(spellCatalogReview(doc,docs)) return ui.notifications.warn("Old catalog Lv1 placeholder: review or update this spell before casting.");
     const partIndex = this.actor.getFlag("sw25-ce", "sbMagicPart") ?? null;
     return castSpellFlow(this.actor, doc, { sb: { skill: b.skill, spellDoc: doc, partIndex } });
+  }
+  if(a==="sb-mg-keep-native") {
+    if(!this.isEditable||!this._sbEdit||!this.actor.isOwner||!game.user.isGM) return;
+    const item=this.actor.items.get(el.dataset.itemId); if(!item||item.type!=="spell")return;
+    const docs=await this._sbSpellDocs();
+    const doc=docs.find(d=>d.uuid===item.uuid);
+    const review=doc&&spellCatalogReview(doc,docs); if(!review)return;
+    const ok=await foundry.applications.api.DialogV2.confirm({
+      window:{title:"Keep custom spell level?"},
+      content:"<p>The installed catalog has this spell at Lv"+review.canonicalLevel+", while this copy stores Lv"+review.nativeLevel+". Keep its native level as an intentional house rule? No other fields will change.</p>",
+      rejectClose:false,
+    }).catch(()=>false);
+    if(ok&&this._sbEdit&&this.actor.isOwner) return item.setFlag("sw25-ce","sbSpellLevelOverride",true);
+    return;
   }
   if (a === "sb-mg-addschool") {
     const school = el.dataset.school; const label = schoolLabel(school);

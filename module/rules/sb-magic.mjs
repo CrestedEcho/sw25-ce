@@ -11,7 +11,8 @@
  * only marked { magicMoved: true }; its name, check and description stay in system.sb.uniqueSkills.
  */
 import { parseMagicSkill, spellsForSkill, spellMeta } from "./sb-cast.mjs";
-import { SCHOOL_TO_TYPE } from "./spell-school.mjs";
+import { canonicalSpellSchool } from "./spell-school.mjs";
+import {spellCatalogReview} from "./spell-catalog.mjs";
 import { sbMagicPower, sbPoolInfo } from "./sb-spell.mjs";
 import { spellGmOnly, slugKey } from "./sb-play.mjs";
 
@@ -98,15 +99,8 @@ export function fairyAllows(doc, fairies = []) {
   return true;
 }
 
-// first school per bucket wins (the alias entries such as "sorcerer" -> "sorcerer" must not replace "truespeech")
-const TYPE_TO_SCHOOL = {};
-for (const [k, v] of Object.entries(SCHOOL_TO_TYPE)) if (!(v in TYPE_TO_SCHOOL) && v !== "wizard") TYPE_TO_SCHOOL[v] = k;
-/** School key of a spell doc: system.school / Writer flags, else the legacy item bucket (system.type "sorcerer" -> truespeech). */
-export function spellSchoolKey(doc) {
-  const s = String(doc?.system?.school ?? doc?.flags?.["sw25-ce"]?.data?.school ?? doc?.flags?.["sw25-ce"]?.school ?? "").toLowerCase();
-  if (s) return WORD_KEY[s] ?? s;
-  return TYPE_TO_SCHOOL[String(doc?.system?.type ?? "").toLowerCase()] ?? "";
-}
+/** Shared canonical school from the editable native bucket or legacy aliases. */
+export const spellSchoolKey = canonicalSpellSchool;
 const ownedMeta = (doc) => ({ ...spellMeta(doc), school: spellSchoolKey(doc), owned: true, itemId: doc._id ?? doc.id ?? null });
 
 /**
@@ -116,9 +110,13 @@ const ownedMeta = (doc) => ({ ...spellMeta(doc), school: spellSchoolKey(doc), ow
  */
 export function blockSpells(block, docs = [], owned = []) {
   const mine = owned.filter((d) => block.schools.includes(spellSchoolKey(d))).map((doc) => ({ meta: ownedMeta(doc), doc }));
-  const names = new Set(mine.map((x) => x.meta.name));
+  for(const x of mine) {
+    x.meta.catalogReview=spellCatalogReview(x.doc,docs);
+    if(x.meta.catalogReview) x.meta.level=x.meta.catalogReview.canonicalLevel;
+  }
+  const names = new Set(mine.filter(x=>!x.meta.catalogReview).map((x) => x.meta.name));
   const pack = spellsForSkill({ schools: block.schools, level: block.level }, docs)
-    .map((m) => ({ meta: m, doc: docs.find((x) => (m.uuid && x.uuid === m.uuid) || x.name === m.name) ?? null }))
+    .map((m) => ({ meta: m, doc: docs.find((x) => m.uuid && x.uuid === m.uuid) ?? docs.find((x) => x.name === m.name) ?? null }))
     .filter(({ meta, doc }) => !names.has(meta.name) && (!block.isFairy || fairyAllows(doc, block.fairies)));
   for (const x of mine) x.meta.aboveLevel = x.meta.level > block.level;
   return [...mine, ...pack].sort((a, b) => a.meta.level - b.meta.level || a.meta.name.localeCompare(b.meta.name));
@@ -128,14 +126,14 @@ export function blockSpells(block, docs = [], owned = []) {
 export const ADDABLE = new Set([...MAGIC_SCHOOLS.map((s) => s.key), "summoning"]);
 
 /** Owned spells no block can cast, grouped by school: [{ school, label, canAdd, level, spells:[doc] }]. */
-export function unassignedSpells(blocks, owned = []) {
+export function unassignedSpells(blocks, owned = [], docs = []) {
   const covered = new Set(blocks.flatMap((b) => b.schools));
   const groups = new Map();
   for (const d of owned) {
     const k = spellSchoolKey(d); if (k && covered.has(k)) continue;
     if (k === "wizardry" && covered.has("truespeech") && covered.has("spiritualism")) continue;
     if (!groups.has(k)) groups.set(k, { school: k, label: k ? schoolLabel(k) : "", canAdd: ADDABLE.has(k), level: 1, spells: [] });
-    const g = groups.get(k); g.spells.push(d); g.level = Math.max(g.level, Number(spellMeta(d).level) || 1);
+    const g = groups.get(k); g.spells.push(d); g.level = Math.max(g.level, Number(spellCatalogReview(d,docs)?.canonicalLevel??spellMeta(d).level) || 1);
   }
   return [...groups.values()];
 }
@@ -167,7 +165,7 @@ export function spellCard(meta, doc, gmMap = {}, extra = {}) {
     cost: meta.cost?.raw || (meta.cost?.base != null ? `${meta.cost.base} MP` : "—"),
     img: BAD_IMG.test(img) ? null : img, fallback: SPELL_FALLBACK,
     hasPower: power != null && power !== "", power, key: slugKey(meta.name), gmOnly: !power && spellGmOnly(gmMap, meta.name),
-    owned: !!meta.owned, itemId: meta.itemId ?? null, aboveLevel: !!meta.aboveLevel, ...extra };
+    owned: !!meta.owned, itemId: meta.itemId ?? null, aboveLevel: !!meta.aboveLevel, catalogReview:meta.catalogReview??null, castable:!meta.catalogReview, ...extra };
 }
 
 export const SHOWN_SPELLS = 4;
@@ -187,8 +185,8 @@ export function buildMagicContext({ rawSb = {}, viewParts = [], docs = [], owned
       castLabel: `${b.label} Magic ${b.level}: Casting`,
       fairyTypes: b.isFairy ? FAIRY_TYPES.map((t) => ({ ...t, on: b.fairies.includes(t.key) })) : null };
   });
-  const unassigned = unassignedSpells(blocks, owned).map((g) => ({ ...g,
-    cards: g.spells.map((d) => spellCard({ ...ownedMeta(d) }, d, gmMap, { castable: false })) }));
+  const unassigned = unassignedSpells(blocks, owned, docs).map((g) => ({ ...g,
+    cards: g.spells.map((d) => {const review=spellCatalogReview(d,docs);return spellCard({ ...ownedMeta(d),...(review?{catalogReview:review,level:review.canonicalLevel}:{}) }, d, gmMap, { castable: false });}) }));
   return { has: blocks.length > 0 || unassigned.length > 0, blocks, unassigned, mp: { ...mpBar(pool), name: pool.name }, partIndex: pool.index,
     partChoices: pool.choices.map((c) => ({ ...c, selected: c.i === pool.index })), multiPart: pool.choices.length > 1,
     schools: MAGIC_SCHOOLS, fairyTypes: FAIRY_TYPES };

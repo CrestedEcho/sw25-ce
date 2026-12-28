@@ -409,3 +409,19 @@ a.sb-sk-name:hover { text-decoration:underline; color:#8a3b12; }
   .sb-sheet .sb-mg-card > :nth-child(5),.sb-sheet .sb-mg-card > :nth-child(6) {grid-column:span 2;}
   .sb-sheet .sb-mg-hdr > :nth-child(n+5) {display:none;}
 }
+
+/* Loot portraits: matching compact thumbnails in the sheet, picker, and GM result card. */
+.sb-loot-library .sb-lib-thumb,.sb-loot-picker-preview img,.sw25-sbloot .sb-loot-chat-row img {
+  width:36px;height:36px;flex:0 0 36px;object-fit:contain;border-radius:5px;
+  border:1px solid #b9a88e;background:#ede4d2;box-sizing:border-box;
+}
+.sb-loot-picker-preview {display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #b9a88e;border-radius:5px;margin:4px 0;min-width:0;}
+.sb-loot-picker-preview > div {min-width:0;overflow-wrap:anywhere;}
+.sb-loot-picker-preview small {display:block;opacity:.85;}
+.sb-loot-image-field {display:flex;align-items:end;gap:5px;}
+.sb-loot-image-field label {flex:1;min-width:0;}
+.sb-loot-image-field .sb-loot-browse {width:auto;flex:0 0 auto;}
+.sb-loot-img-override {display:flex;align-items:center;gap:4px;}
+.sw25-sbloot ul {margin:5px 0;padding:0;list-style:none;}
+.sw25-sbloot .sb-loot-chat-row {display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #8a735044;}
+.sw25-sbloot .sb-loot-chat-row > div {min-width:0;overflow-wrap:anywhere;}

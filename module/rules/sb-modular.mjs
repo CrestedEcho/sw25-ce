@@ -74,6 +74,29 @@ export function parseLootQuantity(value) {
   return { raw: q, kind: "dice", formula };
 }
 
+/** One image policy for the library, custom drop editor, and GM loot chat.
+ * Linked source art wins over a cached snapshot (so catalog image updates show);
+ * a custom row or missing linked document uses its explicitly stored image.
+ * Namespace normalization also covers imported stable documents in testing worlds.
+ */
+export const LOOT_FALLBACK_IMG = "icons/svg/item-bag.svg";
+const baseSystemId = ["sw25", "ce"].join("-");
+const baseContentId = ["sw25", "compendium"].join("-");
+export function lootImagePath(value, systemId = globalThis.game?.system?.id ?? "sw25-ce") {
+  let img = trim(value);
+  if (!img || /[\u0000-\u001f]/.test(img) || (/^[a-z][a-z0-9+.-]*:/i.test(img) && !/^https?:\/\//i.test(img))) return "";
+  if (systemId.endsWith("-test")) {
+    img = img.replace(new RegExp(`^(/?systems/)${baseSystemId}/`), `$1${systemId}/`)
+      .replace(new RegExp(`^(/?modules/)${baseContentId}/`), `$1${baseContentId}-test/`);
+  }
+  return img;
+}
+const defaultLootArt = img => /^(?:icons\/svg\/(?:item-bag|mystery-man|item|aura)\.svg)$/.test(img);
+export function lootImage(row = {}, resolved = null, systemId = globalThis.game?.system?.id ?? "sw25-ce") {
+  const linked = lootImagePath(resolved?.img, systemId), stored = lootImagePath(row.img, systemId);
+  const explicit = row.imgOverride === true;
+  return (explicit && stored ? stored : "") || (linked && !defaultLootArt(linked) ? linked : "") || stored || linked || LOOT_FALLBACK_IMG;
+}
 export function lootFromItem(item) {
   if (!isLootItem(item)) return null;
   // Compendium loot names often include ", 150G" or repeated quantity prose;
@@ -91,9 +114,16 @@ export function editLootRow(previous = {}, fields = {}) {
   if (!range) return { ok: false, reason: "Enter Always, 2–6, 7+, or an exact roll." };
   if (priceText && money(priceText) == null) return { ok: false, reason: "Enter a nonnegative unit price." };
   if (!qty) return { ok: false, reason: "Quantity must be a positive integer or a small dice expression (e.g. 1d, 2d6+1)." };
+  const imageText = trim(fields.img ?? previous.img);
+  const img = lootImagePath(imageText);
+  if (imageText && !img) return { ok: false, reason:"Enter a Foundry image path or an HTTP(S) image URL." };
+  // Older callers omit image fields; preserve their existing stored metadata.
+  const hasImageField = Object.hasOwn(fields,"img");
+  const imgFields = hasImageField ? {img, imgOverride: !!img && (fields.imgOverride === true || fields.imgOverride === "on")} : {};
+
   return { ok: true, row: {
     ...previous, ...range, item, price: money(priceText), materialCard: trim(fields.materialCard ?? previous.materialCard),
-    quantity: qty.raw,
+    quantity: qty.raw, ...imgFields,
   } };
 }
 
@@ -107,7 +137,7 @@ export function lootRowView(row, index, resolved = null) {
   return {
     ...row, i: index, range: range || "—", quantityLabel: qty?.raw || "As listed",
     name: row.item || "Unnamed loot", priceLabel: row.price == null || row.price === "" ? "—" : `${row.price} G`,
-    uuid: resolved?.uuid ?? row.uuid ?? "", img: resolved?.img ?? row.img ?? "icons/svg/item-bag.svg",
+    uuid: resolved?.uuid ?? row.uuid ?? "", img: lootImage(row, resolved),
     missingSource: !!row.uuid && !resolved, linked: !!resolved,
   };
 }

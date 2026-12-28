@@ -6,7 +6,7 @@ import { spellMeta } from "../rules/sb-cast.mjs";
 import { castIsWhisper } from "../rules/sb-play.mjs";
 import {
   acceptsLibraryItem, abilityRows, lootArray, lootFromItem, lootRowView, editLootRow,
-  lootRowsForRoll, parseLootQuantity, embeddedCopySource, existingAbilityCopy, itemPackEntries,
+  lootRowsForRoll, parseLootQuantity, embeddedCopySource, existingAbilityCopy, itemPackEntries, lootImage, lootImagePath, LOOT_FALLBACK_IMG,
 } from "../rules/sb-modular.mjs";
 
 const SYS = "sw25-ce";
@@ -18,6 +18,20 @@ const sourceRows = sheet => lootArray(sheet.actor._source.system?.sb?.loot);
 const actorItems = actor => actor.items.contents ?? Array.from(actor.items.values?.() ?? actor.items);
 const dialog = () => foundry.applications.api.DialogV2;
 
+/** Missing module or deleted custom art must not leave a broken thumbnail.
+ * No inline JavaScript is put into the document or chat message.
+ */
+export function bindLootImageFallback(root) {
+  for (const img of root?.querySelectorAll?.("img[data-sb-loot-img]") ?? []) {
+    if (img.dataset.sbLootBound) continue;
+    img.dataset.sbLootBound = "1";
+    const fallback = () => {
+      if (img.getAttribute("src") !== LOOT_FALLBACK_IMG) img.setAttribute("src",LOOT_FALLBACK_IMG);
+    };
+    img.addEventListener("error",fallback);
+    if (img.complete && !img.naturalWidth && img.getAttribute("src")) fallback();
+  }
+}
 /** Legacy imported world packs often carry Compendium.world.sw-monster-loot
  * UUIDs even when installed as an external module. Resolve against the actual
  * collection only if the exact item ID survives the packaging step.
@@ -55,7 +69,7 @@ export async function libraryIndex(kind, packs = game.packs) {
     const rows = Array.from(index?.values?.() ?? index ?? []);
     return rows.filter(i => acceptsLibraryItem(kind, i)).map(i => ({
       pack: p.collection ?? p.metadata?.id, packLabel: p.metadata?.label ?? p.title ?? p.collection,
-      id: i._id ?? i.id, name: i.name, type: i.type,
+      id: i._id ?? i.id, name: i.name, type: i.type, img: i.img,
     })).filter(i => i.id && i.pack);
   }));
   return settled.flatMap(r => r.status === "fulfilled" ? r.value : []).sort((a,b) => a.name.localeCompare(b.name) || a.packLabel.localeCompare(b.packLabel));
@@ -70,6 +84,7 @@ export async function pickLibraryItem(kind) {
     <label>Compendium <select name="pack"><option value="">All matching packs</option>${sourceOptions.map(([id,label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join("")}</select></label>
     <label>Results <select name="entry" size="12" style="width:100%; min-height:14rem"></select></label>
     <p class="sb-picker-count hint"></p>
+    ${kind === "loot" ? `<div class="sb-loot-picker-preview"><img data-sb-loot-img src="${LOOT_FALLBACK_IMG}" alt=""><div><b class="sb-loot-picker-name">Choose a drop</b><small class="sb-loot-picker-source"></small></div></div>` : ""}
     <p class="hint">Copies spells and abilities onto this actor. Loot keeps a reference and does not change inventory.</p>
   </div>`;
   const selected = await dialog().wait({
@@ -81,6 +96,16 @@ export async function pickLibraryItem(kind) {
       const root = dlg.element ?? _e?.target?.element;
       const query = root?.querySelector("[name=query]"), pack = root?.querySelector("[name=pack]"), select = root?.querySelector("[name=entry]");
       if (!query || !pack || !select) return;
+      const preview = () => {
+        if (kind !== "loot") return;
+        const selected = select.value === "" ? null : entries[Number(select.value)];
+        const img=root.querySelector(".sb-loot-picker-preview img");
+        if (img) img.setAttribute("src",lootImage({},selected));
+        const name=root.querySelector(".sb-loot-picker-name"), source=root.querySelector(".sb-loot-picker-source");
+        if (name) name.textContent=selected?.name ?? "Choose a drop";
+        if (source) source.textContent=selected?.packLabel ?? "";
+        bindLootImageFallback(root);
+      };
       const refresh = () => {
         const text = query.value.toLowerCase().trim(); const p = pack.value;
         const matching = entries.map((r,i)=>({r,i})).filter(({r}) => (!p || r.pack === p) && (!text || r.name.toLowerCase().includes(text)));
@@ -88,8 +113,10 @@ export async function pickLibraryItem(kind) {
         select.innerHTML = matching.slice(0,300).map(({r,i})=>`<option value="${i}">${esc(r.name)} · ${esc(r.packLabel)}</option>`).join("");
         const count = root.querySelector(".sb-picker-count");
         if (count) count.textContent = `${matching.length} result(s)${matching.length > 300 ? " · refine search to show more" : ""}`;
+        if (matching.length) select.selectedIndex=0;
+        preview();
       };
-      query.addEventListener("input",refresh); pack.addEventListener("change",refresh); refresh();
+      query.addEventListener("input",refresh); pack.addEventListener("change",refresh); select.addEventListener("change",preview); refresh();
     },
   }).catch(()=>null);
   if (selected == null || selected === "" || !/^\d+$/.test(String(selected))) return null;
@@ -101,7 +128,11 @@ export async function pickLibraryItem(kind) {
 /** Configure a row before saving it. Editing fields does not edit the linked
  * item. Blank quantity preserves older notation; no arbitrary Roll formula. */
 async function lootDialog(row, title) {
+  const source = row.uuid ? await resolveLootItem(row) : null;
   const content = `<div class="sb-loot-editor">
+    <div class="sb-loot-picker-preview"><img data-sb-loot-img src="${esc(lootImage(row,source))}" alt=""><div><b>Drop thumbnail</b><small>${row.uuid ? "Uses the linked Item art by default." : "Optional image for a custom drop."}</small></div></div>
+    <div class="sb-loot-image-field"><label>Image path <input name="img" type="text" value="${esc(row.img ?? "")}" placeholder="Automatic artwork"></label><button type="button" class="sb-loot-browse" title="Browse Foundry image files"><i class="fas fa-file-image"></i> Browse</button></div>
+    ${row.uuid ? `<label class="sb-loot-img-override"><input name="imgOverride" type="checkbox" ${row.imgOverride===true?"checked":""}> Use this image instead of linked Item artwork</label>` : ""}
     <label>Name <input name="item" type="text" value="${esc(row.item)}" required></label>
     <label>Drop on roll <input name="roll" type="text" value="${esc(row.roll ?? "Always")}" required></label>
     <p class="hint">Always, 2-6, 7+, or exact roll (e.g. 12). Each matching row is awarded; overlapping ranges intentionally stack.</p>
@@ -113,6 +144,22 @@ async function lootDialog(row, title) {
   </div>`;
   const result = await dialog().wait({
     window: { title }, content, position: { width: 485 }, rejectClose: false,
+    render: (_e,dlg) => {
+      const root=dlg.element ?? _e?.target?.element;
+      const field=root?.querySelector("[name=img]"), override=root?.querySelector("[name=imgOverride]");
+      const preview=root?.querySelector(".sb-loot-picker-preview img");
+      if (!field || !preview) return;
+      const refresh=()=>{ preview.setAttribute("src",lootImage({...row,img:field.value,imgOverride:!!override?.checked},source)); };
+      field.addEventListener("input",refresh); override?.addEventListener("change",refresh);
+      root.querySelector(".sb-loot-browse")?.addEventListener("click",()=>{
+        const FP=foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+        if (!FP) return;
+        new FP({type:"image",current:lootImagePath(field.value)||lootImage(row,source),callback:(image)=>{
+          field.value=image; if(override)override.checked=true; refresh();
+        }}).render(true);
+      });
+      bindLootImageFallback(root);
+    },
     buttons: [{ action: "save", label: "Save", icon: "fas fa-check", default: true, callback: (_e,b)=>Object.fromEntries(new FormData(b.form).entries()) },
       { action: "cancel", label: "Cancel" }],
   }).catch(()=>null);
@@ -241,7 +288,7 @@ export async function postLootRoll(sheet) {
     const source=await resolveLootItem(l);
     const label=String(l.item || source?.name || "?").replace(/[{}\]]/g,"");
     const name=source?.uuid ? `@UUID[${source.uuid}]{${esc(label)}}` : `<b>${esc(label)}</b>`;
-    results.push(`<li>${l.always || /^always$/i.test(l.roll)? "<small>(Always)</small> ":""}${name}${quantity}${l.price!=null&&l.price!==""?` — ${esc(l.price)} G/unit`:""}${l.materialCard?` <small>[${esc(l.materialCard)}]</small>`:""}${l.uuid&&!source?'<small> (source unavailable)</small>':""}</li>`);
+    results.push(`<li class="sb-loot-chat-row"><img data-sb-loot-img src="${esc(lootImage(l,source))}" alt="" width="36" height="36"><div>${l.always || /^always$/i.test(l.roll)? "<small>(Always)</small> ":""}${name}${quantity}${l.price!=null&&l.price!==""?` — ${esc(l.price)} G/unit`:""}${l.materialCard?` <small>[${esc(l.materialCard)}]</small>`:""}${l.uuid&&!source?'<small> (source unavailable)</small>':""}</div></li>`);
   }
   const content=`<div class="sw25-sbloot"><div class="sw25-gmonly"><i class="fas fa-eye-slash"></i> Whisper · GM only</div><header><b>${esc(sheet.actor.name)}</b> — loot 🎲 2d6 = <b>${r.total}</b></header><ul>${results.join("") || '<li class="muted">Nothing dropped</li>'}</ul>${view.swordShards ? `<div>Sword Shards: <b>${esc(view.swordShards)}</b></div>`:""}<p class="hint">Results only. Drag linked items to sheets manually; quantity shown above is not automatically transferred.</p></div>`;
   return ChatMessage.create({ speaker:ChatMessage.getSpeaker({actor:sheet.actor}), rolls, content:await foundry.applications.ux.TextEditor.implementation.enrichHTML(content), whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id) });

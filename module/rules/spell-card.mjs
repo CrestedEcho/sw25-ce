@@ -11,6 +11,7 @@ import { resistLabel } from "./resist-label.mjs";
 import { powerButtonHTML } from "./power-table-ui.mjs";
 import { itemTiming } from "../sheets/sheet-feedback.mjs";
 import { spellActivation, deferredBulletEffect } from "./spell-activation.mjs";
+import { spellLevelOf } from "./spell-school.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const txt = (v) => (v == null || v === 0 || v === "0" ? "" : String(v).trim());
@@ -77,7 +78,7 @@ export function spellInfo(item = {}) {
   const powerRate = power?.rate ?? power?.value ?? (sys.usepower ? sys.power : null);
   return {
     id: item.id ?? item._id, name: item.name ?? "", img: item.img ?? "", origin: item.uuid ?? "",
-    school: txt(sys.typename) || txt(sys.type), level: txt(sys.level ?? data.level),
+    school: txt(sys.typename) || txt(sys.type), level: txt(spellLevelOf(item, "")),
     mp: mp == null || mp === "" ? "" : Number(mp), mpText: txt(sys.mpcostText),
     // Imported spells keep their range only in flags.sw25-ce.data.rangeArea (system.range/rangeshape are empty).
     target: val(sys.target) || val(data.target) || "—",

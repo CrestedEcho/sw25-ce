@@ -1,4 +1,6 @@
 import { isHealSpell } from "./spell-power.mjs";
+import {canonicalSpellSchool,spellLevelOf} from "./spell-school.mjs";
+import {eligibleSpellDocs} from "./spell-catalog.mjs";
 /**
  * NPC / monster spellcasting from the stat block (pure, tested).
  * Monsters own no spell items: a unique skill like "Truespeech Magic 5" lists a school + level.
@@ -35,15 +37,15 @@ export function spellMeta(doc) {
   const cost = parseCostText(sys.mpcostText ?? data.mpCost, sys.mpcost ?? (typeof data.mpCost === "number" ? data.mpCost : null));
   const rule = sys.mpRule ?? data.mpRule ?? null;
   const ranks = rule?.byDeityRank ?? null;
-  return { id: doc._id ?? doc.id, uuid: doc.uuid ?? null, name: doc.name, school: String(sys.school ?? data.school ?? "").toLowerCase(), level: Number(sys.level ?? data.level ?? 0),
-    power: (typeof sys.power === "object" && sys.power) ? sys.power : (data.power ?? null), powerCrit: Number(sys.powerCrit ?? data.powerCrit) || 10, resist: sys.resist ?? data.resistance ?? "", heal: isHealSpell({ name: doc.name, summary: data.summary ?? sys.summary, description: sys.description }),
+  return { id: doc._id ?? doc.id, uuid: doc.uuid ?? null, name: doc.name, school: canonicalSpellSchool(doc), level: spellLevelOf(doc),
+    power: (typeof sys.power === "object" && sys.power) ? sys.power : (data.power ?? null), powerCrit: Number(sys.powerCrit ?? sys.cvalue ?? data.powerCrit) || 10, resist: sys.resist ?? data.resistance ?? "", heal: isHealSpell({ name: doc.name, summary: data.summary ?? sys.summary, description: sys.description }),
     cost, ranks, ritual: rule?.ritualCasting ?? null, needsDialog: cost.open || !!ranks || !!rule?.ritualCasting };
 }
 
 /** Spells castable with a magic skill: matching school, level <= skill level; sorted by level, name; de-duplicated by name. */
 export function spellsForSkill(skill, docs) {
   const seen = new Set();
-  return docs.map(spellMeta).filter((s) => skill.schools.includes(s.school) && s.level > 0 && s.level <= skill.level)
+  return eligibleSpellDocs(docs).map(spellMeta).filter((s) => skill.schools.includes(s.school) && s.level > 0 && s.level <= skill.level)
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)).filter((s) => (seen.has(s.name) ? false : seen.add(s.name)));
 }
 

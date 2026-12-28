@@ -12,7 +12,7 @@
   <div class="sb-lib-rowlist">
     {{#each loot}}
     <article class="sb-lib-row sb-loot-row">
-      <img class="sb-lib-thumb" src="{{img}}" alt="">
+      <img class="sb-lib-thumb" data-sb-loot-img src="{{img}}" alt="">
       <div class="sb-lib-main">
         {{#if linked}}<a class="content-link" draggable="true" data-link data-uuid="{{uuid}}" data-type="Item"><b>{{name}}</b></a>{{else}}<b>{{name}}</b>{{/if}}
         <div class="hint">{{priceLabel}}{{#if materialCard}} · {{materialCard}}{{/if}}{{#if missingSource}} · Source unavailable{{/if}}</div>
