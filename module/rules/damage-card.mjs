@@ -4,6 +4,7 @@
  * first roll = 0 damage. Defense is subtracted for physical damage only (magic / fixed skip it),
  * BEFORE the multiplier; fractions round up. ×−1 heals the amount (no Defense); ×0 does nothing.
  */
+import { powerButtonHTML } from "./power-table-ui.mjs";
 import { partPickerHTML, partsFromChoice, partDefense } from "./part-pick.mjs";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -25,7 +26,8 @@ export const validMult = (m) => MULTS.some((x) => x.v === Number(m));
  */
 export function damageBreakdown({ rolls = [], bonusParts = [], bonus = 0, power = null, crit = null, half = false, fumble = false, rollLabel = null } = {}) {
   const lines = [];
-  rolls.forEach((r, i) => lines.push({ label: i === 0 ? (rollLabel ?? `Power ${power ?? "?"} roll`) : `Critical roll ${i}`, dice: r.dice, natural: r.natural, value: num(r.value) }));
+  rolls.forEach((r, i) => lines.push({ label: i === 0 ? (rollLabel ?? `Power ${power ?? "?"} roll`) : `Critical roll ${i}`, dice: r.dice, natural: r.natural, modified: r.total, value: num(r.value) }));
+  if (fumble) return { lines, crits:0, fumble:true, crit };
   if (half) lines.push({ label: "Half power (rounded up)", value: null });
   const shown = bonusParts.filter((p) => num(p.value) !== 0);
   const rest = num(bonus) - shown.reduce((a, p) => a + num(p.value), 0);
@@ -52,14 +54,15 @@ export function applyRow(amount, defense, { kind = "physical", mult = 1, weak = 
 /** Damage card body (state = { name, img, total, label, formula, breakdown, fumble }). Apply panel is filled live. */
 export function damageCardHTML(s) {
   const bd = s.breakdown?.lines ?? [];
-  const li = bd.map((l) => `<li><span>${esc(l.label)}${l.dice ? ` <small>(${l.dice.join(" + ")} = ${l.natural})</small>` : ""}</span><b>${l.value == null ? "" : l.bonus ? (l.value < 0 ? `− ${-l.value}` : `+ ${l.value}`) : l.value}</b></li>`).join("");
+  const li = bd.map((l) => `<li><span>${esc(l.label)}${l.dice ? ` <small>(${l.dice.join(" + ")} = ${l.natural}${l.modified!=null&&l.modified!==l.natural?` → ${l.modified}`:""})</small>` : ""}</span><b>${l.value == null ? "" : l.bonus ? (l.value < 0 ? `− ${-l.value}` : `+ ${l.value}`) : l.value}</b></li>`).join("");
   const crits = s.breakdown?.crits ? ` <span class="sw25-ac-nat crit">${s.breakdown.crits} critical${s.breakdown.crits > 1 ? "s" : ""}</span>` : "";
-  const fum = s.fumble ? ` <span class="sw25-ac-nat fail">natural 2: automatic failure, 0 damage</span>` : "";
+  const fum = s.fumble ? ` <span class="sw25-ac-nat fail">Fumble: natural 2, automatic failure, 0 damage · +50 XP</span>` : "";
+  const refs = (s.powerReferences??[]).map(r=>powerButtonHTML(r.power,{row:r.row,source:r.source,highlight:r.total})).join(" ");
   return `<div class="sw25-ac sw25-dc" data-sw25-dc>`
     + `<header class="sw25-ac-head">${s.img ? `<img src="${esc(s.img)}" alt="">` : ""}<div><b>${esc(s.name)}</b><small>Damage ${esc(s.label ?? "")}</small></div></header>`
     + `<div class="sw25-ac-row"><div class="sw25-ac-res"><span class="sw25-ac-total big">${esc(s.total)}</span>${crits}${fum}`
-    + `<details class="sw25-ac-bd"><summary>${esc(s.formula ?? "")}</summary><ul>${li}<li class="tot"><span>Total</span><b>${esc(s.total)}</b></li></ul></details></div></div>`
-    + `<details class="sw25-dc-apply" open><summary><i class="fas fa-heart-crack"></i> Apply</summary><div class="sw25-dc-panel"></div></details>`
+    + `<details class="sw25-ac-bd"><summary>${esc(s.formula ?? "")}</summary>${refs}<ul>${li}<li class="tot"><span>Total</span><b>${esc(s.total)}</b></li></ul></details></div></div>`
+    + (s.fumble ? "" : `<details class="sw25-dc-apply" open><summary><i class="fas fa-heart-crack"></i> Apply</summary><div class="sw25-dc-panel"></div></details>`)
     + `</div>`;
 }
 

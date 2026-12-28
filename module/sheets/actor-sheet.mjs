@@ -1501,13 +1501,13 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     let roll = await powerRoll(formula, powertable);
 
     const chatLabel = `${dataset.label}`;
-    let cValueFormula = "@" + roll.cValue;
+    let cValueFormula = "@" + (roll.critThreshold ?? roll.cValue);
     let halfFormula = "";
     let lethalTechFormula = "";
     let criticalRayFormula = "";
     let pharmToolFormula = "";
     let powupFormula = "";
-    if (roll.cValue == 100) cValueFormula = "@13";
+    if (roll.cValue == 100 && !roll.critThreshold) cValueFormula = "@13";
     if (roll.halfPow == 1) halfFormula = "h+" + roll.halfPowMod;
     else if (roll.halfPowMod && roll.halfPowMod != 0)
       halfFormula = "+" + roll.halfPowMod;
@@ -1595,6 +1595,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
         formula: chatFormula,
         tooltip: await roll.fakeResult.getTooltip(),
         power: chatPower,
+          powerRolls: roll.powerRolls,
         lethalTech: chatLethalTech,
         criticalRay: chatCriticalRay,
         pharmTool: chatPharmTool,
@@ -1628,6 +1629,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
         formula: chatFormula,
         tooltip: await roll.fakeResult.getTooltip(),
         power: chatPower,
+          powerRolls: roll.powerRolls,
         lethalTech: chatLethalTech,
         criticalRay: chatCriticalRay,
         pharmTool: chatPharmTool,

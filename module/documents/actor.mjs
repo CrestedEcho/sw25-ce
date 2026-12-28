@@ -3,7 +3,7 @@ import { effectInitPC } from "../sw25.mjs";
 import { abNum, abilityMod } from "../rules/ability-num.mjs";
 import { PT } from "../helpers/powerroll.mjs";
 import * as RE from "../rules/engine.mjs";
-import { weaponCritValue } from "../rules/crit-value.mjs";
+import { weaponCritValue, weaponClassCritMod } from "../rules/crit-value.mjs";
 import * as CS from "../rules/combat-state.mjs";
 import { prepareStatBlock } from "../rules/statblock.mjs";
 import { applyTechniqueStats } from "../rules/technique-effects.mjs";
@@ -571,6 +571,15 @@ export class SW25Actor extends Actor {
     if (Number(systemData.mp.value) > systemData.mp.max) systemData.mp.value = systemData.mp.max;
     // sw25-ce: Accuracy / Power / Crit / Bonus for every weapon (Weapons list cards + item-id attack cards)
     sw25WeaponBattles(this, systemData);
+    // Final per-weapon state is canonical: late class/feat modifiers must reach the selected tile and its table.
+    const finalWeapon = this.items.get?.(systemData.itemid)?.system?._battle;
+    if (finalWeapon) {
+      systemData.itemhitbase = finalWeapon.acc;
+      systemData.itempower = finalWeapon.power;
+      systemData.itemcvalue = finalWeapon.crit;
+      systemData.itempowerbase = finalWeapon.bonus;
+      systemData.itempowertable = [...finalWeapon.pt];
+    }
 
     // Sheet refresh
   }
@@ -1433,8 +1442,7 @@ function sw25RuleApplies(entry, item) {
 }
 
 export function sw25CritModFor(rules, item) {
-  if (!rules?.classes?.length) return 0;
-  return rules.classes.reduce((t, e) => t + (sw25RuleApplies(e, item) ? e.critMod : 0), 0);
+  return weaponClassCritMod(rules, item?.system?.checkskill);
 }
 
 export function sw25MinStrMultFor(rules, item) {

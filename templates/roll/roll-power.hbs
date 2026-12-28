@@ -20,13 +20,13 @@
     <div class="sw25-dmghead"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/damage.svg)"></span><div class="v">{{sw25dmgf formula}}</div><div class="n">{{localize "SW25.V2.DamagePCB"}}</div></div>
     <div class="dice-result sw25-pcard">
         <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.DiceTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.Dice"}}</span><div class="sw25-pval sw25-pdice">{{{tooltip}}}</div></div>
-        <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.TableResultTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.TableResult"}}</span><span class="sw25-pval"><b>{{results}}</b> <small>({{localize "SW25.Card.Power" power=power}})</small>
+        <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.TableResultTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.TableResult"}}</span><span class="sw25-pval"><b>{{results}}</b> <small>({{localize "SW25.Card.Power" power=power}})</small> {{{sw25RolledPowerButtons power powerRolls}}}
             {{#if lethalTech}}<small> · {{localize "SW25.Item.Lethaltech"}} {{lethalTech}}</small>{{/if}}
             {{#if criticalRay}}<small> · {{localize "SW25.Item.Criticalray"}} {{criticalRay}}</small>{{/if}}
             {{#if pharmTool}}<small> · {{localize "SW25.Item.Pharmtool"}} {{pharmTool}}</small>{{/if}}
             {{#if powup}}<small> · {{localize "SW25.Item.Powup"}} {{powup}}</small>{{/if}}
             {{#if half}}<small> · {{localize "SW25.Item.Halfpow"}} {{half}}</small>{{/if}}</span></div>
-        <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.BonusTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.Bonus"}}</span><span class="sw25-pval"><b>+{{mod}}</b></span></div>
+        <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.BonusTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.Bonus"}}</span><span class="sw25-pval">{{#if fumble}}<b>0 (fumble)</b>{{else}}<b>+{{mod}}</b>{{/if}}</span></div>
         <div class="sw25-prow" data-tooltip="{{localize "SW25.Card.CritsTip"}}"><span class="sw25-plabel">{{localize "SW25.Card.Crits"}}</span>
             <ol class="dice-rolls sw25-pval">
                 {{#each result as |powerResult|}}
@@ -49,23 +49,24 @@
 <div class="diceresult sw25-ptotal" style="margin-top: 0px;" data-tooltip="{{localize "SW25.Card.Total"}}">
     <div class="diceresult-apply">
         <h4 class="dice-total diceresult-apply" style="flex-grow: 1">
-            <span class="buttonclick quantitychange sw25-pstep" data-buttontype="buttondecrease" data-tooltip="{{localize "SW25.Card.Minus"}}">&nbsp;-&nbsp;</span>
+            {{#unless fumble}}<span class="buttonclick quantitychange sw25-pstep" data-buttontype="buttondecrease" data-tooltip="{{localize "SW25.Card.Minus"}}">&nbsp;-&nbsp;</span>{{/unless}}
             <span class="diceresult-total">
                 {{#if extraRoll}} <span style="color: #0f6f0f; font-size:0.7em;">{{extraRoll}}{{localize "SW25.Extraroll"}} ▶ </span>{{/if}}
-                {{#if fumble}} <span style="color: #862020; font-size:0.7em;">{{localize "SW25.Fumble"}} ▶ </span>{{/if}}
+                {{#if fumble}} <span style="color: #862020; font-size:0.7em;">{{localize "SW25.Fumble"}} · +50 XP ▶ </span>{{/if}}
                 {{{total}}}
             </span>
-            <span class="buttonclick quantitychange sw25-pstep" data-buttontype="buttonincrease" data-tooltip="{{localize "SW25.Card.Plus"}}">&nbsp;+&nbsp;</span>
+            {{#unless fumble}}<span class="buttonclick quantitychange sw25-pstep" data-buttontype="buttonincrease" data-tooltip="{{localize "SW25.Card.Plus"}}">&nbsp;+&nbsp;</span>{{/unless}}
         </h4>
-        {{#if showhalf}}
+        {{#unless fumble}}{{#if showhalf}}
         <div class="result-change">
             <button class="buttonclick half-button sw25-pbtn" data-buttontype="buttonhalf" data-tooltip="{{localize "SW25.Card.HalfTip"}}">
                 {{#if halfdone}}<span class="sw25-ok">✔</span>{{/if}}{{localize "SW25.Card.Half"}}
             </button>
         </div>
-        {{/if}}
+        {{/if}}{{/unless}}
     </div>
 </div>
+{{#unless fumble}}
 {{#if (eq apply "custom")}}
 <div>
     <div class="sw25-pbtns">
@@ -101,3 +102,5 @@
     </div>
 </div>
 {{/if}}
+
+{{/unless}}

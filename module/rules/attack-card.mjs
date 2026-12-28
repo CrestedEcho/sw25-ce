@@ -4,6 +4,7 @@
  * automatic success on BOTH the Accuracy and the Evasion check. Monsters roll 2d6 + Standard Value
  * (Standard Value = fixed value - 7); there is no fixed-value option on the card.
  */
+import { powerButtonHTML } from "./power-table-ui.mjs";
 import { pairFixed } from "./sb-play.mjs";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -115,7 +116,7 @@ export function attackCardHTML(s) {
   const evaRow = `<div class="sw25-ac-row"><button type="button" class="sw25-ac-btn" data-ac="evasion" data-tooltip="Target rolls Evasion (players: your character; GM: the selected token)"><i class="fas fa-shield-halved"></i> Evasion</button>`
     + `<div class="sw25-ac-res">${s.evaRoll ? `${s.evaName ? `<span class="sw25-ac-who">${esc(s.evaName)}</span> ` : ""}${rollHTML(s.evaRoll)}${breakdownHTML(s.eva, s.evaRoll)}` : `<span class="sw25-ac-hint">The target rolls 2d6 + Evasion</span>`}</div></div>`;
   const dmgRow = `<div class="sw25-ac-row"><button type="button" class="sw25-ac-btn" data-ac="damage" data-tooltip="Roll damage and post a damage card"><i class="fas fa-burst"></i> Damage</button>`
-    + `<div class="sw25-ac-res"><span class="sw25-ac-hint">${esc(s.damageLabel ?? "")}</span></div></div>`;
+    + `<div class="sw25-ac-res"><span class="sw25-ac-hint">${esc(s.damageLabel ?? "")}</span> ${s.powerReference ? powerButtonHTML(s.powerReference.power,{row:s.powerReference.row,source:s.powerReference.source}) : ""}</div></div>`;
   const outcome = out ? `<div class="sw25-ac-outcome ${out.result}" data-tooltip="${esc(out.why)}">${out.result === "hit" ? "HIT" : "MISS"} <small>${esc(out.why)}</small></div>` : "";
   const desc = s.desc ? `<details class="sw25-ac-desc"><summary>Description</summary><div>${s.desc}</div></details>` : "";
   return `<div class="sw25-ac" data-sw25-ac>`

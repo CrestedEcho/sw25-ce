@@ -64,3 +64,14 @@ test("same-named owned weapons receive distinct shortcut labels without modifyin
  assert.deepEqual(m.groups[0].rows.map(r=>r.name),["Sword · Main hand","Sword · Off hand"]);
  assert.equal(weapon.name,"Sword");assert.equal(other.name,"Sword");
 });
+
+test("compact action list exposes exact equipped weapon Power data and only real spell Power links",()=>{
+ const pt=Array.from({length:21},()=>0);pt[0]=8;pt[1]=10;
+ assert.deepEqual(compactItemRow(weapon,[{...sword,powerPt:pt}]).powerPt,pt);
+ assert.equal(compactItemRow({...spell,system:{power:0,usepower:false}}).hasSpellPower,false);
+ const powered={...spell,system:{mpcost:3,power:{rate:10,table:[1,1,2,3,3,4,5,5,6,7]}}};
+ assert.equal(compactItemRow(powered).hasSpellPower,true);
+ assert.equal(compactItemRow(powered).spellPower.rate,10);
+ assert.equal(compactItemRow(feat).timing,"Declared");
+ assert.equal(compactItemRow(song).button,"Use");
+});

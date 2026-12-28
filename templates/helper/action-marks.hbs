@@ -1,5 +1,5 @@
-{{#if system.constant}}<i class="fa-regular fa-circle"></i>{{/if}}
-{{#if system.main}}<i class="fa-solid fa-play"></i>{{/if}}
-{{#if system.aux}}<i class="fa-solid fa-forward"></i>{{/if}}
-{{#if system.prep}}△{{/if}}
-{{#if system.decla}}<i class="fa-regular fa-comment"></i>{{/if}}
+{{#if system.constant}}<small class="sw25-action-mark" title="{{localize "SW25.Item.Constant"}}"><i class="fa-regular fa-circle"></i> Passive</small>{{/if}}
+{{#if system.main}}<small class="sw25-action-mark" title="{{localize "SW25.Item.Main"}}"><i class="fa-solid fa-play"></i> Major</small>{{/if}}
+{{#if system.aux}}<small class="sw25-action-mark" title="{{localize "SW25.Item.Aux"}}"><i class="fa-solid fa-forward"></i> Minor</small>{{/if}}
+{{#if system.prep}}<small class="sw25-action-mark" title="{{localize "SW25.Item.Prep"}}">△ Prep</small>{{/if}}
+{{#if system.decla}}<small class="sw25-action-mark" title="{{localize "SW25.Item.Decla"}}"><i class="fa-regular fa-comment"></i> Declared</small>{{/if}}

@@ -14,6 +14,7 @@ import { hasPowerObject, rollSpellDamage } from "./spell-power.mjs";
 import { rollMessageData } from "./dice-fx.mjs";
 import { usableStones, makoLimit, finalCost, payPlan, stoneAfterPay, mpLine, shortLine } from "./spell-pay.mjs";
 import { conditionFor } from "./conditions.mjs";
+import { selectedSpellActivation, resolveSpellCheck } from "./spell-activation.mjs";
 import { spellInfo, descCardHTML, castCardHTML, castWindowHTML, rowData, effectData } from "./spell-card.mjs";
 import { resolveTargetTokensOrWarn } from "../helpers/target-chips.mjs";
 import { toggleBeltSlot, slotsArray } from "../ce7/belt-logic.mjs";
@@ -51,6 +52,7 @@ export async function openCastWindow(actor, item, sb = null) {
     const rank = E.rank?.value ?? null; const b = sb && rank ? defaultCost(sb.meta, rank) : base;
     return { base: b, targets: opt.targets ? Number(E.targets?.value) || 1 : 1, meta: Number(E.meta?.value) || 1,
       surcharge: sur && E.out?.checked ? sur.mp : 0, adjust: Number(E.adjust?.value) || 0, spendMP: !!E.spendMP?.checked, stoneIds: ids,
+      activation: selectedSpellActivation(info.activation, E.activation?.value).id,
       part: E.part ? Number(E.part.value) : (sb?.pool.index ?? null), hp: E.hp ? Math.max(0, Number(E.hp.value) || 0) : 0, rank };
   };
   const plan = (r, f) => { const pl = poolOf(f);
@@ -139,22 +141,21 @@ export async function castSpellFlow(actor, item, opts = {}) {
   else await takePayment(actor, p);
   const info = spellInfo(item);
   info.description = await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description ?? "", { relativeTo: item instanceof foundry.abstract.Document ? item : actor });
-  const cb = Number(item.system?.checkbase) || 0;
-  const castRoll = await new Roll(`2d6 + ${cb}`).evaluate();
-  const d = castRoll.dice?.[0]?.total ?? null;
-  const cast = { total: castRoll.total, fumble:d===2, formula: `2d6 (${d ?? "?"}) + Magic Power ${cb}`, note: d === 12 ? "Natural 12: automatic success" : d === 2 ? "Natural 2: automatic failure" : "" };
+  const mode = selectedSpellActivation(info.activation, r.activation);
+  const { cast, roll: castRoll } = await resolveSpellCheck(mode, item.system?.checkbase, formula => new Roll(formula).evaluate());
   let damage = null; const dmgRolls = []; // power roll + every crit reroll, attached so they show as dice
-  if (!cast.fumble && (hasPowerObject(item.system) || (isSb && spellHasPower(item.system)))) {
+  if (!cast.fumble && !info.deferredBullet && (hasPowerObject(item.system) || (isSb && spellHasPower(item.system)))) {
     damage = await rollSpellDamage({ power: item.system.power, crit: Number(item.system.powerCrit) || 10, magicPower: Number(item.system.powerbase) || 0, fallbackRow: lookupRow(item.system.power) }, async () => { const x = await new Roll("2d6").evaluate(); dmgRolls.push(x); return x.total; });
-    damage.rate = item.system.power?.rate ?? "?";
+    damage.rate ??= item.system.power?.rate ?? "?";
   }
   const notes = [];
   if (r.targets > 1) notes.push(`${r.targets} targets`); if (r.meta > 1) notes.push(`metamagic ×${r.meta}`);
   if (r.surcharge) notes.push(`+${r.surcharge} outside influence`); if (r.adjust) notes.push(`${r.adjust > 0 ? "+" : ""}${r.adjust} by hand`);
   if (r.rank) notes.push(`deity rank ${r.rank}`); if (r.hp) notes.push(`+ HP ${r.hp}`); if (partName) notes.push(`paid by ${partName}`);
-  const card = castCardHTML(info, { cast, damage, pay: p, actorName: actor.name, costNote: `${cost} MP${notes.length ? ` (${notes.join(", ")})` : ""}` });
+  const card = castCardHTML(info, { cast, damage, mode, pay: p, actorName: actor.name, costNote: `${cost} MP${notes.length ? ` (${notes.join(", ")})` : ""}` });
   // A real roll message: core dice sound + Dice So Nice for the cast and damage dice, roll mode respected.
-  const data = rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: card.html, rolls: [castRoll, ...dmgRolls], flags: { "sw25-ce": { spellCast: { itemId: item.id, cost, short: p.short, statBlock: isSb } } } });
+  const data = rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: card.html, rolls: [...(castRoll ? [castRoll] : []), ...dmgRolls], flags: { "sw25-ce": { spellCast: { itemId: item.id, cost, short: p.short, statBlock: isSb, activation: mode.id, successValue: cast.total, automatic: !!cast.automatic } } } });
+  if (!castRoll && !dmgRolls.length) { delete data.rolls; delete data.sound; }
   // Stat blocks: spells without a damage/healing roll go to the GM only unless the GM set that spell to Public.
   if (isSb && castIsWhisper({ name: item.name, power: damage ? item.system.power : null }, actor.getFlag?.("sw25-ce", "sbSpellGmOnly") ?? {})) {
     data.content = `<div class="sw25-gmonly"><i class="fas fa-eye-slash"></i> Whisper · GM only</div>` + data.content;

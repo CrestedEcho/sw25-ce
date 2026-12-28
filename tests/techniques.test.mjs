@@ -162,3 +162,20 @@ test("nonstandard homebrew costs cannot silently become free or bypass payment w
  assert.equal(calc(actor(),i,{}, {hpRoll:3}).ok,false);
  assert.equal(calc(actor(),i,{override:true}, {hpRoll:3}).ok,false);
 });
+test("Evocations use preparation without check; Dispel Needle preserves rank-specific RAW exceptions",()=>{
+ const prep=item("Initiative Boost","alchemytech","initiative-boost",{red:1,prep:true,checkskill:"Alchemist",checkbase:4});
+ const a=actor([res(T.cardSelector("red","a"),2)]);
+ assert.equal(T.techniqueCheck(prep,{action:"prep",rank:"a"}),null);
+ const registered=calc(a,prep,{action:"prep",rank:"a"});assert.equal(registered.ok,true);
+ assert.equal(calc(actor(a.items,registered.state),prep,{action:"prep",rank:"a"}).ok,false);
+ assert.equal(calc(actor(a.items,registered.state),prep,{action:"major",rank:"a"},{check:{total:10,failed:false}}).ok,true);
+ assert.equal(calc(a,prep,{action:"minor",rank:"a"}).ok,false);
+ const needle=item("Dispel Needle","alchemytech","dispel-needle",{black:1,aux:true,checkskill:"Alchemist",checkbase:5});
+ const b=actor([res(T.cardSelector("black","a"),1),res(T.cardSelector("black","s"),1),res(T.cardSelector("black","ss"),1)]);
+ assert.equal(T.techniqueCheck(needle,{action:"minor",rank:"a"}),null);
+ assert.equal(calc(b,needle,{action:"minor",rank:"a"}).result.allowEffect,false);
+ assert.equal(T.techniqueCheck(needle,{action:"minor",rank:"s"}).fixed,2);
+ assert.equal(T.techniqueCheck(needle,{action:"minor",rank:"ss"}).base,5);
+ assert.equal(T.techniqueCheck(needle,{action:"major",rank:"s"}).base,7);
+ assert.equal(T.techniqueCheck(needle,{action:"major",rank:"ss"}).base,9);
+});

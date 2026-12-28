@@ -4,6 +4,7 @@
  *  - Skill (class) item sheet: rules list + grants editor for homebrew classes.
  *  - Every other item sheet: collapsible rules list (F5).
  */
+import { insertModifierLedger, overrideTargetLabel } from "./modifier-ledger.mjs";
 import { ACTOR_TARGETS, normalizeRules, grantList, choicePick, choiceProgress } from "./engine.mjs";
 import { classSkillsOf } from "./class-pick.mjs";
 import { checkLabel, PACKAGE_ABILITY } from "./skill-checks.mjs";
@@ -14,7 +15,7 @@ const SYS = "sw25-ce";
 const QUILL = `systems/${SYS}/assets/ui/override-quill.webp`;
 const esc = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
 const OV_TARGETS = ["hp.max", "mp.max", "ability.dex", "ability.agi", "ability.str", "ability.vit", "ability.int", "ability.mnd",
-  "evasion", "defense", "accuracy", "magic.power.sc", "magic.power.cn", "magic.power.wz", "magic.power.pr", "magic.power.mt",
+  "evasion", "defense", "accuracy", "move", "loot", "magic.power.sc", "magic.power.cn", "magic.power.wz", "magic.power.pr", "magic.power.mt",
   "magic.power.fr", "magic.power.dr", "magic.power.dm", "magic.power.ab", "magic.power.bm"];
 const FLAG_LABELS = { noStray: "Targeting: ranged attacks and Area: Shot spells into a skirmish never stray" };
 const okey = (t) => t.replace(/\./g, "_");
@@ -30,7 +31,7 @@ function overridesPanel(actor, open) {
     const r = rep[t];
     const mark = o.locked ? quill(`Manual override: ${o.value}`) : "";
     const rules = r?.applied?.length ? ` data-tooltip="${esc(r.applied.map((a) => `${a.label ?? a.key} (${a.source})`).join("; "))}"` : "";
-    return `<tr><td>${mark} <span${rules}>${esc(t)}</span></td><td>${esc(cur ?? "–")}</td>
+    return `<tr><td>${mark} <span${rules}>${esc(overrideTargetLabel(t))}</span></td><td>${esc(r?.base ?? cur ?? "–")}</td><td>${esc(cur ?? "–")}</td>
       <td><input type="number" name="system.overrides.${k}.mod" value="${Number(o.mod) || 0}" data-dtype="Number" style="width:48px"></td>
       <td><input type="checkbox" name="system.overrides.${k}.locked" data-dtype="Boolean" ${o.locked ? "checked" : ""}></td>
       <td><input type="number" name="system.overrides.${k}.value" value="${o.value ?? ""}" data-dtype="Number" style="width:56px"></td></tr>`;
@@ -41,8 +42,8 @@ function overridesPanel(actor, open) {
   const ranks = (sd.rankWarnings ?? []).map((w) => `<li style="color:#a33"><i class="fas fa-triangle-exclamation"></i> ${esc(w.name)}: rank ${esc(w.needed)} needs a matching Proficiency feat</li>`).join("");
   const equipment = (sd.equipmentWarnings ?? []).filter(w => !w.id?.startsWith("equip-rank-")).map(w=>`<li>${esc(w.message)}</li>`).join("");
   return `<details class="advanced sw-overrides" data-sw25-adv="overrides" ${open ? "open" : ""}>
-    <summary>${quill("Overrides")} Overrides &amp; class rules</summary>
-    <table style="font-size:0.85em"><thead><tr><th>Target</th><th>Value</th><th>Misc</th><th>Lock</th><th>Manual</th></tr></thead><tbody>${rows}</tbody></table>
+    <summary>${quill("Overrides")} Persistent stat overrides &amp; class rules</summary>
+    <p class="hint">These are existing persistent adjustments. Base includes active-effect calculations before the rule-engine adjustment; Lock replaces the resulting stat.</p><table style="font-size:0.85em"><thead><tr><th>Target</th><th>Before rules</th><th>Current</th><th>Misc</th><th>Lock</th><th>Manual value</th></tr></thead><tbody>${rows}</tbody></table>
     ${ranks ? `<h4>Equipment rank</h4><ul>${ranks}</ul>` : ""}
     ${equipment ? `<h4>Equipment warnings (RAW; homebrew allowed)</h4><ul>${equipment}</ul>` : ""}
     ${flags ? `<h4>Passive effects</h4><ul>${flags}</ul>` : ""}
@@ -141,9 +142,11 @@ export function registerRulesUI() {
     const actor = app.actor;
     if (actor?.type !== "character") return;
     const root = html[0] ?? html;
-    const anchor = root.querySelector?.('details.advanced[data-sw25-adv="combat"]');
+    insertModifierLedger(app,root);
+    const effectsTab=root.querySelector?.('.tab[data-tab="effects"]');
+    const anchor = effectsTab?.querySelector(".sw-mod-ledger")??root.querySelector?.('details.advanced[data-sw25-adv="combat"]');
     if (!anchor || root.querySelector(".sw-overrides")) return;
-    const open = app._sw25OvOpen ?? false;
+    const open = app._sw25OvOpen ?? !!effectsTab;
     anchor.insertAdjacentHTML("afterend", overridesPanel(actor, open));
     const det = root.querySelector(".sw-overrides");
     det.addEventListener("toggle", () => { app._sw25OvOpen = det.open; });

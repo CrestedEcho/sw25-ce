@@ -9,6 +9,7 @@ import { damageBreakdown, damageCardHTML, applyPanelHTML, applyRow, validMult } 
 import { formatDamage } from "./damage-display.mjs";
 import { parseSbDamage } from "./sb-play.mjs";
 import { pcWeaponBattle } from "./weapon-battle.mjs";
+import { powerRollRow } from "./power-lookup.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
 import { powerTableFor, parsePowerCommand } from "./power-command.mjs";
 import { resolveTargetTokens } from "../helpers/target-chips.mjs";
@@ -59,7 +60,7 @@ async function pcAttackData(actor, itemId = null) {
   const label = formatDamage(b.power, b.crit, b.bonus);
   const damage = { type: "power", formula: b.formula, pt: [...(b.pt ?? [])], label, bonusParts: b.dmgParts ?? [] };
   const desc = item.system.description ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(item.system.description, { relativeTo: item }) : "";
-  const state = { name: item.name, img: item.img, sub: [item.system.category, item.system.usage].filter(Boolean).join(" · "), desc, acc: check("Accuracy", b.acc, b.accParts ?? []), damageLabel: `${label} (power / crit / bonus)` };
+  const state = { name: item.name, img: item.img, sub: [item.system.category, item.system.usage].filter(Boolean).join(" · "), desc, acc: check("Accuracy", b.acc, b.accParts ?? []), damageLabel: `${label} (power / crit / bonus)`, powerReference: powerRollRow(b.pt,{journal:game.sw25?.referencePowerTable}) };
   const resuse = item.system.autouseres && item.system.resuse ? { id: item.system.resuse, n: Number(item.system.resusequantity) || 0 } : null;
   return { state, damage, itemId: item.id, item, resuse };
 }
@@ -184,12 +185,11 @@ async function onDamage(msg) {
 /** Power roll -> damage card state (power, crits, bonus breakdown) + the dice roll for the message. */
 async function rollPowerState(formula, pt, { name, img, label, bonusParts = [] }) {
   const r = await powerRoll(formula, [...pt]);
-  const res = r.fakeResult?.terms?.[0]?.results?.map((x) => x.result) ?? [];
-  const each = (r.eachPowerResult ?? []).map((v, i) => { const dice = res.slice(i * 2, i * 2 + 2); return { dice, natural: dice.reduce((a, x) => a + x, 0), value: v }; });
+  const each = r.powerRolls;
   const bonus = (Number(r.powMod) || 0) + (Number(r.halfPowMod) || 0);
-  const breakdown = damageBreakdown({ rolls: each, bonusParts, bonus, power: r.power, crit: r.cValue, half: r.halfPow == 1, fumble: r.fumble == 1 });
-  const state = { name, img, total: Number(r.powerResult) || 0, label, fumble: r.fumble == 1, breakdown,
-    formula: `Power ${r.power} · crit ${r.cValue >= 13 ? "—" : `${r.cValue}+`} · bonus ${bonus >= 0 ? "+" : ""}${bonus}` };
+  const breakdown = damageBreakdown({ rolls: each, bonusParts, bonus, power: r.power, crit: r.critThreshold, half: r.halfPow == 1, fumble: r.fumble == 1 });
+  const state = { name, img, total: Number(r.powerResult) || 0, label, fumble: r.fumble == 1, breakdown, powerReferences:r.powerRolls,
+    formula: `Power ${r.power} · crit ${r.critThreshold >= 13 ? `${r.critThreshold} (none)` : `${r.critThreshold}+`} · ${r.fumble ? "bonus not applied" : `bonus ${bonus >= 0 ? "+" : ""}${bonus}`}` };
   return { state, rolls: r.fakeResult ? [r.fakeResult] : [] }; // all dice incl. crit rerolls
 }
 
@@ -202,7 +202,7 @@ export async function postPowerCommand(p, chatData = {}) {
     label: p.text, bonusParts: [{ label: "Bonus", value: p.formula.bonus }, { label: p.formula.half ? "Bonus after halving" : "Extra bonus", value: p.formula.halfBonus }],
   });
   if (p.comment && actor) state.name = `${actor.name}: ${p.comment}`;
-  const data = { speaker, content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor?.id ?? null, total: state.total, kind: "physical", pool: "hp", command: p.text } } } };
+  const data = { speaker, content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor?.id ?? null, total: state.total, fumble: state.fumble, kind: "physical", pool: "hp", command: p.text } } } };
   return ChatMessage.create(rollMessageData(data, p.mode ? { mode: p.mode } : undefined));
 }
 
@@ -218,7 +218,7 @@ export async function postDamageCard(actor, f, { cardId = null } = {}) {
     state = { name: f.state.name, img: f.state.img, total: r.total, label: d.text, formula: d.formula, breakdown, fumble: false };
     rolls = [r];
   }
-  const msg = await ChatMessage.create(rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor.id, total: state.total, kind: "physical", pool: "hp", cardId, partPicks: evasionPartPicks(cardId) } } } }));
+  const msg = await ChatMessage.create(rollMessageData({ speaker: ChatMessage.getSpeaker({ actor }), content: damageCardHTML(state), rolls, flags: { [SYS]: { dmgcard: { actorId: actor.id, total: state.total, fumble: state.fumble, kind: "physical", pool: "hp", cardId, partPicks: evasionPartPicks(cardId) } } } }));
   if (f.itemId) await annotateAttackCard(actor, msg?.id, "damage", actor.items.get(f.itemId) ?? null);
   return msg;
 }
@@ -263,7 +263,7 @@ function fillPanel(msg, panel) {
   panel.innerHTML = applyPanelHTML(f.total, rows, { kind: st.kind, pool: st.pool, mults: st.mults, allLabel: allLabel() });
 }
 async function onApply(msg) {
-  const f = msg.getFlag(SYS, "dmgcard"); const st = uiFor(msg);
+  const f = msg.getFlag(SYS, "dmgcard"); if (f?.fumble) return; const st = uiFor(msg);
   const rows = applyTargets(); if (!rows.length) return ui.notifications.warn("Select tokens on the map first.");
   const remote = []; const results = []; const actors = [];
   for (const r of rows) {

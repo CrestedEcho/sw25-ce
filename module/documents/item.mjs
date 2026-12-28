@@ -33,6 +33,7 @@ const i18nOrRaw = (key, raw) => {
 import { afterWeaponDamage, annotateAttackCard } from "../rules/combat-ui.mjs";
 import { spellCostOptions } from "../rules/spell-ui.mjs";
 import { castSpellFlow } from "../rules/spell-flow.mjs";
+import { nativeActivationLabel } from "../rules/spell-activation.mjs";
 import { DamageSupporter } from "../helpers/damagesupport.mjs";
 import { Util } from "../helpers/utils.mjs";
 
@@ -2264,6 +2265,7 @@ export class SW25Item extends Item {
         "systems/sw25-ce/templates/roll/roll-item.hbs",
         {
           description: chatDescription,
+          activationLabel: ["combatability", "raceability", "otherfeature"].includes(item.type) ? nativeActivationLabel(item) : "",
           spell: spell,
           enhancearts: enhancearts,
           barbarousskill: barbarousskill,
@@ -2420,13 +2422,13 @@ export class SW25Item extends Item {
 
       let roll = await powerRoll(formula, powertable);
 
-      let cValueFormula = "@" + roll.cValue;
+      let cValueFormula = "@" + (roll.critThreshold ?? roll.cValue);
       let halfFormula = "";
       let lethalTechFormula = "";
       let criticalRayFormula = "";
       let pharmToolFormula = "";
       let powupFormula = "";
-      if (roll.cValue == 100) cValueFormula = "@13";
+      if (roll.cValue == 100 && !roll.critThreshold) cValueFormula = "@13";
       if (roll.halfPow == 1) halfFormula = "h+" + roll.halfPowMod;
       else if (roll.halfPowMod && roll.halfPowMod != 0)
         halfFormula = "+" + roll.halfPowMod;
@@ -2521,6 +2523,7 @@ export class SW25Item extends Item {
           formula: chatFormula,
           tooltip: await roll.fakeResult.getTooltip(),
           power: chatPower,
+          powerRolls: roll.powerRolls,
           lethalTech: chatLethalTech,
           criticalRay: chatCriticalRay,
           pharmTool: chatPharmTool,
@@ -2554,6 +2557,7 @@ export class SW25Item extends Item {
           formula: chatFormula,
           tooltip: await roll.fakeResult.getTooltip(),
           power: chatPower,
+          powerRolls: roll.powerRolls,
           lethalTech: chatLethalTech,
           criticalRay: chatCriticalRay,
           pharmTool: chatPharmTool,

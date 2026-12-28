@@ -7,7 +7,7 @@ import {nativeEffectTiming} from "./effect-clock.mjs";
 import { techniqueEffectData, techniqueEffect, replacementEffects, expiredTechniqueEffects, remainingSeconds, changesSummary } from "./technique-effects.mjs";
 import { applyHitsToActor } from "./apply-damage.mjs";
 import { rollSpellDamage, magicDamageTaken } from "./spell-power.mjs";
-import { powerLookup } from "./power-lookup.mjs";
+import { powerButtonHTML, referenceRow } from "./power-table-ui.mjs";
 import { rollMessageData, currentRollMode, rollModeFields } from "./dice-fx.mjs";
 import { usableStones, makoLimit, stoneAfterPay } from "./spell-pay.mjs";
 import { slotsArray, toggleBeltSlot } from "../ce7/belt-logic.mjs";
@@ -90,23 +90,26 @@ async function enrich(item) {
 }
 function heading(item,actor) {
   const cl=T.TECHNIQUE_CLASSES[item.type],s=item.system??{},meta=T.descriptionFor(item);
-  const timing=[s.main?"Major":null,s.aux?"Minor":null,s.constant?"Passive":null,s.prep?"Preparation":null].filter(Boolean).join(" / ");
+  const timing=[s.main?"Major":null,s.aux?"Minor":null,s.constant?"Passive":null,s.decla?"Declared":null,s.prep?"Preparation":null].filter(Boolean).join(" / ");
   const duration=s.time??(meta.duration?.sustained?"While sustained":meta.duration?.rounds?`${meta.duration.rounds} rounds`:"");
   return `<div class="sw-tech-card-head" style="--sw-tech-color:${currentColor(actor,item.type)}"><img src="${safe(item.img||"icons/svg/aura.svg")}" alt=""><div><strong>${safe(item.name)}</strong><small>${safe(cl.title)} · ${safe(timing||"Review timing")}</small></div></div><div class="sw-tech-tags"><span>${safe(meta.target==="self"?"Self":s.target||"Select eligible targets")}</span>${duration?`<span>${safe(duration)}</span>`:""}</div>`;
 }
-export async function postTechnique(actor,item) {
+export async function postTechnique(actor,item,{reference=false}={}) {
   if(!actor||!T.isTechnique(item))return;
   if(!owner(actor))return alert("Only the actor's owner or GM may use a technique.");
   const meta=T.descriptionFor(item);
   const mode=normalizedRollMode();
-  const card={version:1,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id};
-  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:{[SYS]:{techniqueCard:card}}};
+  const options=reference?null:await activationOptions(item,actor);
+  if(!reference&&!options)return null;
+  const card={version:2,options,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id};
+  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
+  if(reference)data.content=data.content.replace("Posted only — no resources spent.","Reference only — no resources spent.");
   // A description preview can be shown privately to the author. Blind resolution itself is blocked; never disclose blind dice.
   const f=rollModeFields(mode==="blindroll"?"gmroll":mode,{selfId:game.user.id,gmIds:Array.from(game.users??[]).filter(u=>u.isGM).map(u=>u.id)});
   if(f.whisper.length)data.whisper=f.whisper;
   return ChatMessage.create(data);
 }
-function resolveControls(item,actor) {
+function activationControls(item,actor) {
   const s=item.system??{}, meta=T.descriptionFor(item),opt=T.resolveOptions(item,stateOf(actor),actor.items);
   let out="";
   if(opt.mp) {
@@ -120,7 +123,7 @@ function resolveControls(item,actor) {
     out+=`<small>${bits.map(safe).join(" · ")}${s.type==="song"&&n(s.singpoint)?` · Flourish ${n(s.singpoint)}`:""}</small>`;
   }
   if(item.type==="alchemytech"){
-    out+=`<label class="sw-tech-opt">Action <select data-tech-action><option value="major">Major / Evocation</option>${opt.canMinor?'<option value="minor">Minor</option>':""}</select></label><label class="sw-tech-opt">Rank <select data-tech-rank>${T.RANKS.map(r=>`<option value="${r}" ${r==="a"?"selected":""}>${r.toUpperCase()} · ${Object.keys(opt.cards).map(c=>`${safe(c)} ${T.resourceValue(actor.items,T.cardSelector(c,r))}`).join(", ")}</option>`).join("")}</select></label>`;
+    out+=`<label class="sw-tech-opt">Action <select data-tech-action><option value="major">Major / Evocation</option>${opt.canMinor?'<option value="minor">Minor</option>':""}${opt.canPrep?'<option value="prep">Preparation</option>':""}</select></label><label class="sw-tech-opt">Rank <select data-tech-rank>${T.RANKS.map(r=>`<option value="${r}" ${r==="a"?"selected":""}>${r.toUpperCase()} · ${Object.keys(opt.cards).map(c=>`${safe(c)} ${T.resourceValue(actor.items,T.cardSelector(c,r))}`).join(", ")}</option>`).join("")}</select></label>`;
   }
   if(item.type==="phasearea"&&opt.qi){
     const min=Math.max(1,opt.qi.min),max=Math.max(min,opt.qi.max);
@@ -129,8 +132,27 @@ function resolveControls(item,actor) {
   if(item.type==="tactics")out+=`<small>Rank ${n(s.rank)} · Edge +${n(s.get)} / −${n(s.cost)} (current ${T.resourceValue(actor.items,T.edgeSelector())})</small>`;
   if(["ridingtrick","infusion","phasearea","magicalsong","alchemytech","tactics","essenceweave"].includes(item.type))out+=`<label class="sw-tech-opt"><input data-tech-confirm type="checkbox"> Confirm prerequisites, equipment, action timing and eligibility</label>`;
   if(game.user.isGM) out+=`<label class="sw-tech-opt"><input data-tech-override type="checkbox"> GM adjudication (ignore contextual progression restrictions only)</label>`;
-  const action= item.type==="magicalsong"&&s.type==="song"?"Roll Performance":item.type==="magicalsong"&&s.type==="final"?"Resolve Finale":item.type==="enhancearts"?"Activate technique":item.type==="alchemytech"?"Resolve Evocation":"Resolve";
-  return out+`<button type="button" data-tech-resolve>${safe(action)}</button>`;
+  if(meta.powerResult){
+    const rate=Number(s.power?.table?s.power.rate:meta.powerRate??s.power?.rate??s.power);
+    if(Number.isInteger(rate)&&rate>=0&&rate<=100){
+      const row=Array.isArray(s.power?.table)?{row:s.power.table,source:"item"}:referenceRow(rate,game.sw25?.referencePowerTable??{});
+      out+=`<div>${powerButtonHTML(rate,row)}</div>`;
+    }
+  }
+  return out;
+}
+function resolveLabel(item) {
+  const s=item.system??{};return item.type==="magicalsong"&&s.type==="song"?"Roll Performance":item.type==="magicalsong"&&s.type==="final"?"Resolve Finale":item.type==="enhancearts"?"Activate technique":item.type==="alchemytech"?"Resolve Evocation":"Resolve";
+
+}
+async function activationOptions(item,actor) {
+  const content=`<div class="sw-tech-activation">${heading(item,actor)}<p>Choose costs and timing before posting. No resources are spent until you resolve the resulting chat card.</p>${activationControls(item,actor)}</div>`;
+  return foundry.applications.api.DialogV2.prompt({window:{title:`Prepare ${item.name}`},content,ok:{label:"Post to chat",callback:(_e,b)=>chooseOptions(b.form,item)},rejectClose:false}).catch(()=>null);
+}
+function activationSummary(options,actor) {
+  if(!options)return "Activation options not yet selected.";
+  const parts=[options.action&&`Action: ${options.action}`,options.rank&&`Rank: ${options.rank.toUpperCase()}`,options.qi&&`Qi: ${options.qi}`,options.stones?.length&&`Mako: ${options.stones.map(id=>actor.items.get(id)?.name??"unavailable").join(", ")}`,options.confirmed&&"Prerequisites confirmed",options.override&&"GM adjudication"].filter(Boolean);
+  return parts.join(" · ")||"Standard activation";
 }
 function resultHTML(c) {
   const r=c.result??{},checks=(c.lines??[]).map(x=>`<div>${safe(x)}</div>`).join("");
@@ -138,7 +160,7 @@ function resultHTML(c) {
   const instant=r.instant??{};
   const healing=[instant.hp?`Restore ${instant.hp} HP`:null,instant.mp?`Restore ${instant.mp} MP`:null,instant.mpDrain?`Drain ${instant.mpDrain} MP`:null,instant.damage?`Fixed damage ${instant.damage}`:null,instant.magicDamage?`Magic damage ${instant.magicDamage}`:null].filter(Boolean).join(" · ");
   const w=(c.warnings??[]).map(x=>`<div>${safe(x)}</div>`).join("");
-  return `<div class="sw-tech-result">${r.check?`<b>${safe(r.check.name??"Check")}: ${safe(r.check.total)}${r.check.failed?" — natural 2 failure":""}</b><br>`:""}${c.power?`<b>Power result ${safe(c.power.total)} ${c.power.fumble?"(failure)":""}</b><br>`:""}${checks}${values?`<div>${safe(values)}</div>`:""}${healing?`<strong>${safe(healing)}</strong>`:""}</div>${w?`<div class="sw-tech-review">${w}</div>`:""}`;
+  return `<div class="sw-tech-result">${r.check?`<b>${safe(r.check.name??"Check")}: ${safe(r.check.total)}${r.check.failed?" — natural 2 failure":""}</b><br>`:""}${c.power?`<b>Power result ${safe(c.power.total)} ${c.power.fumble?"(fumble · +50 XP)":""}</b> ${powerButtonHTML(c.power.rate,{row:c.power.powerRow,source:c.power.powerSource,highlight:c.power.rolls?.at(-1)})}<br>`:""}${checks}${values?`<div>${safe(values)}</div>`:""}${healing?`<strong>${safe(healing)}</strong>`:""}</div>${w?`<div class="sw-tech-review">${w}</div>`:""}`;
 }
 async function renderCard(message,el) {
   const card=cards(message); if(!card)return;
@@ -148,22 +170,22 @@ async function renderCard(message,el) {
   const {actor,item}=d, can=cardCanEdit(message,actor);
   box.innerHTML="<h4>1 · Posted</h4>";
   if(card.stage==="posted"){
-    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolve</h4>${can?resolveControls(item,actor):"<small>Source owner resolves the action.</small>"}<h4>3 · Apply</h4><small>Available after resolution.</small>`);
-    box.querySelector("[data-tech-resolve]")?.addEventListener("click",()=>resolveCard(message,box));
+    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolve</h4><small>${safe(activationSummary(card.options,actor))}</small>${can?`<button type="button" data-tech-resolve>${safe(resolveLabel(item))}</button>`:"<small>Source owner resolves the action.</small>"}<h4>3 · Apply</h4><small>Available after resolution.</small>`);
+    box.querySelector("[data-tech-resolve]")?.addEventListener("click",()=>resolveCard(message));
   } else if(card.stage==="resolving"||card.stage==="applying"){
     box.insertAdjacentHTML("beforeend",`<p>${card.stage==="resolving"?"Resolving resources and rolls…":"Applying to targets…"} Do not repeat the action.</p>`);
   } else if(card.stage==="error") {
     box.insertAdjacentHTML("beforeend",`<p>${safe(card.error??"Manual review needed. Check resources/effects before creating a new card.")}</p>`);
   } else {
     const r=card.result??{};
-    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolved</h4>${resultHTML(card)}<h4>3 · ${card.stage==="applied"?"Applied":"Apply"}</h4>`);
-    if(card.stage==="applied")box.insertAdjacentHTML("beforeend",`<small>Completed: ${safe((card.applied??[]).join(", ")||"manual adjudication")}. No repeat application.</small>`);
+    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolved</h4><small>${safe(activationSummary(card.options,actor))}</small>${resultHTML(card)}<h4>3 · ${card.stage==="applied"?"Applied":"Apply"}</h4>`);
+    if(card.stage==="applied")box.insertAdjacentHTML("beforeend",`<small>Completed: ${safe((card.applied??[]).join(", ")||"no eligible recipients")}.${card.skipped?` ${card.skipped} skipped/negated.`:""} No repeat application.</small>`);
     else if(card.stage==="registered")box.insertAdjacentHTML("beforeend","<small>Aspect registered. At the end of the Geomancer’s turn resolve the active Aspect group against one randomly determined eligible target. Qi is not spent again.</small>");
     else if(r.failed || !r.allowEffect) box.insertAdjacentHTML("beforeend","<small>Manual adjudication only. No automatic effect.</small>");
     else if(can) {
       const hasInstant=Object.values(r.instant??{}).some(v=>typeof v==="number"&&v>0), eligible=(r.changes?.length||r.duration?.sustained||r.duration?.condition||r.duration?.rounds||r.duration?.seconds||hasInstant||r.pendingEdge||r.pendingTactics);
       if(eligible){
-        box.insertAdjacentHTML("beforeend",`<button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to selected targets"}</button><small>Review resistance and applicable sections first.</small>`);
+        box.insertAdjacentHTML("beforeend",`<div class="sw-tech-pending"><strong>Not yet applied</strong><small>Select eligible target tokens; review resistance before applying.</small></div><button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to Targets"}</button>`);
         box.querySelector("[data-tech-apply]")?.addEventListener("click",()=>requestApply(message));
       }else box.insertAdjacentHTML("beforeend","<small>No structured numerical effect. Resolve the remaining details manually.</small>");
     }
@@ -173,20 +195,21 @@ function chooseOptions(box,item) {
   const cl=T.TECHNIQUE_CLASSES[item.type],needs=!!box.querySelector("[data-tech-confirm]");
   const confirmed=!!box.querySelector("[data-tech-confirm]")?.checked;
   const o={action:box.querySelector("[data-tech-action]")?.value,rank:box.querySelector("[data-tech-rank]")?.value,qi:box.querySelector("[data-tech-qi]")?.value,
-    stones:Array.from(box.querySelectorAll("[data-tech-stone]:checked")).map(e=>e.dataset.techStone),override:game.user.isGM&&!!box.querySelector("[data-tech-override]")?.checked};
+    stones:Array.from(box.querySelectorAll("[data-tech-stone]:checked")).map(e=>e.dataset.techStone),confirmed,override:game.user.isGM&&!!box.querySelector("[data-tech-override]")?.checked};
   if(needs&&!confirmed&&!o.override){alert(`Confirm ${cl?.name??"technique"} prerequisites and timing.`);return null;}
   return o;
 }
 async function makePowerRoll(actor,item,rolls) {
   const meta=T.descriptionFor(item),s=item.system??{},tag=meta.powerResult;
   if(!tag)return null;
-  const rate=Number(meta.powerRate??s.power?.rate??s.power);
+  const rate=Number(s.power?.table?s.power.rate:meta.powerRate??s.power?.rate??s.power);
   if(!Number.isFinite(rate)||rate<0||rate>100)throw Error("Power rate is not valid; resolve power manually.");
-  const row=Array.from({length:10},(_,i)=>powerLookup(rate,i+3,{journal:game.sw25?.referencePowerTable??{}}).value);
+  const row=referenceRow(rate,game.sw25?.referencePowerTable??{});
   const crit=tag==="hp"||tag==="mp"?13:Number(meta.critical??s.powerCrit??s.cvalue)||10;
-  return rollSpellDamage({power:s.power?.table? s.power:{rate},crit,magicPower:item.type==="magicalsong"?T.bardicPower(actor,item):n(s.powerbase),fallbackRow:row},async()=>{const r=await new Roll("2d6").evaluate();rolls.push(r);return r.total;});
+  const result=await rollSpellDamage({power:s.power?.table? s.power:{rate},crit,magicPower:item.type==="magicalsong"?T.bardicPower(actor,item):n(s.powerbase),fallbackRow:row.row},async()=>{const r=await new Roll("2d6").evaluate();rolls.push(r);return r.total;});
+  if(result.powerSource==="reference")result.powerSource=row.source;return result;
 }
-export async function resolveCard(message,box) {
+export async function resolveCard(message) {
   const c=cards(message);if(!c||c.stage!=="posted"||states.has(message.id))return;
   const d=await docs(c);if(!d||!cardCanEdit(message,d.actor))return;
   const {actor,item}=d, source=actor.uuid??actor.id;
@@ -194,7 +217,10 @@ export async function resolveCard(message,box) {
   if(mode==="blindroll"||c.visibility==="blindroll")return alert("Interactive technique cards cannot reveal blind rolls. Ask the GM for a manual blind check, or repost using an intentionally non-blind roll mode.");
   if(c.visibility&&c.visibility!==mode)return alert("Roll visibility changed after posting this card. Repost before resolving to keep the result in the intended audience.");
   if(actorLocks.has(source))return alert("Another technique is resolving for this actor.");
-  const options=chooseOptions(box,item);if(!options)return;
+  // Existing v1 cards only: prompt once instead of accepting controls from chat HTML.
+  const opts=c.options??await activationOptions(item,actor);if(!opts)return;
+  const options={...opts,override:!!opts.override&&game.user.isGM};
+  if(cards(message)?.stage!=="posted"||states.has(message.id)||actorLocks.has(source))return;
   states.add(message.id);actorLocks.add(source);
   try {
     const actual=cards(message);if(actual.stage!=="posted")return;
@@ -202,9 +228,10 @@ export async function resolveCard(message,box) {
     const checkDef=T.techniqueCheck(item,options,actor), cost=T.resolveOptions(item,stateOf(actor),actor.items).hpRoll;
     const pre=T.resolutionPlan({actor,item,options,check:checkDef?{total:0,natural:3,failed:false}:null,hpRoll:cost?1:null,worldTime:now(),combat:combatData(combatOf())});
     if(!pre.ok)return alert(pre.reason);
-    await setCard(message,{...c,stage:"resolving"});
+    await setCard(message,{...c,version:2,options,stage:"resolving"});
     const rolls=[];let check=null,hpRoll=null,power=null;
-    if(checkDef){const r=await new Roll(checkDef.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.total??null;check={name:checkDef.name,total:r.total,natural:dice,failed:dice===2};}
+    if(checkDef?.fixed!=null){check={name:checkDef.name,total:checkDef.fixed,natural:null,failed:false};}
+    else if(checkDef){const r=await new Roll(checkDef.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.total??null;check={name:checkDef.name,total:r.total,natural:dice,failed:dice===2};}
     if(cost&&!checkDef?.hpFromCheck){const r=await new Roll(cost.formula).evaluate();rolls.push(r);const dice=r.dice?.[0]?.results??[];hpRoll=dice.length>=2&&dice.every(x=>x.result===1)?0:r.total;}
     // Never spend if cost check fails, or if item changed since card creation.
     const plan=T.resolutionPlan({actor,item,options,check,hpRoll,worldTime:now(),combat:combatData(combatOf())});
@@ -224,7 +251,7 @@ export async function resolveCard(message,box) {
     if(item.type==="magicalsong") {await stopSustained(actor);if(plan.state.sustained)plan.state.sustained.cardId=message.id;}
     if(item.type==="phasearea")plan.result.targetMax=1;
     await actor.setFlag(SYS,"techniqueState",plan.state);
-    const out={...c,stage:item.type==="phasearea"?"registered":"resolved",result:plan.result,lines:plan.lines,warnings:plan.warnings,power:power?{total:power.total,table:power.table,rolls:power.rolls,fumble:power.fumble}:null};
+    const out={...c,version:2,options,stage:item.type==="phasearea"?"registered":"resolved",result:plan.result,lines:plan.lines,warnings:plan.warnings,power:power?{total:power.total,table:power.table,rolls:power.rolls,fumble:power.fumble,rate:power.rate,powerRow:power.powerRow,powerSource:power.powerSource}:null};
     await setCard(message,out);
     if(rolls.length){
       // Use existing native dice presentation; results are attached to a separate roll message.
@@ -252,9 +279,9 @@ async function selectApplication(candidates,r) {
     return `<div class="sw-tech-target">${safe(a.name)}${choose?`<label>Section <select name="p-${i}">${p.map((x,j)=>`<option value="${j}">${safe(x.name||"Section "+(j+1))}</option>`).join("")}</select></label>`:""}<label>Outcome <select name="o-${i}"><option value="full">Full / eligible</option>${mode==="halving"&&(r.instant?.damage||r.instant?.magicDamage)?'<option value="half">Half damage (resisted)</option>':""}${mode==="shortening"&&(r.duration?.rounds||r.duration?.seconds)?'<option value="temporary">Temporary (resisted: 1 round)</option>':""}<option value="skip">Negated / skip</option></select></label></div>`;
   }).join("");
   if(r.target==="self"&&candidates[0].actor.type==="character"&&!r.condition)return [{tokenId:null,part:null,outcome:"full"}];
-  return foundry.applications.api.DialogV2.prompt({window:{title:"Apply technique: confirm eligibility / resistance"},content:`<p>${r.action==="minor"&&["disappear","shortening","halving"].includes(mode)?"A resisting target automatically succeeds versus a Minor Action Evocation. Choose the resisted outcome if the target resists.":"Review the target’s resistance and eligibility before applying."}</p>`+details,ok:{label:"Apply results",callback:(_e,b)=>candidates.map((t,i)=>({tokenId:t.tokenId,part:b.form.elements[`p-${i}`]?Number(b.form.elements[`p-${i}`].value):null,outcome:b.form.elements[`o-${i}`]?.value??"skip"}))},rejectClose:false}).catch(()=>null);
+  return foundry.applications.api.DialogV2.prompt({window:{title:"Apply technique: confirm eligibility / resistance"},content:`<p>${["minor","prep"].includes(r.action)&&(!r.check||r.check.total===0)&&["disappear","shortening","halving"].includes(mode)?"A resisting target automatically succeeds versus a Minor or Preparation Action Evocation. Choose the resisted outcome if the target resists.":"Review the target’s resistance and eligibility before applying."}</p>`+details,ok:{label:"Apply results",callback:(_e,b)=>candidates.map((t,i)=>({tokenId:t.tokenId,part:b.form.elements[`p-${i}`]?Number(b.form.elements[`p-${i}`].value):null,outcome:b.form.elements[`o-${i}`]?.value??"skip"}))},rejectClose:false}).catch(()=>null);
 }
-async function requestApply(message) {
+export async function requestApply(message) {
   const c=cards(message);if(!c||c.stage!=="resolved"||states.has(message.id))return;
   const d=await docs(c);if(!d||!cardCanEdit(message,d.actor))return;
   if(c.result?.failed||!c.result?.allowEffect)return;
@@ -262,13 +289,14 @@ async function requestApply(message) {
   const r={...c.result,targetMax:d.item.type==="alchemytech"?1:c.result.targetMax};
   const picks=await selectApplication(list,r);
   if(!picks?.length)return;
+  if(picks.every(p=>p.outcome==="skip"))return alert("No eligible target selected; effects remain unapplied.");
   if(list.some(x=>!owner(x.actor))){
     if(!game.users?.activeGM)return alert("No GM connected. Select your own tokens or ask the GM to apply the card.");
     states.add(message.id);
     try{
       // The active GM re-reads the resolved card and item and derives the actual effect.
-      game.socket.emit("system.sw25-ce",{method:"techniqueApply",messageId:message.id,picks});
-      ui.notifications.info("Application requested from GM.");
+      game.socket.emit("system.sw25-ce",{method:"techniqueApply",messageId:message.id,userId:game.user.id,sceneId:canvas.scene?.id??null,picks});
+      ui.notifications.info("Application requested from GM. Effects are not applied until the chat card confirms recipients.");
     }finally{states.delete(message.id);}
   }else await applyCard(message,picks);
 }
@@ -298,13 +326,18 @@ async function applyOne(actor,item,r,p,cardId,combat){
       if(hits.length)await applyHitsToActor(a,hits);
 
 }
-export async function applyCard(message,picks,{remote=false}={}) {
+export async function applyCard(message,picks,{remote=false,userId=null}={}) {
   const c=cards(message);if(!c||c.stage!=="resolved"||c.result?.failed||!c.result?.allowEffect||states.has(message.id))return;
   const d=await docs(c);if(!d||(!remote&&!cardCanEdit(message,d.actor)))return;
   if(remote){
     if(!gm())return;
-    const author=game.users.get(c.author);
-    if(!author|| (!author.isGM&&!d.actor.testUserPermission(author,"OWNER")))return;
+    const requester=game.users.get(userId),author=game.users.get(c.author),documentAuthor=message.author?.id??(typeof message.author==="string"?message.author:null)??message.user?.id??message._source?.author??message._source?.user;
+    // GM derives all effects from the authoritative resolved card. Remote callers
+    // must be the posting actor owner (or GM) and the card author must match the chat document.
+    if(!requester||!author||documentAuthor!==c.author)return;
+    if(!requester.isGM&&requester.id!==c.author)return;
+    if(!author.isGM&&!d.actor.testUserPermission(author,"OWNER"))return;
+    if(!requester.isGM&&!d.actor.testUserPermission(requester,"OWNER"))return;
   }
   const {actor,item}=d,r=c.result, max=Math.min(item.type==="alchemytech"?1:r.targetMax??50,50);
   if(!Array.isArray(picks)||picks.length>max)return alert("Invalid target count.");
@@ -321,6 +354,7 @@ export async function applyCard(message,picks,{remote=false}={}) {
     if(parts.length>1&&(!Number.isInteger(p.part)||!parts[p.part]))return alert("Choose a valid target part first.");
     chosen.push({actor:a,part:parts.length>1?p.part:parts.length===1?0:null,outcome:p.outcome});
   }
+  if(!chosen.length)return alert("No eligible target selected; effects remain unapplied.");
   states.add(message.id);
   const names=[];
   try{
@@ -332,7 +366,7 @@ export async function applyCard(message,picks,{remote=false}={}) {
     }
     if(names.length&&r.pendingEdge){const plan=T.resourcePlan(actor.items,[{selector:T.edgeSelector(),delta:r.pendingEdge}]);await resources(actor,plan);if(plan.lines.length)await postLog(actor,plan.lines.join("; "),message);}
     if(names.length&&r.pendingTactics)await setState(actor,{tactics:r.pendingTactics,pendingTactics:null});
-    await setCard(message,{...c,stage:"applied",applied:names});
+    await setCard(message,{...c,stage:"applied",applied:names,skipped:seen.size-chosen.length});
     await postLog(actor,`${item.name}: applied to ${names.join(", ")||"no eligible target"}.`,message);
   } catch(e){
     console.error("sw25-ce technique apply",e);
@@ -342,7 +376,7 @@ export async function applyCard(message,picks,{remote=false}={}) {
 }
 export async function handleTechniqueSocket(data) {
   if(!gm())return;
-  if(data?.method==="techniqueApply"){const msg=game.messages.get(data.messageId);if(msg)await applyCard(msg,data.picks,{remote:true});}
+  if(data?.method==="techniqueApply"){const msg=game.messages.get(data.messageId);if(!msg)return;if(cards(msg)?.result?.target!=="self"&&data.sceneId!==(canvas.scene?.id??null))return alert("Technique application needs the GM to be viewing the requester’s scene.");await applyCard(msg,data.picks,{remote:true,userId:data.userId});}
   if(["techniqueAspectApply","techniqueAspectRandom","techniqueAspectCancel"].includes(data?.method)){
     const msg=game.messages.get(data.messageId), c=aspectData(msg), a=c&&await currentAspectActor(c),u=game.users.get(data.userId);
     if(!a||!u||(!u.isGM&&!a.testUserPermission(u,"OWNER")))return;
@@ -490,15 +524,16 @@ function hookSheet(app,html) {
     li.classList.add("sw-tech-row");
     const label=li.querySelector(".item-label");const desc=li.querySelector(".item-description");
     if(label&&!label.classList.contains("sw-tech-name")){
-      label.classList.add("sw-tech-name");label.title="Post technique to chat without spending resources";
+      label.classList.add("sw-tech-name");label.title="Prepare technique (no resources spent until Resolve)";
       label.setAttribute("role","button");label.tabIndex=0;
       const post=e=>{e.preventDefault();e.stopImmediatePropagation();postTechnique(actor,item);};
       label.addEventListener("click",post,{capture:true});label.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")post(e);});
     }
     const area=li.querySelector(".item-name");
     if(area&&!area.querySelector(".sw-tech-post")){
-      area.insertAdjacentHTML("beforeend",`<button type="button" class="sw-tech-post">Post</button>${desc?'<button type="button" class="sw-tech-expand" aria-label="Expand technique details" aria-expanded="false">▾</button>':""}`);
+      area.insertAdjacentHTML("beforeend",`<button type="button" class="sw-tech-post">Use</button><button type="button" class="sw-tech-reference">Post</button>${desc?'<button type="button" class="sw-tech-expand" aria-label="Expand technique details" aria-expanded="false">▾</button>':""}`);
       area.querySelector(".sw-tech-post").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();postTechnique(actor,item);});
+      area.querySelector(".sw-tech-reference").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();postTechnique(actor,item,{reference:true});});
       area.querySelector(".sw-tech-expand")?.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget,on=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(on));b.textContent=on?"▴":"▾";desc.style.display=on?"block":"none";});
     }
   }

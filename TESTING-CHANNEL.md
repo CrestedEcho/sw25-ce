@@ -52,3 +52,39 @@ The test release is a presentation change; runtime playtesting in a v14 test wor
 still required. Suggested smoke test: open a fighter and a Bard, switch all tabs,
 pin/reorder/remove a skill and item, use an attack and a skill check, resolve a spell
 with Mako, spend a technique resource, and verify sleep, Journal and Classic layout.
+
+## Live-session follow-up: regression checklist
+
+This preview is isolated from production. Before promoting any change, validate
+the following in a throwaway Foundry V14 test world with the CE Testing system
+and, where needed, its matching compendiums:
+
+1. Create a Fencer with a rapier. Compare its effective critical threshold in
+   the weapon row, attack card, and damage card. Repeat with a situational
+   critical modifier and confirm the base weapon record is unchanged.
+2. Open a weapon, spell, or technique power lookup. Compare the displayed K row
+   with the row used by the power roll. Confirm the first natural double-one
+   damage roll fails without adding damage modifiers; distinguish a double-one
+   on a critical continuation from an initial failure.
+3. Cast an explicitly automatic Minor Action spell (e.g. Targeting Sight).
+   Check timing and MP payment without a casting check. Apply its +1 Accuracy
+   manually if the imported spell lacks structured effect metadata; the existing
+   Targeting Sight entry needs a separate content audit. Confirm Major Action spells still offer the proper check and normal
+   resistance/application workflow.
+4. Activate a technique and choose an override in the activation dialog.
+   The chat card should show the choice, not ask for it again. Posting a
+   reference must not spend MP or other resources.
+5. Apply a technique to the selected eligible targets, confirm recipient names
+   and changes, and check that the appropriate actor's sheet displays the
+   effect and its duration. Do not silently apply to unrelated tokens or
+   double-charge resources on a repeated card click.
+6. Add a named manual modifier, observe its contribution to the effective
+   values, disable it, re-enable it, edit its value, and remove it. Confirm
+   the base stats and other effects remain intact.
+7. Advance combat and rest where relevant. Check expired effects and manual
+   effects with no expiry, and confirm Classic layout, Journal and all prior
+   actor resource/skill/gear controls remain available.
+
+Use the testing branch for this checklist, not the campaign world. Automated
+regression tests exercise rules and rendering contracts; they do not substitute
+for the actual Foundry interaction check.

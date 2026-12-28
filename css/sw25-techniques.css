@@ -57,3 +57,13 @@
 .theme-dark .sw-tech-row .item-label {color:color-mix(in srgb,var(--sw-tech-color) 38%,#fff0ce);}
 .sw25 .sw-tech-row .usephasearea,.sw25 .sw-tech-row .resourcecost {display:none!important;}
 .sw25 .sw-tech-legacy-bank .notesreset,.sw25 .sw-tech-legacy-bank .tacspowerreset,.sw25 .sw-tech-legacy-bank .lifelinereset,.sw25 .sw-tech-legacy-bank .lifelineadd {display:none!important;}
+
+.sw-tech-pending {border-left:4px solid #b17826;background:#b1782620;padding:7px 9px;}
+.sw-tech-pending small,.sw-mod-ledger small {display:block;opacity:.85;}
+.sw-mod-ledger header {display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.sw-mod-ledger table {width:100%;font-size:.89em;}
+.sw-mod-ledger td {padding:5px;vertical-align:top;}
+.sw-mod-ledger button {height:auto;line-height:1.3;font-size:.88em;padding:3px 6px;margin:1px;}
+.sw-mod-muted {opacity:.65;}
+.sw-modifier-dialog label {display:flex;justify-content:space-between;gap:6px;margin:5px 0;align-items:center;}
+.sw-modifier-dialog input,.sw-modifier-dialog select {max-width:58%;}

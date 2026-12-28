@@ -168,7 +168,8 @@ export function resolveOptions(item, state, items) {
     unknownCost:(String(rawMp??"").trim()!==""&&!isFixedCost(rawMp))||(String(rawHp??"").trim()!==""&&!hp&&!isFixedCost(rawHp)),
     rank:item.type==="alchemytech"?rank:null,
     canMajor:item.type==="alchemytech"||!!s.main,
-    canMinor:item.type==="alchemytech"?!!s.aux:!!s.aux,
+    canMinor:!!s.aux,
+    canPrep:!!s.prep,
     // Rank uses known native item numeric fields; material colors are counts per invocation.
     cards:Object.fromEntries(CARD_COLORS.filter(c=>whole(s[c])>0).map(c=>[c,whole(s[c])])),
     qi:item.type==="phasearea"?{selector:qiSelector(s.type),min:whole(s.mincost),max:whole(s.maxcost)}:null,
@@ -188,9 +189,13 @@ export function techniqueCheck(item,options={},actor=null) {
     const base=cfg?n(s.checkbase):techniqueClassLevel(actor?.items,"Dark Hunter")+abilityMod(actorData,"mnd",skill?.system?.dedicated?2:0)+n(s.checkmod)+n(actorData.attributes?.efewckmod)+(addCheck?n(actorData.effect?.allsc)+n(actorData.effect?.allac):0);
     return {formula:`2d6 ${base<0?"-":"+"} ${Math.abs(base)}`,base,name:"Mental Power",hpFromCheck:true};
   }
-  if(item.type==="magicalsong" || (item.type==="alchemytech"&&options.action==="major") || (item.type==="essenceweave"&&s.usedice&&known(s.checkskill))) {
+  const dispel=item.type==="alchemytech"&&item.flags?.[SYS]?.slug==="dispel-needle";
+  const rank=String(options.rank??"").toLowerCase();
+  const minorNeedle=dispel&&options.action==="minor";
+  if(minorNeedle&&rank==="s")return {fixed:2,name:"Evocation (fixed success value)"};
+  if(item.type==="magicalsong" || (item.type==="alchemytech"&&(options.action==="major"||minorNeedle&&rank==="ss")) || (item.type==="essenceweave"&&s.usedice&&known(s.checkskill))) {
     if(!known(s.checkskill))return null;
-    const base=n(s.checkbase);
+    const base=n(s.checkbase)+(dispel&&options.action==="major"?(rank==="ss"?4:rank==="s"?2:0):0);
     const formula=known(s.checkformula)?s.checkformula:"2d6";
     return {formula:`${formula} ${base<0?"-":"+"} ${Math.abs(base)}`,base,name:item.type==="magicalsong"?"Performance":item.type==="alchemytech"?"Evocation":"Technique check"};
   }
@@ -210,7 +215,10 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
   if(meta.duration?.condition==="transformed"&&!state.transformed) return fail("Confirm the eligible transformed form first.");
   if(type==="tactics"&&!combat?.id&&!options.override) return fail("Stratagems and maneuvers require combat. GM override may be used for a special case.");
   if(type==="phasearea"&&combat?.id&&state.rounds.aspect===turnKey(combat)&&!options.override) return fail("An Aspect was already registered this turn.");
-  if(type==="alchemytech"&&combat?.id&&state.rounds.alchemy===turnKey(combat)&&!options.override) return fail("An Evocation was already resolved this turn.");
+  if(type==="alchemytech"&&combat?.id&&!options.override){
+    if(options.action==="prep"&&state.rounds.alchemyPrep===combat.id)return fail("A preparation Evocation was already resolved for this encounter.");
+    if(options.action!=="prep"&&state.rounds.alchemy===turnKey(combat))return fail("An Evocation was already resolved this turn.");
+  }
   if(type==="phasearea"&&!state.geograph&&!options.override) return fail("Deploy a Geograph and enter its Qi caps first.");
   if(type==="enhancearts"&&opt.mp===0 && !options.override) return fail("The technique lacks a valid MP cost. Review the item first.");
   const expectedCheck=techniqueCheck(item,options,actor);
@@ -250,10 +258,13 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
     rank=String(options.rank??"").toLowerCase();
     if(!RANKS.includes(rank)) return fail("Choose a material card rank.");
     if(!Object.keys(opt.cards).length&&!options.override) return fail("This Evocation has no structured material card costs. Resolve manually.");
-    if(!["major","minor"].includes(options.action)) return fail("Choose a Major or Minor Action.");
+    if(!["major","minor","prep"].includes(options.action)) return fail("Choose a Major, Minor or Preparation Action.");
     if(options.action==="minor"&&!opt.canMinor) return fail("This Evocation cannot use a Minor Action.");
+    if(options.action==="prep"&&!opt.canPrep)return fail("This Evocation does not have Preparation timing.");
+    if(!expectedCheck&&["minor","prep"].includes(options.action))lines.push("Success value 0 (no check).");
+    if(options.action==="prep")warnings.push("Confirm the preparation phase and its one-Evocation limit (Epic Treasury pp. 178–179).");
     for(const [color,count] of Object.entries(opt.cards)) move(cardSelector(color,rank),-count);
-    if(combat?.id)state.rounds.alchemy=turnKey(combat);
+    if(combat?.id){if(options.action==="prep")state.rounds.alchemyPrep=combat.id;else state.rounds.alchemy=turnKey(combat);}
   }
   if(type==="tactics") {
     const rank=whole(s.rank), line=String(s.line??"");
@@ -304,6 +315,9 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
   const result={failed,rank,qi,changes:failed?[]:changes,instant:failed?{}:{hp:hpHeal,mp:mpHeal,mpDrain,damage,mpCapFraction:Number(instant.mpCapFraction)||null},
     duration:meta.duration,target:meta.target,targetMax:whole(meta.targetMax)||null,manual:meta.manual,condition:meta.duration?.condition??null,
     resistance:typeof s.resist==="string"&&s.resist?s.resist:s.resistinfo?.result??"",allowEffect:!failed&&!!meta.hasMetadata,check,action:options.action??null,stackGroup:meta.stackGroup??meta.slug,powerResult:meta.powerResult??null,pendingEdge,pendingTactics:type==="tactics"&&s.type==="drum"?state.pendingTactics:null,noEffect:!!(rank&&meta.rankChanges?.[rank]&&changes.length===0&&!meta.rankInstant?.[rank]&&!meta.instant)};
+  if(type==="alchemytech"&&item.flags?.[SYS]?.slug==="dispel-needle"&&options.action==="minor"&&rank==="a"){
+    result.allowEffect=false;result.noEffect=true;warnings.push("A-rank Minor Dispel Needle cannot remove an effect (Epic Treasury pp. 178–179).");
+  }
   if(type==="alchemytech" || type==="magicalsong") warnings.push("Review each target's resistance, eligibility and timing before applying. No automatic success assumption.");
   if(meta.manual) warnings.push(meta.manual);
   if(failed) warnings.push("Automatic check failure: costs paid; successful effects not applied.");

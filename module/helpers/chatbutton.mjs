@@ -241,8 +241,8 @@ export async function chatButton(chatMessage, buttonType) {
       if (item.system.powup == null || item.system.powup == 0) powup = 0;
       else powup = item.system.powup;
 
-      let powmod = actor.system.attributes?.powertablemod?.[itemData.type] || 0;
-      powmod += Number(actor.system.attributes?.powerroll?.all) || 0;
+      let powmod = actor.system.attributes?.powertablemod?.[item.type] || 0;
+      powmod += Number(actor.system.attributes?.powertablemod?.all) || 0;
 
       item.system.powertable = [
         item.system.power,
@@ -413,13 +413,13 @@ export async function chatButton(chatMessage, buttonType) {
 
       let roll = await powerRoll(formula, powertable);
 
-      let cValueFormula = "@" + roll.cValue;
+      let cValueFormula = "@" + (roll.critThreshold ?? roll.cValue);
       let halfFormula = "";
       let lethalTechFormula = "";
       let criticalRayFormula = "";
       let pharmToolFormula = "";
       let powupFormula = "";
-      if (roll.cValue == 100) cValueFormula = "@13";
+      if (roll.cValue == 100 && !roll.critThreshold) cValueFormula = "@13";
       if (roll.halfPow == 1) halfFormula = "h+" + roll.halfPowMod;
       else if (roll.halfPowMod && roll.halfPowMod != 0)
         halfFormula = "+" + roll.halfPowMod;
@@ -496,6 +496,7 @@ export async function chatButton(chatMessage, buttonType) {
           formula: chatFormula,
           tooltip: await roll.fakeResult.getTooltip(),
           power: chatPower,
+          powerRolls: roll.powerRolls,
           lethalTech: chatLethalTech,
           criticalRay: chatCriticalRay,
           pharmTool: chatPharmTool,
@@ -526,6 +527,7 @@ export async function chatButton(chatMessage, buttonType) {
           formula: chatFormula,
           tooltip: await roll.fakeResult.getTooltip(),
           power: chatPower,
+          powerRolls: roll.powerRolls,
           lethalTech: chatLethalTech,
           criticalRay: chatCriticalRay,
           pharmTool: chatPharmTool,
@@ -594,6 +596,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -656,6 +659,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -730,6 +734,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -788,6 +793,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -856,6 +862,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -912,6 +919,7 @@ export async function chatButton(chatMessage, buttonType) {
             formula: chatMessage.flags.sw25.formula,
             tooltip: chatMessage.flags.sw25.tooltip,
             power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
             lethalTech: chatMessage.flags.sw25.lethalTech,
             criticalRay: chatMessage.flags.sw25.criticalRay,
             pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -998,6 +1006,7 @@ export async function chatButton(chatMessage, buttonType) {
           formula: chatMessage.flags.sw25.formula,
           tooltip: chatMessage.flags.sw25.tooltip,
           power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
           lethalTech: chatMessage.flags.sw25.lethalTech,
           criticalRay: chatMessage.flags.sw25.criticalRay,
           pharmTool: chatMessage.flags.sw25.pharmTool,
@@ -1090,6 +1099,7 @@ export async function chatButton(chatMessage, buttonType) {
           formula: chatMessage.flags.sw25.formula,
           tooltip: chatMessage.flags.sw25.tooltip,
           power: chatMessage.flags.sw25.power,
+            powerRolls: chatMessage.flags.sw25.powerRolls,
           lethalTech: chatMessage.flags.sw25.lethalTech,
           criticalRay: chatMessage.flags.sw25.criticalRay,
           pharmTool: chatMessage.flags.sw25.pharmTool,

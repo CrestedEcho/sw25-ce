@@ -8,6 +8,8 @@ import { isHealSpell, hasPowerObject } from "./spell-power.mjs";
 import { mpLine, shortLine } from "./spell-pay.mjs";
 import { conditionFor } from "./conditions.mjs";
 import { resistLabel } from "./resist-label.mjs";
+import { powerButtonHTML } from "./power-table-ui.mjs";
+import { spellActivation, deferredBulletEffect } from "./spell-activation.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const txt = (v) => (v == null || v === 0 || v === "0" ? "" : String(v).trim());
@@ -70,6 +72,8 @@ const RESIST_EN = { "SW25.Item.Decide": "Can't", "SW25.Item.Any": "Optional", "S
 export function spellInfo(item = {}) {
   const sys = item.system ?? {}; const data = item.flags?.["sw25-ce"]?.data ?? {};
   const mp = spellMpValue(sys);
+  const power = typeof sys.power === "object" && sys.power != null ? sys.power : typeof data.power === "object" && data.power != null ? data.power : null;
+  const powerRate = power?.rate ?? power?.value ?? (sys.usepower ? sys.power : null);
   return {
     id: item.id ?? item._id, name: item.name ?? "", img: item.img ?? "", origin: item.uuid ?? "",
     school: txt(sys.typename) || txt(sys.type), level: txt(sys.level ?? data.level),
@@ -83,6 +87,7 @@ export function spellInfo(item = {}) {
     description: sys.description ?? "", damage: hasPowerObject(sys),
     heal: isHealSpell({ name: item.name, summary: data.summary ?? sys.summary, description: sys.description }),
     status: statusOf(sys), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
+    activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: deferredBulletEffect(item), powerRate, powerRow:power?.table??null,
   };
 }
 /**
@@ -103,18 +108,18 @@ export function spellTargetMode(target, range = "") {
 }
 /** Short line under the name in the list: "Truespeech · Lv1 · resist: Half". */
 export function subLine(info) {
-  return [info.school, info.level ? `Lv${info.level}` : "", info.resist ? `resist: ${info.resist}` : "", info.status ? `can cause ${info.status.label}` : ""].filter(Boolean).join(" · ");
+  return [info.school, info.level ? `Lv${info.level}` : "", info.activation?.label, info.resist ? `resist: ${info.resist}` : "", info.status ? `can cause ${info.status.label}` : ""].filter(Boolean).join(" · ");
 }
 
 /** Chat card when the spell NAME is clicked: description only, MP is never touched. */
 export function descCardHTML(info) {
-  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
+  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}${powerButtonHTML(info.powerRate,{row:info.powerRow,source:info.powerRow?"item":null})}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
 }
 function headerHTML(info, sub) {
   return `<header class="sw25-sc-head">${info.img ? `<img src="${esc(info.img)}" width="36" height="36">` : ""}<div><b class="sw25-sc-name">${esc(info.name)}</b>${sub ? `<div class="sw25-sc-sub">${esc(sub)}</div>` : ""}</div></header>`;
 }
-function tagsHTML(info) {
-  const t = [["Target", info.target], ["Range", info.range], ["Duration", info.duration], ["Resist", info.resist], ...(info.tags ?? []).map((g) => [`Type${info.tagsReview ? " (unreviewed guess)" : ""}`, g])].filter(([, v]) => v && v !== "—");
+function tagsHTML(info, mode = null) {
+  const t = [["Activation", mode?.label ?? info.activation?.label], ["Check rule", info.activation?.checkOverride ? "Custom check rule" : ""], ["Preparation time", info.activation?.preparation], ["Target", info.target], ["Range", info.range], ["Duration", info.duration], ["Resist", info.resist], ...(info.tags ?? []).map((g) => [`Type${info.tagsReview ? " (unreviewed guess)" : ""}`, g])].filter(([, v]) => v && v !== "—");
   return t.length ? `<div class="sw25-sc-tags">${t.map(([k, v]) => `<span class="sw25-sc-tag" data-tooltip="${esc(k)}">${esc(v)}</span>`).join("")}</div>` : "";
 }
 
@@ -122,30 +127,32 @@ function tagsHTML(info) {
  * Cast chat card. cast = { total, formula, dice? }, damage = rollSpellDamage result or null, pay = payPlan, opts = { actorName, costNote }.
  * Returns { html, whisperDefault } — spells with no damage/healing roll keep the old roll-mode default (GM whisper).
  */
-export function castCardHTML(info, { cast = null, damage = null, pay = null, actorName = "", costNote = "" } = {}) {
+export function castCardHTML(info, { cast = null, damage = null, mode = null, pay = null, actorName = "", costNote = "" } = {}) {
   const sub = [actorName, costNote].filter(Boolean).join(" · ");
   const rows = [];
-  if (cast) rows.push(rollRow("Casting roll", cast.formula, cast.total, cast.note));
+  if (cast) rows.push(rollRow(cast.automatic ? "Automatic activation" : "Casting roll", cast.formula, cast.total, cast.note));
   const btns = [];
-  if (damage && !damage.fumble && !cast?.fumble) {
+  if (damage && !damage.fumble && !cast?.fumble && !info.deferredBullet) {
     const kind = info.heal ? "Healing" : "Damage";
-    rows.push(rollRow(`${kind}${info.element ? ` (${info.element})` : ""}`, `Power ${damage.rate ?? "?"} · rolls ${(damage.rolls ?? []).join(" → ")}${damage.crits ? ` (crit ×${damage.crits})` : ""} · table ${damage.table} + Magic Power ${damage.magicPower}`, damage.total));
+    rows.push(rollRow(`${kind}${info.element ? ` (${info.element})` : ""}`, `Power ${damage.rate ?? "?"} · rolls ${(damage.rolls ?? []).join(" → ")}${damage.crits ? ` (crit ×${damage.crits})` : ""} · table ${damage.table} + Magic Power ${damage.magicPower}`, damage.total, null, powerButtonHTML(damage.rate,{row:damage.powerRow,source:damage.powerSource,highlight:damage.rolls?.at(-1)})));
     if (info.heal) btns.push(`<button type="button" class="sw25-sc-btn heal" data-sw25-heal="${damage.total}" data-tooltip="Heals the tokens shown on the Applies to line (capped at max HP).">Apply Healing ${damage.total}</button>`);
     else {
       btns.push(`<button type="button" class="sw25-sc-btn dmg" data-sw25-magic-dmg="${damage.total}" data-tooltip="Magic damage: Defense is not subtracted. Hits the tokens shown on the Applies to line.">Apply Damage ${damage.total}</button>`);
       if (/half/i.test(info.resist)) btns.push(`<button type="button" class="sw25-sc-btn alt" data-sw25-magic-dmg="${damage.half}" data-tooltip="Use this for targets that resisted: half damage, rounded up.">Apply Half ${damage.half} (resisted)</button>`);
     }
-  } else if (damage?.fumble) rows.push(`<div class="sw25-sc-roll fumble">${esc(info.heal ? "Healing" : "Damage")}: rolled ${damage.rolls?.[0]}: automatic failure.</div>`);
-  if (info.status && !cast?.fumble) btns.push(statusButtonHTML({...info.status,spell:info.name,origin:info.origin}));
+  } else if (damage?.fumble && !info.deferredBullet) rows.push(`<div class="sw25-sc-roll fumble">${esc(info.heal ? "Healing" : "Damage")}: rolled ${damage.rolls?.[0]}: automatic failure (0; +50 XP). ${powerButtonHTML(damage.rate,{row:damage.powerRow,source:damage.powerSource,highlight:2})}</div>`);
+  if (info.deferredBullet && !cast?.fumble) rows.push(`<div class="sw25-sc-roll">Bullet prepared. Resolve the gun's Accuracy check, then the bullet's damage or effect on a successful hit. ${powerButtonHTML(info.powerRate,{row:info.powerRow,source:info.powerRow?"item":null})}</div>`);
+  if (!info.status && !info.deferredBullet && !damage && !cast?.fumble) rows.push(`<div class="sw25-sc-roll">${info.embeddedEffects ? "Use the item’s configured effect button." : "No automated effect is configured. Resolve the listed effect manually."}</div>`);
+  if (info.status && !cast?.fumble && !info.deferredBullet) btns.push(statusButtonHTML({...info.status,spell:info.name,origin:info.origin}));
   const pl = pay ? `<div class="sw25-sc-mp" data-tooltip="Where the MP for this cast came from.">${esc(mpLine(pay))}</div>` : "";
   const sl = pay && shortLine(pay) ? `<div class="sw25-sc-short">⚠ ${esc(shortLine(pay))}</div>` : "";
   const live = btns.length ? `<div class="sw25-live-targets" data-tooltip="The buttons below affect these tokens: whatever you have selected or targeted when you click."></div>` : "";
   const desc = info.description ? `<details class="sw25-sc-more"><summary>Description</summary><div class="sw25-sc-desc">${info.description}</div></details>` : "";
-  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info)}${pl}${sl}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
+  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info, mode)}${pl}${sl}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
   return { html, whisperDefault: !damage };
 }
-function rollRow(label, formula, total, note) {
-  return `<div class="sw25-sc-roll"><div><b>${esc(label)}</b>${formula ? `<div class="sw25-sc-f">${esc(formula)}</div>` : ""}${note ? `<div class="sw25-sc-f">${esc(note)}</div>` : ""}</div><div class="sw25-sc-total">${esc(total)}</div></div>`;
+function rollRow(label, formula, total, note, reference = "") {
+  return `<div class="sw25-sc-roll"><div><b>${esc(label)}</b>${formula ? `<div class="sw25-sc-f">${esc(formula)}</div>` : ""}${note ? `<div class="sw25-sc-f">${esc(note)}</div>` : ""}${reference}</div><div class="sw25-sc-total">${esc(total)}</div></div>`;
 }
 export function statusButtonHTML(st) {
   if (!st) return "";
@@ -162,6 +169,11 @@ export function castWindowHTML(ctx) {
     + `<button type="button" class="sw25-cw-step" data-step="${name}" data-d="-1" aria-label="Less">−</button><input type="number" name="${name}" value="${value}" min="${min}" class="sw25-cw-num"><button type="button" class="sw25-cw-step" data-step="${name}" data-d="1" aria-label="More">+</button></div>`;
   const noMP = !allowNoMP && Number(mpMax) <= 0;
   let h = `<div class="sw25-castwin"><div class="sw25-cw-title">${info.img ? `<img src="${esc(info.img)}" width="32" height="32">` : ""}<div><b>Cast ${esc(info.name)}</b><div class="sw25-cw-hint">Listed cost ${esc(info.mpText || `${base} MP`)} · ${esc(info.target)} · ${esc(info.range)}</div></div></div>`;
+  if (info.activation) {
+    const modes=info.activation.modes;
+    h += `<label class="sw25-cw-row"><div><b>Activation</b><div class="sw25-cw-hint">${info.activation.review ? "Confirm special timing and whether a check is required." : "Choose how this spell is cast."}</div></div><select name="activation">${modes.map(m=>`<option value="${esc(m.id)}">${esc(m.label)} · ${m.check ? "Casting check" : "No check (SV 0)"}</option>`).join("")}</select></label>`;
+    if(info.activation.preparation) h += `<div class="sw25-cw-hint">Preparation: ${esc(info.activation.preparation)}</div>`;
+  }
   if (targets) h += step("targets", "Number of targets", `${targets.source ?? "Metamagic: Targets"}: ×${base} MP per target`, Math.max(1, nTargets), 1, "Cast on more than one target. Each target costs the full MP again.");
   h += step("meta", "Metamagic (cost ×)", "Distance, time, etc.: each step multiplies the cost", 1, 1, "Metamagic makes the spell bigger. Set how many times the MP cost is paid (1 = normal).");
   if (sur) h += `<label class="sw25-cw-row" data-tooltip="Divine magic outside your god's area costs extra."><div><b>Outside the god's influence</b><div class="sw25-cw-hint">${esc(sur.label)}: +${sur.mp} MP</div></div><input type="checkbox" name="out"></label>`;
@@ -192,5 +204,5 @@ export function hasItemMacro(item) {
 export function rowData(item) {
   const i = spellInfo(item);
   return { sub: subLine(i), mp: isVariableMpText(i.mpText) ? i.mpText : i.mp === "" ? (i.mpText || "—") : `${i.mp} MP`, target: i.target, range: i.range, duration: i.duration, hasStatus: !!i.status,
-    hasEffects: hasSpellEffects(item), hasMacro: hasItemMacro(item) };
+    hasEffects: hasSpellEffects(item), hasMacro: hasItemMacro(item), hasPower:i.powerRate!=null&&i.powerRate!=="" };
 }

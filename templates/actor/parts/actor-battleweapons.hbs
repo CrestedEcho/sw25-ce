@@ -20,7 +20,7 @@
       <div class="sw25-wc-tiles">
         <div class="stat" data-tooltip="Weapon class skill used for accuracy and damage"><div class="v sm">{{w.cls}}</div><div class="n">Class</div></div>
         <div class="stat" data-tooltip="Accuracy check total: 2d6 + this value"><div class="v">{{w.acc}}</div><div class="n">Accuracy</div></div>
-        <div class="stat dmg" data-tooltip="Power table / crits on this 2d6 total or higher / flat bonus damage"><div class="v sm">{{w.dmg}}</div><div class="n">Power / Crit / Bonus</div></div>
+        <div class="stat dmg" data-tooltip="Power table / crits on this 2d6 total or higher / flat bonus damage"><div class="v sm">{{w.dmg}} {{{sw25WeaponPowerButton w.powerPt}}}</div><div class="n">Power / Crit / Bonus</div></div>
         {{#if w.range}}<div class="stat" data-tooltip="Maximum range"><div class="v sm">{{w.range}}</div><div class="n">Range</div></div>{{/if}}
       </div>
       <div class="sw25-wc-btns">

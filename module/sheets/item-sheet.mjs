@@ -5,6 +5,7 @@ import {
 } from "../helpers/effects.mjs";
 import { SW25 } from "../helpers/config.mjs";
 import { isNonCombatFeat } from "../rules/noncombat.mjs";
+import { spellActivation } from "../rules/spell-activation.mjs";
 import { actorLanguageOptions } from "./language-ui.mjs";
 
 /**
@@ -78,6 +79,10 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
     context.flags = itemData.flags;
 
     context.config = CONFIG.SW25;
+    if(itemData.type === "spell") {
+      context.spellActivation = spellActivation(this.item);
+      context.castingCheckOptions = {"":"By action timing", required:"Always roll (homebrew)", automatic:"No check (homebrew)"};
+    }
 
     context.applyOptions = {
       "-": "SW25.Item.Noapply",

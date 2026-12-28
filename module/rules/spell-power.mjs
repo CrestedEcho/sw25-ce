@@ -59,7 +59,10 @@ export const hasPowerObject = (sys) => !!sys && typeof sys.power === "object" &&
 export async function rollSpellDamage({ power, crit = 10, magicPower = 0, fallbackRow = null }, roll2d6) {
   const c = Math.max(8, Number(crit) || 10); const rolls = [];
   for (let n = 0; n < 20; n++) { const r = Number(await roll2d6()); rolls.push(r); if (n === 0 && r <= 2) break; if (r < c) break; }
-  return { ...spellDamage({ power, crit: c, magicPower, rolls, fallbackRow }), magicPower: Number(magicPower) || 0 };
+  const own = Array.isArray(power?.table) && power.table.length === 10;
+  const row = own ? power.table : fallbackRow;
+  const result = spellDamage({ power, crit: c, magicPower, rolls, fallbackRow });
+  return { ...result, rate: power?.rate ?? power, powerRow: row, powerSource: own ? "item" : "reference", fumbleXP: result.fumble ? 50 : 0, magicPower: Number(magicPower) || 0 };
 }
 /** PC cast plan: meta for castChatHTML + MP deduction from the actor's current MP (prepared mpcost, reductions applied). */
 export function planPcCast(itemName, sys, mpValue) {

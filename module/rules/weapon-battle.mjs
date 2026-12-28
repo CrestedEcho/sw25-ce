@@ -8,6 +8,8 @@
  *   pt    = power table array for powerRoll (bonus lives in pt[POWMOD] + pt[HALFPOWMOD])
  */
 import { formatDamage } from "./damage-display.mjs";
+import { powerRollRow } from "./power-lookup.mjs";
+import { effectiveCritValue } from "./crit-value.mjs";
 import { stanceView } from "./weapon-grip.mjs";
 
 export const PTI = { POWER: 0, CVALUE: 1, POWMOD: 13, HALFPOW: 14, HALFPOWMOD: 15, LETHALTECH: 16, CRITICALRAY: 17 };
@@ -33,11 +35,13 @@ export function pcWeaponBattle(wsys = {}, sd = {}, { extraAcc = 0, extraDmg = 0,
   pt[PTI.LETHALTECH] = n(pt[PTI.LETHALTECH]) + n(sd.lt) + n(sd.attributes?.ltmod);
   if (!/^f\d+$/.test(String(pt[PTI.CRITICALRAY])))
     pt[PTI.CRITICALRAY] = n(pt[PTI.CRITICALRAY]) + n(sd.cr) + n(sd.attributes?.crmod);
-  const crit = blankCrit(wsys.totalcvalue) ? (blankCrit(pt[PTI.CVALUE]) ? null : Number(pt[PTI.CVALUE])) : Number(wsys.totalcvalue);
+  const crit = effectiveCritValue(blankCrit(wsys.totalcvalue) ? (blankCrit(pt[PTI.CVALUE]) ? wsys.cvalue : pt[PTI.CVALUE]) : wsys.totalcvalue, !!n(pt[PTI.HALFPOW]));
+  // The card's displayed threshold and actual roll array must never disagree.
+  pt[PTI.CVALUE] = crit;
   const rules = n(extraAcc) + n(accDelta);
   return {
     acc: n(wsys.checkbase) + rules,
-    power: wsys.power ?? pt[PTI.POWER], crit,
+    power: wsys.power != null && wsys.power !== "" ? powerRollRow(pt).power : wsys.power ?? pt[PTI.POWER], crit,
     bonus: n(pt[PTI.POWMOD]) + n(pt[PTI.HALFPOWMOD]),
     formula: wsys.powerformula || "2d6", pt,
     accParts: [...(wsys._accParts ?? []), { label: "Class / feat rules", value: rules }],
@@ -54,6 +58,6 @@ export function weaponCardRow(item, b, extra = {}) {
     equipped: !!s.equip, cls: s.showskill || s.checkskill || "—",
     acc: b?.acc == null ? "—" : String(b.acc),
     dmg: formatDamage(b?.power, b?.crit, n(b?.bonus)), power: b?.power ?? "—", crit: b?.crit ?? "—", bonus: n(b?.bonus),
-    range: s.range || "", stance: stanceView(s, extra.gripLabel), ...extra,
+    powerPt: b?.pt ?? [], range: s.range || "", stance: stanceView(s, extra.gripLabel), ...extra,
   };
 }

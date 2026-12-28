@@ -24,6 +24,7 @@ test("power card renders labelled rows and spelled-out buttons", { skip: !Handle
   H.registerHelper("localize", (k, o) => { let s = get(k) ?? k; for (const [a, b] of Object.entries(o?.hash ?? {})) s = s.replaceAll(`{${a}}`, b); return s; });
   H.registerHelper("concat", (...a) => a.slice(0, -1).join(""));
   H.registerHelper("eq", (a, b) => a === b); H.registerHelper("or", (...a) => a.slice(0, -1).some(Boolean));
+  H.registerHelper("sw25RolledPowerButtons", () => "<button type=button>K17</button>");
   H.registerHelper("sw25dmgf", () => "17 / 10 / +4");
   const html = H.compile(tpl)({ formula: "k17@10+4", tooltip: "<div class='dice-tooltip'>6 3</div>", power: 17, result: [6], results: 6, mod: 4, total: 10, showhalf: true, apply: "on" });
   assert.ok(!html.includes("k17@10"));

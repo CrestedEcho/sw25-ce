@@ -3919,3 +3919,7 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 }
 .sw25-death-card .sw25-dc-ok { background: rgba(46, 125, 50, 0.16); color: #1f6b24; }
 .sw25-death-card .sw25-dc-fail { background: rgba(180, 35, 24, 0.16); color: #9e1b1b; }
+
+/* Small read-only Power reference links inside compact stat cells and chat cards. */
+.sw25-power-lookup { display:inline-block!important; width:auto!important; min-width:0!important; padding:0 4px!important; margin:0 2px!important; line-height:1.6!important; font-size:0.8em!important; vertical-align:middle; font-weight:600; cursor:pointer; }
+.sw25-power-reference table td,.sw25-power-reference table th { padding:3px; }

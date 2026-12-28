@@ -1,3 +1,5 @@
+import { spellActivation, nativeActivationLabel } from "../rules/spell-activation.mjs";
+import { descriptionFor } from "../rules/techniques.mjs";
 /** Presentation-only model for the compact player sheet. Values are supplied by
  * the existing actor preparation, weapon cards and skill-check model. No combat
  * context checks, no resource calculations, and no automatic actor edits. */
@@ -32,16 +34,24 @@ export function compactItemRow(item,weaponCards=[]) {
     route="weapon";button="Post";group="weapons";label="Attack";
     summary=[weapon.sub,weapon.equipped?"Equipped":"Unequipped",weapon.dmg].filter(Boolean).join(" · ");
     value=sign(weapon.acc)+" Acc.";
-  } else if(type==="spell") {route="spell";button="Post";group="magic";summary=[s.time,s.range,s.target].filter(Boolean).join(" · ");value=s.mpcost!=null&&s.mpcost!==""?"MP "+s.mpcost:"";}
-  else if(TECHNIQUE_KINDS.has(type)) {route="technique";button="Post";group="magic";summary=techniqueSummary(item);}
+  } else if(type==="spell") {route="spell";button="Post";group="magic";label=spellActivation(item).label;summary=[s.time,s.range,s.target].filter(Boolean).join(" · ");value=s.mpcost!=null&&s.mpcost!==""?"MP "+s.mpcost:"";}
+  else if(TECHNIQUE_KINDS.has(type)) {route="technique";button="Use";group="magic";summary=techniqueSummary(item);}
   else if(type==="combatability"||type==="raceability"||type==="otherfeature"||type==="action"){
-    route="item"; button=s.clickitem==="all"||!s.clickitem?"Post":"Roll";group="features";summary=[s.overview,s.time].filter(Boolean).join(" · ");
+    route="item"; button=s.clickitem==="all"||!s.clickitem?"Post":"Roll";group="features";label=nativeActivationLabel(item);summary=[s.overview,s.time].filter(Boolean).join(" · ");
   } else if(type==="consumable"){route="consumable";button="Use";group="consumables";value=s.quantity!=null?"×"+s.quantity:"";summary="Use consumes an available item; Post is reference only.";}
   else if(type==="check"){route="item";button=s.clickitem==="all"?"Post":"Roll";value=sign(s.checkbase);summary="Custom check";}
   else if(type==="resource"){value=s.quantity!=null?String(s.quantity):"";summary="Resource";}
   else if(type==="skill"){value="Lv "+(s.skilllevel??"—");summary="Class";}
   else if(type==="item"&&(s.usedice||s.usepower||s.useeffect)){route="item";button=s.clickitem==="all"?"Post":"Roll";group="consumables";summary="Item action";}
-  return {key:"item:"+id,id,name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:s.description??"",equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable"};
+  let powerPt=weapon?.powerPt??null, spellPower=null, hasSpellPower=false;
+  if(type==="spell") {
+    spellPower=s.power&&typeof s.power==="object"?s.power:item.flags?.["sw25-ce"]?.data?.power??(s.usepower?s.power:null);
+    hasSpellPower=spellPower!=null&&spellPower!=="";
+  } else if(TECHNIQUE_KINDS.has(type)) {
+    const meta=descriptionFor(item);
+    if(meta.powerResult){spellPower=s.power&&typeof s.power==="object"?s.power:meta.powerRate??s.power;hasSpellPower=spellPower!=null&&spellPower!=="";}
+  }
+  return {key:"item:"+id,id,name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:s.description??"",equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable",powerPt,spellPower,hasSpellPower,spellPt:hasSpellPower?s.powertable:null};
 }
 export function compactModel(items,weaponCards,skillChecks,stored,extra={}) {
   const itemRows=Array.from(items??[]).map(i=>compactItemRow(i,weaponCards)).filter(Boolean);

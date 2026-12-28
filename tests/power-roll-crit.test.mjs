@@ -8,7 +8,8 @@ import { join } from "node:path";
 async function loadPowerRoll() {
   const src = readFileSync(new URL("../module/helpers/powerroll.mjs", import.meta.url), "utf8")
     .replace(/import \{ rpt \} from "\.\.\/sw25\.mjs";/, "const rpt = {};")
-    .replace("../rules/power-lookup.mjs", new URL("../module/rules/power-lookup.mjs", import.meta.url).href);
+    .replace("../rules/power-lookup.mjs", new URL("../module/rules/power-lookup.mjs", import.meta.url).href)
+    .replace("../rules/crit-value.mjs", new URL("../module/rules/crit-value.mjs", import.meta.url).href);
   const f = join(mkdtempSync(join(tmpdir(), "sw25pr-")), "powerroll.mjs");
   writeFileSync(f, src);
   return import(f);

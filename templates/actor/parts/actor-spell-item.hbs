@@ -14,7 +14,7 @@
             <a class="sw25-spell-name" data-tooltip="Click: show this spell in chat (no MP is spent)">{{../item.name}}</a>
             {{#if row.hasStatus}}<i class="fa-solid fa-biohazard sw25-sr-status" data-tooltip="This spell can add a status effect"></i>{{/if}}
           </div>
-          <div class="sw25-sr-sub">{{row.sub}}</div>
+          <div class="sw25-sr-sub">{{row.sub}} {{#if row.hasPower}}{{{sw25SpellPowerButton ../item.system.power ../item.system.powertable}}}{{/if}}</div>
         </div>
         <div class="sw25-sr-cell sw25-sr-mp" data-tooltip="MP cost (before metamagic){{#if ../item.system.hpcost}} · HP {{../item.system.hpcost}}{{/if}}">{{row.mp}}{{#if ../item.system.hpcost}}<small> +HP{{../item.system.hpcost}}</small>{{/if}}</div>
         <div class="sw25-sr-cell sidebar-hidden" data-tooltip="Target">{{row.target}}</div>

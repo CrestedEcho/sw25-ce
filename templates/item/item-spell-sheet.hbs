@@ -85,6 +85,14 @@
             {{system.rangeshape}}
           </div>
         </div>
+        <div class="grid-span-3 overview">
+          <div class="overview--label">Activation</div>
+          <div class="overview--value">{{spellActivation.label}}{{#if spellActivation.checkOverride}} (custom check rule){{/if}}</div>
+        </div>
+        <div class="grid-span-3 overview">
+          <div class="overview--label">Preparation</div>
+          <div class="overview--value">{{#if spellActivation.preparation}}{{spellActivation.preparation}}{{else}}—{{/if}}</div>
+        </div>
         <div class="grid-span-2 overview">
           <div class="overview--label">
             {{localize "SW25.Time"}}
@@ -152,6 +160,20 @@
         <legend class="category__title">
           {{localize "SW25.Item.Field.Spell"}}
         </legend>
+        <div class="grid-span-5 property">
+          <label class="property--label">Casting time (override)</label>
+          <input class="property--value" type="text" name="system.castingTime" value="{{system.castingTime}}" placeholder="{{spellActivation.label}}" data-dtype="String"{{#unless system.isEdit}} disabled{{/unless}}/>
+        </div>
+        <div class="grid-span-5 property">
+          <label class="property--label">Preparation time</label>
+          <input class="property--value" type="text" name="system.preparationTime" value="{{system.preparationTime}}" placeholder="{{spellActivation.preparation}}" data-dtype="String"{{#unless system.isEdit}} disabled{{/unless}}/>
+        </div>
+        <div class="grid-span-10 property">
+          <label class="property--label">Spellcasting check</label>
+          <select class="property--value" name="system.castingCheck"{{#unless system.isEdit}} disabled{{/unless}}>
+            {{selectOptions castingCheckOptions selected=system.castingCheck}}
+          </select>
+        </div>
         <div class="grid-span-2 property">
           <label class="property--label" for="{{item._id}}system.level">{{#if (or (eq system.type "fairy") (eq system.type "bibliomancer"))}}{{localize "SW25.Item.Rank"}}{{else}}{{localize "SW25.Level"}}{{/if}}</label>
           <input class="property--value" id="{{item._id}}system.level" style="max-width: calc(50% - 7px);" type="text" name="system.level" value="{{system.level}}" data-dtype="Number"{{#unless system.isEdit}} disabled{{/unless}}/>

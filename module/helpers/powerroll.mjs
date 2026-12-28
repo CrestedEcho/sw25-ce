@@ -1,17 +1,12 @@
 // Power Roll
 
 import { rpt } from "../sw25.mjs";
-import { powerLookup } from "../rules/power-lookup.mjs";
+import { powerRollRow } from "../rules/power-lookup.mjs";
+import { effectiveCritValue } from "../rules/crit-value.mjs";
 
 /**
  * Powertable index
  */
-/** Power table value: the world's "Reference Power Table" journal row if filled, else the bundled unofficial community table; warn only when neither has the row. */
-function refPowerValue(power, total) {
-  const r = powerLookup(power, total, { journal: rpt });
-  if (r.source === null) globalThis.ui?.notifications?.warn(`SW2.5: no power table row for Power ${power} (not in the bundled table and the "Reference Power Table" journal row is blank).`);
-  return r.value;
-}
 export const PT = {
   POWER: 0,
   CVALUE: 1,
@@ -40,135 +35,57 @@ export const PT = {
  * Execute a custom roll and return the result.
  */
 export async function powerRoll(formula, powertable) {
-  for (let i = 0; i < powertable.length; i++) {
-    if (i == PT.CRITICALRAY) continue;
-    if (
-      powertable[i] === null ||
-      Number.isNaN(powertable[i]) ||
-      powertable[i] === undefined
-    ) {
-      powertable[i] = 0;
-    }
-  }
-
+  // Never mutate the source item or turn missing row cells into explicit zeroes.
+  powertable = [...powertable];
+  const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+  const originalRow = powerRollRow(powertable, { journal: rpt });
   let powerResult = 0;
   let rollCount = 0;
   let fumble = 0;
-  let power = Number(powertable[PT.POWER]);
-  let cValue = Number(powertable[PT.CVALUE]);
+  const power = originalRow.power;
+  let cValue = effectiveCritValue(powertable[PT.CVALUE], !!n(powertable[PT.HALFPOW]));
+  // Keep the original sentinel for existing legacy card controls, but expose the actual threshold.
+  const critThreshold = cValue;
+  if (cValue > 12) cValue = 100;
 
-  let blankpt = true;
-  for (let i = PT.TABLE_2; i <= PT.TABLE_12; i++) {
-    powertable[i] =
-      powertable[i] === null ||
-      powertable[i] === "" ||
-      powertable[i] === undefined ||
-      Number.isNaN(powertable[i])
-        ? null
-        : Number(powertable[i]);
-    if (typeof powertable[i] === "number" && powertable[i] !== 0) {
-      blankpt = false;
-    }
-  }
-  if (blankpt) {
-    for (let i = 2; i <= 12; i++) {
-      powertable[i] = null;
-    }
-  }
+  const powMod = n(powertable[PT.POWMOD]);
+  const halfPow = n(powertable[PT.HALFPOW]);
+  const halfPowMod = n(powertable[PT.HALFPOWMOD]);
+  const lethalTech = n(powertable[PT.LETHALTECH]);
+  const criticalRay = powertable[PT.CRITICALRAY] || 0;
+  const pharmTool = n(powertable[PT.PHARMTOOL]);
+  const powup = n(powertable[PT.POWUP]);
+  const fakeDiceResults = [];
+  const eachPowerResult = [];
+  const powerRolls = [];
 
-  let powMod = Number(powertable[PT.POWMOD]);
-  let halfPow = Number(powertable[PT.HALFPOW]);
-  let halfPowMod = Number(powertable[PT.HALFPOWMOD]);
-  let lethalTech = Number(powertable[PT.LETHALTECH]);
-  let criticalRay = powertable[PT.CRITICALRAY];
-  let pharmTool = Number(powertable[PT.PHARMTOOL]);
-  let powup = Number(powertable[PT.POWUP]);
-
-  if (cValue == null || cValue == 0) cValue = 10;
-  if (cValue < 8) cValue = 8;
-  if (cValue > 12 || halfPow != 0) cValue = 100;
-
-  let result = new Roll(formula);
-
-  await result.evaluate();
-  let results = result.terms[0].results;
-  let diceResults = results.map((result) => result.result);
-  let total = result.result;
-  if (pharmTool != 0) {
-    diceResults[0] = Number(pharmTool);
-    total = diceResults[1] + Number(pharmTool);
-  }
-
-  let fakeDiceResults = diceResults;
-
-  if (lethalTech != 0 && total != 2) {
-    total = Number(total) + Number(lethalTech);
-    if (total < 2) total = 3;
-  }
-  if (criticalRay && criticalRay != 0 && total != 2) {
-    if (/^f\d+$/.test(criticalRay)) {
-      let fixresults = criticalRay.substring(1);
-      total = Number(fixresults);
-      if (total < 1) total = 2;
-    } else {
-      total = Number(total) + Number(criticalRay);
-      if (total < 2) total = 3;
-    }
-  }
-  if (total > 12) total = 12;
-
-  let ptv = powertable[total];
-  if (powertable[total] == null) {
-    power += Number(powertable[PT.POWTABLEMOD] ?? 0);
-    if (power > 100) power = 100;
-    ptv = refPowerValue(power, total);
-  }
-
-  if (total == 2) {
-    fumble = 1;
-    ptv = 0;
-  }
-
-  powerResult += ptv;
-
-  let eachPowerResult = [];
-  eachPowerResult.push(ptv);
-
-  while (total >= cValue) {
-    rollCount++;
-    result = new Roll(formula);
+  // A natural double one is determined before modifiers. Pharmacy equipment replaces one die,
+  // rather than rolling that die; only the resulting actual dice count as the natural roll.
+  for (;;) {
+    const result = new Roll(formula);
     await result.evaluate();
-    results = result.terms[0].results;
-    diceResults = results.map((result) => result.result);
-    total = result.result;
-    /* if to enable the use of pharmacist tools in extra rolls, uncomment this section.
-    if (pharmTool != 0) {
-      diceResults[0] = Number(pharmTool);
-      total = diceResults[1] + Number(pharmTool);
-    }
-    */
-    fakeDiceResults.push(diceResults[0]);
-    fakeDiceResults.push(diceResults[1]);
-
-    if (lethalTech != 0 && total != 2)
-      total = Number(total) + Number(lethalTech);
-    if (total > 12) total = 12;
-
-    if (powup != 0) {
-      let uppow = power + powup * rollCount;
-      if (uppow > 100) uppow = 100;
-      ptv = refPowerValue(uppow, total);
-    } else {
-      ptv = powertable[total];
-      if (powertable[total] == null) {
-        ptv = refPowerValue(power, total);
+    const diceResults = result.terms[0].results.map(d => Number(d.result));
+    if (!rollCount && pharmTool) diceResults[0] = pharmTool;
+    const natural = diceResults.reduce((a,b)=>a+b,0);
+    fakeDiceResults.push(...diceResults);
+    let total = natural;
+    if (natural !== 2) {
+      total += lethalTech;
+      if (!rollCount && criticalRay) {
+        total = /^f\d+$/.test(String(criticalRay)) ? Number(String(criticalRay).slice(1)) : total + n(criticalRay);
       }
+      total = Math.max(3, Math.min(12, total));
     }
-
-    if (total == 2) ptv = 0;
-
+    const row = rollCount && powup ? powerRollRow(powertable, {journal:rpt,extraPower:powup*rollCount}) : originalRow;
+    const ptv = natural === 2 ? 0 : row.row[total-3];
+    if (natural !== 2 && row.sources[total-3] == null) globalThis.ui?.notifications?.warn(`SW2.5: no power table row for Power ${row.power}.`);
+    if (!rollCount && natural === 2) fumble = 1;
     powerResult += ptv;
     eachPowerResult.push(ptv);
+    powerRolls.push({dice:diceResults,natural,total,power:row.power,value:ptv,row:row.row,source:row.source});
+    // A critical follow-up double one stops the chain, with previous damage retained and NO fumble XP.
+    if (natural === 2 || total < cValue) break;
+    rollCount++;
   }
 
   let diceNumber = (rollCount + 1) * 2;
@@ -178,6 +95,8 @@ export async function powerRoll(formula, powertable) {
     fakeResult.terms[0].results[i].result = fakeDiceResults[i];
   }
 
+  // Foundry caches total on evaluated Roll; keep it aligned with the actual displayed dice.
+  if ("_total" in fakeResult) fakeResult._total = fakeDiceResults.reduce((a,b)=>a+b,0);
   let rawPowerResult = powerResult;
   powerResult += powMod;
   if (halfPow == 1) powerResult = Math.ceil(powerResult / 2) + halfPowMod;
@@ -194,6 +113,9 @@ export async function powerRoll(formula, powertable) {
     rawPowerResult,
     power,
     cValue,
+    critThreshold,
+    fumbleXP: fumble ? 50 : 0,
+    powerRolls,
     powMod,
     halfPow,
     halfPowMod,

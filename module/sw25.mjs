@@ -3,6 +3,7 @@ import { registerLiveTargets } from "./helpers/target-chips.mjs";
 import { applyDamageToTokenIds } from "./rules/apply-damage.mjs";
 import { registerSpellCards, applyStatusToTokenIds } from "./rules/spell-flow.mjs";
 import { registerConditions } from "./rules/conditions.mjs";
+import { registerPowerTableUI } from "./rules/power-table-ui.mjs";
 import { registerAttackFlow } from "./rules/attack-flow.mjs";
 import { applyFinalRemote } from "./rules/apply-damage.mjs";
 // Import document classes.
@@ -258,6 +259,7 @@ Hooks.once("init", function () {
   registerSpellCards();
   registerConditions();
   registerAttackFlow();
+  registerPowerTableUI(rpt);
 
   // Preload Handlebars templates.
   return preloadHandlebarsTemplates();
@@ -1136,7 +1138,7 @@ Hooks.once("ready", async function () {
 
   ptDivs.forEach((div, index) => {
     const ptText = div.querySelector("p").textContent;
-    const ptValue = Number(ptText);
+    const ptValue = ptText.trim() === "" ? null : Number(ptText);
 
     if (index % 11 === 0) {
       power = ptText;
