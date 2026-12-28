@@ -1,3 +1,4 @@
+import { itemPowerReferences, powerReferencesHTML } from "./item-power-reference.mjs";
 import {nativeEffectTiming} from "./effect-clock.mjs";
 /* sw25-ce: spell list rows, description card, cast window and cast chat card (pure HTML builders, unit-tested).
  * Buttons on the cast card read the tokens selected/targeted at click time (live "Applies to:" line):
@@ -89,7 +90,7 @@ export function spellInfo(item = {}) {
     description: sys.description ?? "", damage: hasPowerObject(sys),
     heal: isHealSpell({ name: item.name, summary: data.summary ?? sys.summary, description: sys.description }),
     status: statusOf(sys), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
-    activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: deferredBulletEffect(item), powerRate, powerRow:power?.table??null,
+    activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: deferredBulletEffect(item), powerRate, powerRow:power?.table??null, powerReferences:itemPowerReferences(item),
   };
 }
 /**
@@ -115,7 +116,7 @@ export function subLine(info) {
 
 /** Chat card when the spell NAME is clicked: description only, MP is never touched. */
 export function descCardHTML(info) {
-  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}${powerButtonHTML(info.powerRate,{row:info.powerRow,source:info.powerRow?"item":null})}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
+  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}${powerReferencesHTML(info.powerReferences??[{power:info.powerRate,row:info.powerRow,source:info.powerRow?"item":null}],{existingContent:info.description,description:info.description})}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
 }
 function headerHTML(info, sub) {
   return `<header class="sw25-sc-head">${info.img ? `<img src="${esc(info.img)}" width="36" height="36">` : ""}<div><b class="sw25-sc-name">${esc(info.name)}</b>${sub ? `<div class="sw25-sc-sub">${esc(sub)}</div>` : ""}</div></header>`;
@@ -150,7 +151,7 @@ export function castCardHTML(info, { cast = null, damage = null, mode = null, pa
   const sl = pay && shortLine(pay) ? `<div class="sw25-sc-short">⚠ ${esc(shortLine(pay))}</div>` : "";
   const live = btns.length ? `<div class="sw25-live-targets" data-tooltip="The buttons below affect these tokens: whatever you have selected or targeted when you click."></div>` : "";
   const desc = info.description ? `<details class="sw25-sc-more"><summary>Description</summary><div class="sw25-sc-desc">${info.description}</div></details>` : "";
-  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info, mode)}${pl}${sl}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
+  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info, mode)}${pl}${sl}${powerReferencesHTML(info.powerReferences??[],{direct:false,existingContent:rows.join(""),description:info.description})}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
   return { html, whisperDefault: !damage };
 }
 function rollRow(label, formula, total, note, reference = "") {

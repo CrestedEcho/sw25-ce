@@ -3923,3 +3923,14 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 /* Small read-only Power reference links inside compact stat cells and chat cards. */
 .sw25-power-lookup { display:inline-block!important; width:auto!important; min-width:0!important; padding:0 4px!important; margin:0 2px!important; line-height:1.6!important; font-size:0.8em!important; vertical-align:middle; font-weight:600; cursor:pointer; }
 .sw25-power-reference table td,.sw25-power-reference table th { padding:3px; }
+
+/* Manual reference roller: deliberate action, clear row label and accessible status. */
+.sw25-power-reference .sw25-power-search-label { display:flex; align-items:center; gap:8px; margin:8px 0; }
+.sw25-power-reference .sw25-power-search-label input { width:85px; flex:none; }
+.sw25-power-reference .sw25-power-panel { margin:5px 0 10px; }
+.sw25-power-reference .sw25-power-tools { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.sw25-power-reference .sw25-power-tools button { flex:1; min-width:110px; }
+.sw25-power-reference .sw25-power-result { min-height:1.3em; margin:4px 0; overflow-wrap:anywhere; }
+.sw25-power-reference .sw25-power-result strong { font-size:1.05em; }
+.sw25-power-post .sw25-power-grid { table-layout:fixed; font-size:0.82em; }
+.sw25-power-post .sw25-power-grid td,.sw25-power-post .sw25-power-grid th { padding:2px 1px; overflow-wrap:anywhere; }

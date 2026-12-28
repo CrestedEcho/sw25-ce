@@ -1,5 +1,6 @@
 {
   "SW25": {
+    "PowerTable": {"Open": "威力表"},
     "SB": {
       "XpRewardUnset": "未設定",
       "XpReward": "経験点報酬",

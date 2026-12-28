@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { whyOf, withWhy } from "../rules/mod-why.mjs";
 import { defaultCheckFor, checkClassList, classMatches, defaultWeaponClass } from "../rules/class-pick.mjs";
 import { abNum, abilityMod } from "../rules/ability-num.mjs";
@@ -2265,6 +2266,7 @@ export class SW25Item extends Item {
         "systems/sw25-ce/templates/roll/roll-item.hbs",
         {
           description: chatDescription,
+          powerReferenceHTML: itemPowerReferencesHTML(item,{direct:!usepower||item.type==="consumable"||!actor,existingContent:chatDescription}),
           activationLabel: ["combatability", "raceability", "otherfeature"].includes(item.type) ? nativeActivationLabel(item) : "",
           spell: spell,
           enhancearts: enhancearts,
@@ -2292,7 +2294,7 @@ export class SW25Item extends Item {
         },
       };
 
-      ChatMessage.create(chatData);
+      return ChatMessage.create(chatData);
     }
 
     if (
@@ -2662,7 +2664,7 @@ export class SW25Item extends Item {
         speaker: speaker,
         flavor: label,
         rollMode: rollMode,
-        content: item.system.description ?? "",
+        content: (item.system.description ?? "") + itemPowerReferencesHTML(item,{existingContent:item.system.description}),
       });
     }
   }

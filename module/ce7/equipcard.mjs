@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { raceOf, raceLevelOf, raceCardActive, isRaceStartingItem } from "../rules/race.mjs";
 import { toggleBeltSlot, usesOf, consumePlan, hasFormula, slotsArray, isConsumable, isLimited, sanitizeBelt, beltPickList, assignBeltSlot, stackLabel } from "./belt-logic.mjs";
 /**
@@ -237,7 +238,7 @@ export async function useConsumable(actor, it) {
   if (hasFormula(it)) await it.rollExec();
   else {
     const desc = await foundry.applications.ux.TextEditor.implementation.enrichHTML(it.system?.description ?? "", { relativeTo: it });
-    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sw25-sbshow"><header><img src="${esc(img)}" width="32" height="32" style="vertical-align:middle;border:0"> <b>${esc(name)}</b></header>${desc}</div>` });
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="sw25-sbshow"><header><img src="${esc(img)}" width="32" height="32" style="vertical-align:middle;border:0"> <b>${esc(name)}</b></header>${desc}${itemPowerReferencesHTML(it,{existingContent:desc})}</div>` });
   }
   if (!plan.consumes) return;
   if (plan.delete) {

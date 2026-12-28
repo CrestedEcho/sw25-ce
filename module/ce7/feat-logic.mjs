@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 /** Pure combat-feat slot logic (no Foundry globals) — unit-tested. */
 export const FEAT_LEVELS = [1, 3, 5, 7, 9, 11, 13, 15];
 
@@ -65,5 +66,5 @@ export function featCardHtml(item, reqLabel = "Requirements") {
   return `<div class="sw25 item-card sw25-feat-card"><header class="card-header flexrow" style="align-items:center;gap:6px">`
     + `<img src="${escHtml(item?.img)}" width="36" height="36" style="flex:0 0 36px;border:0"/><h3 class="item-name" style="margin:0">${escHtml(item?.name)}</h3></header>`
     + (req ? `<p class="sw25-feat-req"><b>${escHtml(reqLabel)}:</b> ${escHtml(req)}</p>` : "")
-    + (effect ? `<div class="card-content">${effect}</div>` : "") + `</div>`;
+    + (effect ? `<div class="card-content">${effect}</div>` : "") + itemPowerReferencesHTML(item,{existingContent:effect}) + `</div>`;
 }

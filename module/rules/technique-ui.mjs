@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "./item-power-reference.mjs";
 import { arrangeTechniqueRow } from "../sheets/technique-table.mjs";
 /** Foundry glue for the shared Techniques Engine. All actions re-resolve the actor/item,
  * validate ownership and current resources, and work from a persisted per-chat-card state.
@@ -106,7 +107,7 @@ export async function postTechnique(actor,item,{reference=false}={}) {
   const options=reference?null:await activationOptions(item,actor);
   if(!reference&&!options)return null;
   const card={version:2,options,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id,sceneId:canvas.scene?.id??null,targets:[]};
-  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
+  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}${itemPowerReferencesHTML(item,{direct:reference})}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
   if(reference)data.content=data.content.replace("Posted only — no resources spent.","Reference only — no resources spent.");
   // A description preview can be shown privately to the author. Blind resolution itself is blocked; never disclose blind dice.
   const f=rollModeFields(mode==="blindroll"?"gmroll":mode,{selfId:game.user.id,gmIds:Array.from(game.users??[]).filter(u=>u.isGM).map(u=>u.id)});

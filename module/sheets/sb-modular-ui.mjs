@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 /** Foundry adapter for stat-block compendium libraries. Owns only explicit
  * authoring updates: the source item is never updated or transferred.
  */
@@ -225,7 +226,7 @@ export async function modularAction(sheet, action, element) {
     if (gmOnly && !game.user.isGM) return true;
     const desc = await foundry.applications.ux.TextEditor.implementation.enrichHTML(it.system?.description ?? "", { relativeTo: it, secrets: gmOnly && game.user.isGM });
     const row = abilityRows([it])[0];
-    const content = `<div class="sw25-sbskill"><header><img src="${esc(it.img)}" width="32" height="32"> <b>${esc(it.name)}</b> · ${esc(row.kind)} · ${esc(row.timing)}</header><p>${esc(row.caution)}</p>${desc}</div>`;
+    const content = `<div class="sw25-sbskill"><header><img src="${esc(it.img)}" width="32" height="32"> <b>${esc(it.name)}</b> · ${esc(row.kind)} · ${esc(row.timing)}</header><p>${esc(row.caution)}</p>${desc}${itemPowerReferencesHTML(it,{existingContent:desc})}</div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({actor:sheet.actor}), content, ...(gmOnly ? {whisper:ChatMessage.getWhisperRecipients("GM").map(u=>u.id)} : {}) });
     return true;
   }

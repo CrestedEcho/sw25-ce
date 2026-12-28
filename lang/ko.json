@@ -1,5 +1,6 @@
 {
   "SW25": {
+    "PowerTable": {"Open": "위력표"},
     "SB": {
       "XpRewardUnset": "미설정",
       "XpReward": "경험점 보상",

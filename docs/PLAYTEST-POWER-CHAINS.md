@@ -19,3 +19,10 @@ A damage card records its chain in the message and checks the expected next step
 ## Verification and remaining limits
 
 `tests/interactive-power-chain.test.mjs` drives the real attack-card render listeners with mocked Foundry messages/dice: three criticals, explicit next presses, duplicate/stale presses, final total, and one protected local HP apply. Pure tests cover initial/later fumbles, modified Power, first-only Ray, half rounding, declaration gating and Dual Wielding conditions. This is offline test coverage, not a running Foundry multiplayer verification. Special item/consumable/macro and GM-created legacy cards that still call the compatibility eager API are unchanged; spell and technique interactive routes are a separate integration.
+
+### Manual Power Table reference and quick roll
+
+- Open any Power Table link in a chat card or use **Power Table** from the character sheet's native header options (both compact and classic layouts).
+- The chat link keeps the linked row's original item-specific or reference values and highlight. Use the number search for any reference rate from K0 to K100. **Post Table** posts the complete row, and **Roll K…** makes a single real 2d6 roll, highlights the selected column, and posts the raw table value. The lookup stays open.
+- These are deliberately independent of weapon damage and casting workflows. They do not add character modifiers, chain criticals, spend MP or item uses, apply HP, update XP, or change previous chat cards. Use the normal item/attack/cast action for actual mechanics. A double-one reference roll returns zero without awarding fumble XP.
+- Plain table posts include a clickable view link and a raw roll shortcut. Private source chat cards remain private, and standalone lookup uses the current roll mode. A blind roll does not reveal the result in the non-GM's lookup dialog.

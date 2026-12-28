@@ -5,6 +5,7 @@ import {
   prepareActiveEffectCategories,
 } from "../helpers/effects.mjs";
 import { powerRoll } from "../helpers/powerroll.mjs";
+import { openPowerTableDialog } from "../rules/power-table-ui.mjs";
 import { mpCost, hpCost } from "../helpers/mpcost.mjs";
 import { lootRoll, lootRollBonus, rollPlainLoot } from "../helpers/lootroll.mjs";
 import { growthCheck } from "../helpers/growthcheck.mjs";
@@ -118,6 +119,11 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
   /** ce.7: Equipment Card header toggle */
   _getHeaderButtons() {
     const buttons = super._getHeaderButtons();
+    if (this.actor?.type === "character") buttons.unshift({
+      label: game.i18n.localize("SW25.PowerTable.Open"),
+      class: "sw-power-table", icon: "fas fa-table",
+      onclick: () => openPowerTableDialog({actor:this.actor}),
+    });
     if (this.actor?.type === "character" && !this.actor.system?.toFellow) {
       buttons.unshift({
         label: this.compactLayout ? "Classic layout" : "Compact layout",

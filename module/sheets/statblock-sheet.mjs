@@ -1,3 +1,4 @@
+import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 /**
  * Styled NPC / Monster stat-block sheet (Artist mockups, SHEET_SPEC_NPC_MONSTER.md).
  * Data: system.sb.* (derived view system.sbView); overrides system.sb.overrides.<path>.{value,locked} with quill.
@@ -426,7 +427,7 @@ SW25StatBlockSheet.prototype._sbShowItem = async function (item) {
   if (!item) return; const esc = foundry.utils.escapeHTML;
   const TE = foundry.applications.ux.TextEditor.implementation;
   const desc = await TE.enrichHTML(item.system?.description ?? "", { relativeTo: item });
-  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), content: `<div class="sw25-sbshow"><header><img src="${esc(item.img)}" width="32" height="32" style="vertical-align:middle;border:0"> <b>${esc(item.name)}</b> <small>${esc(item.type)}</small></header>${desc}</div>` });
+  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), content: `<div class="sw25-sbshow"><header><img src="${esc(item.img)}" width="32" height="32" style="vertical-align:middle;border:0"> <b>${esc(item.name)}</b> <small>${esc(item.type)}</small></header>${desc}${itemPowerReferencesHTML(item,{existingContent:desc})}</div>` });
 };
 
 /** Chat buttons on spell cards: apply magic damage to targeted tokens (Defense ignored, "Magic Damage +N" weak point added). */
