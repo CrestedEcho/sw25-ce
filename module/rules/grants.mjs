@@ -6,6 +6,7 @@
  * Granted items carry flags.sw25-ce.autoFrom {class, ref, uuid}. Legacy {uuid} entries keep working.
  */
 import { planGrants, grantList, choicePick, choiceProgress, KIND_TYPES } from "./engine.mjs";
+import { labelDeityChoices } from "./god-resolver.mjs";
 
 const SYS = "sw25-ce";
 const isUuid = (ref) => /^(Compendium|Item|Actor)\./.test(ref) || (ref.includes(".") && !ref.includes(" "));
@@ -39,13 +40,8 @@ export async function promptChoice(cls, g, { exclude = [], progress = null } = {
   // already picked at another level of the same choice: hidden (convenience, never a hard rule)
   const ex = new Set(exclude.map(String));
   if (opts.some((o) => !ex.has(o.id))) opts = opts.filter((o) => !ex.has(o.id));
-  // gods: show names from the sw25-gods journal pack (flags.sw25-ce.slug)
-  if (g.choose === "god") {
-    const pack = game.packs.get(`${SYS}.sw25-gods`);
-    const idx = pack ? await pack.getIndex({ fields: [`flags.${SYS}.slug`, `flags.${SYS}.rank`] }) : [];
-    const byId = new Map(idx.map((e) => [foundry.utils.getProperty(e, `flags.${SYS}.slug`), e]));
-    opts = opts.map((o) => { const e = byId.get(o.id); return e ? { ...o, label: `${e.name} (${foundry.utils.getProperty(e, `flags.${SYS}.rank`) ?? "?"})` } : o; });
-  }
+  // Label existing priest options only; never auto-enroll a deity from a journal.
+  if (g.choose === "god") opts = await labelDeityChoices(opts);
   const field = opts.length
     ? `<select name="pick">${opts.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}${minLv[o.id] ? ` (Lv ${esc(minLv[o.id])}+)` : ""}</option>`).join("")}</select>`
     : `<input type="text" name="pick" placeholder="${esc(g.choose)}">`;

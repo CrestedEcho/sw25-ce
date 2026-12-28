@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## CE Testing 14 (testing channel only)
+
+- Resolve canonical deity rank and labels from the matching optional CE Gods compendium, without silently importing regional or legacy reference gods into Priest choices.
+- Outside-influence spellcasting supports explicit rank selection or a manual homebrew MP surcharge (including zero); unresolved ranks never silently waive the cost.
+
 ## CE Testing 13 (testing channel only)
 
 - Skills & Checks now have distinct pictograms and concise source-cited expandable references. NPCs and monsters have an optional homebrew checks tab with manual category bonuses, per-check toggles, individual adjustments, custom checks, and fixed or dice results.

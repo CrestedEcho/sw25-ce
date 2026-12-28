@@ -19,6 +19,20 @@ export function influenceSurcharge(rule, rank) {
   const n = Number(rule.map?.[String(rank ?? "").toLowerCase()]);
   return Number.isFinite(n) ? n : 0;
 }
+/** Unverified gods require an explicit rank or non-negative integer
+ * surcharge. A typed 0 is intentional; empty/invalid input is not zero.
+ * Manual numeric values override the optional rank for unverified gods only.
+ */
+export function resolveInfluenceSurcharge(rule,{outside=false,rank=null,manual=null}={}) {
+  const resolvedRank=rule?.rank||rank||null;
+  if(!rule||!outside)return {mp:0,valid:true,rank:resolvedRank,manual:false};
+  if(!rule.rank&&manual!=null&&String(manual).trim()!==""){
+    const n=Number(manual);
+    return {mp:Number.isSafeInteger(n)&&n>=0?n:0,valid:Number.isSafeInteger(n)&&n>=0,rank:null,manual:true};
+  }
+  const valid=GOD_RANKS.includes(resolvedRank);
+  return {mp:valid?influenceSurcharge(rule,resolvedRank):0,valid,rank:resolvedRank,manual:false};
+}
 export function spellCostTotal({ base = 0, targets = 1, surcharge = 0 } = {}) {
   const b = Math.max(0, Number(base) || 0);
   const t = Math.max(1, Math.floor(Number(targets) || 1));

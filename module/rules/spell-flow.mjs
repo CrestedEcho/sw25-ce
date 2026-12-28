@@ -6,6 +6,7 @@ import { spellMpValue } from "./spell-mp.mjs";
 import { usesSbPool, sbPoolInfo, sbMagicPower, sbSpellItem, sbCastExtraHTML, spellHasPower } from "./sb-spell.mjs";
 import { spellMeta, defaultCost, applySbCost } from "./sb-cast.mjs";
 import { castIsWhisper } from "./sb-play.mjs";
+import { resolveInfluenceSurcharge } from "./spell-cast.mjs";
 import { castOptionsFor } from "./spell-ui.mjs";
 import { hasPowerObject } from "./spell-power.mjs";
 import { rollMessageData, currentRollMode, rollModeFields } from "./dice-fx.mjs";
@@ -45,7 +46,7 @@ export async function openCastWindow(actor, item, sb = null) {
   let base = Math.max(0, Number(spellMpValue(item.system ?? {})) || 0);
   if (sb?.meta?.cost?.base != null && !(base > 0)) base = Number(sb.meta.cost.base) || 0;
   const opt = await castOptionsFor(actor, item);
-  const sur = opt.surcharges?.[0] ? { label: opt.surcharges[0].source ?? "", mp: opt.surcharges[0].mp } : null;
+  const sur = opt.surcharges?.[0] ? {...opt.surcharges[0],label:opt.surcharges[0].source??""} : null;
   const stones = sb ? [] : usableStones(actor.items);
   const limit = sb ? 1 : makoLimit(actor.system?._rules?.active);
   const poolOf = (f) => (sb ? sb.pool.choices[Number(f?.elements?.part?.value ?? sb.pool.index)] ?? sb.pool : null);
@@ -57,8 +58,10 @@ export async function openCastWindow(actor, item, sb = null) {
   const read = (f) => {
     const E = f.elements; const ids = [...f.querySelectorAll('input[name="stone"]:checked')].map((x) => x.value);
     const rank = E.rank?.value ?? null; const b = sb && rank ? defaultCost(sb.meta, rank) : base;
+    const influence=resolveInfluenceSurcharge(sur,{outside:!!E.out?.checked,rank:E.influenceRank?.value,manual:E.influenceManual?.value});
+    const missingInfluenceRank=!influence.valid;
     return { base: b, targets: opt.targets ? Number(E.targets?.value) || 1 : 1, meta: Number(E.meta?.value) || 1,
-      surcharge: sur && E.out?.checked ? sur.mp : 0, adjust: Number(E.adjust?.value) || 0, spendMP: !!E.spendMP?.checked, stoneIds: ids,
+      surcharge: influence.mp, influenceRank:influence.rank, manualInfluence:influence.manual, missingInfluenceRank, adjust: Number(E.adjust?.value) || 0, spendMP: !!E.spendMP?.checked, stoneIds: ids,
       activation: selectedSpellActivation(info.activation, E.activation?.value).id,
       part: E.part ? Number(E.part.value) : (sb?.pool.index ?? null), hp: E.hp ? Math.max(0, Number(E.hp.value) || 0) : 0, rank };
   };
@@ -76,7 +79,7 @@ export async function openCastWindow(actor, item, sb = null) {
         const pl = poolOf(f); const pe = f.querySelector(".sw25-cw-pool"); if (pl && pe) pe.textContent = `${pl.mp} / ${pl.mpMax}`;
         f.querySelector(".sw25-cw-plan").textContent = mpLine(p);
         const w = f.querySelector(".sw25-cw-warn"); const s = shortLine(p);
-        w.hidden = !s; w.textContent = s ? `⚠ ${s} You can still cast (GM's call).` : "";
+        w.hidden = !s&&!r.missingInfluenceRank; w.textContent = r.missingInfluenceRank ? "Choose a deity rank or enter a non-negative whole MP surcharge before casting outside its influence." : s ? `⚠ ${s} You can still cast (GM's call).` : "";
       };
       f.querySelectorAll(".sw25-cw-step").forEach((b) => b.addEventListener("click", (ev) => {
         ev.preventDefault(); const i = f.querySelector(`input[name="${b.dataset.step}"]`);
@@ -85,7 +88,7 @@ export async function openCastWindow(actor, item, sb = null) {
       f.addEventListener("change", upd); f.addEventListener("input", upd); upd();
     },
     buttons: [
-      { action: "cast", label: "Post Cast", icon: "fa-solid fa-wand-sparkles", default: true, callback: (_e, b) => read(b.form ?? b.closest("form")) },
+      { action: "cast", label: "Post Cast", icon: "fa-solid fa-wand-sparkles", default: true, callback: (_e, b) => {const r=read(b.form??b.closest("form"));if(r.missingInfluenceRank){ui.notifications.warn("Choose a deity rank or enter a non-negative whole MP surcharge before casting outside its influence.");return null;}return r;} },
       { action: "cancel", label: "Cancel", icon: "fa-solid fa-xmark", callback: () => null },
     ],
     rejectClose: false,
@@ -181,7 +184,7 @@ export async function castSpellFlow(actor,item,opts={}){
     if(sb){const raw=actor._source.system?.sb??{},parts=Array.isArray(raw.parts)?raw.parts:Object.values(raw.parts??{});livePool=sbPoolInfo(parts,actor.system.sbView?.parts??[],r.part);}
     const cost=finalCost(r), p=payPlan({cost,mp:livePool?livePool.mp:actor.system.mp?.value,mpMax:livePool?null:actor.system.mp?.max,spendMP:r.spendMP,stones:r.stoneIds.map(id=>liveStones.find(s=>s.id===id)),limit:sb?1:makoLimit(actor.system?._rules?.active)});
     if(p.short)ui.notifications.warn(`${actor.name}: ${shortLine(p)}`);
-    const notes=[];if(r.targets>1)notes.push(`${r.targets} targets`);if(r.meta>1)notes.push(`metamagic ×${r.meta}`);if(r.surcharge)notes.push(`+${r.surcharge} outside influence`);if(r.adjust)notes.push(`${r.adjust>0?"+":""}${r.adjust} by hand`);if(r.rank)notes.push(`deity rank ${r.rank}`);if(r.hp)notes.push(`+ HP ${r.hp}`);if(livePool&&sb.pool.choices.length>1)notes.push(`paid by ${livePool.name}`);
+    const notes=[];if(r.targets>1)notes.push(`${r.targets} targets`);if(r.meta>1)notes.push(`metamagic ×${r.meta}`);if(r.surcharge||r.manualInfluence)notes.push(`+${r.surcharge} outside influence${r.manualInfluence?" (manual override)":""}`);if(r.adjust)notes.push(`${r.adjust>0?"+":""}${r.adjust} by hand`);if(r.rank)notes.push(`deity rank ${r.rank}`);if(r.hp)notes.push(`+ HP ${r.hp}`);if(livePool&&sb.pool.choices.length>1)notes.push(`paid by ${livePool.name}`);
     const mode=selectedSpellActivation(info.activation,r.activation),cast=mode.check?null:(await resolveSpellCheck(mode,0,()=>{throw Error("No roll expected");})).cast;
     info.description=await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description??"",{relativeTo:original instanceof foundry.abstract.Document?original:actor});
     const cb=Number(item.system?.checkbase)||0;

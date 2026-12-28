@@ -12,6 +12,7 @@ import { resistLabel } from "./resist-label.mjs";
 import { powerButtonHTML } from "./power-table-ui.mjs";
 import { itemTiming } from "../sheets/sheet-feedback.mjs";
 import { spellActivation, deferredBulletEffect } from "./spell-activation.mjs";
+import { GOD_RANKS, influenceSurcharge } from "./spell-cast.mjs";
 import { spellLevelOf } from "./spell-school.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -179,7 +180,10 @@ export function castWindowHTML(ctx) {
   }
   if (targets) h += step("targets", "Number of targets", `${targets.source ?? "Metamagic: Targets"}: ×${base} MP per target`, Math.max(1, nTargets), 1, "Cast on more than one target. Each target costs the full MP again.");
   h += step("meta", "Metamagic (cost ×)", "Distance, time, etc.: each step multiplies the cost", 1, 1, "Metamagic makes the spell bigger. Set how many times the MP cost is paid (1 = normal).");
-  if (sur) h += `<label class="sw25-cw-row" data-tooltip="Divine magic outside your god's area costs extra."><div><b>Outside the god's influence</b><div class="sw25-cw-hint">${esc(sur.label)}: +${sur.mp} MP</div></div><input type="checkbox" name="out"></label>`;
+  if (sur) {
+    h += `<label class="sw25-cw-row" data-tooltip="Divine magic outside your god's area costs extra."><div><b>Outside the god's influence</b><div class="sw25-cw-hint">${esc(sur.label)}: ${sur.rank?`+${sur.mp} MP`:"Choose a rank or enter a custom surcharge if outside influence."}</div></div><input type="checkbox" name="out"></label>`;
+    if(!sur.rank)h+=`<label class="sw25-cw-row"><div><b>Deity rank (manual)</b><div class="sw25-cw-hint">No verified rank available from the deity journal.</div></div><select name="influenceRank"><option value="">Select rank…</option>${GOD_RANKS.map(r=>`<option value="${esc(r)}">${esc(r)} (+${influenceSurcharge(sur,r)} MP)</option>`).join("")}</select></label><label class="sw25-cw-row"><div><b>Custom influence surcharge</b><div class="sw25-cw-hint">Optional MP override instead of rank, including 0. Leave blank to use selected rank.</div></div><input type="number" name="influenceManual" min="0" step="1" placeholder="MP" class="sw25-cw-num"></label>`;
+  }
   h += extraHTML;
   h += step("adjust", "Adjust cost by hand", "For GM rulings, discounts or extra costs", 0, -999, "Add or remove MP from the final cost.");
   h += `<div class="sw25-cw-total"><span>Final cost: <b class="sw25-cw-cost">${base}</b> MP</span><span>${esc(poolLabel)}: <b class="sw25-cw-pool">${mp} / ${mpMax}</b></span></div>`;
