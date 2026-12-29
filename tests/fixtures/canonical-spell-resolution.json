@@ -1,0 +1,981 @@
+{
+  "Steal Mind": {
+    "_id": "AiK3zbquGuydWP6V",
+    "name": "Steal Mind",
+    "type": "spell",
+    "system": {
+      "type": "sorcerer",
+      "description": "<p>Steals MP from target</p><p>Deals Power 10 + Magic Power damage to the target's MP; the caster regains that much MP, capped at 1/10 of the target's max MP (rounded up). A successful resistance check negates the effect.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 10,
+        "table": [
+          1,
+          1,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          6,
+          7
+        ]
+      },
+      "usepower": false,
+      "powerCrit": 10,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 character",
+      "range": "",
+      "rangeshape": "1 (10m) / Target",
+      "time": "Instant",
+      "resist": "Negates",
+      "level": 7,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 2,
+      "mpcostText": "2",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "steal-mind",
+        "data": {
+          "name": "Steal Mind",
+          "source": "MA (PDF p81) per book text; wiki list MA pp. 79-85; text via Wiki: Steal Mind",
+          "summary": "Steals MP from target",
+          "description": "Deals Power 10 + Magic Power damage to the target's MP; the caster regains that much MP, capped at 1/10 of the target's max MP (rounded up). A successful resistance check negates the effect.",
+          "school": "truespeech",
+          "level": 7,
+          "target": "1 character",
+          "rangeArea": "1 (10m) / Target",
+          "duration": "Instant",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 10,
+            "table": [
+              1,
+              1,
+              2,
+              3,
+              3,
+              4,
+              5,
+              5,
+              6,
+              7
+            ]
+          },
+          "resistance": "Negates",
+          "mpCost": 2
+        }
+      }
+    }
+  },
+  "Fire Weapon": {
+    "_id": "tkBzVHRVdMk8AX8L",
+    "name": "Fire Weapon",
+    "type": "spell",
+    "system": {
+      "type": "conjurer",
+      "description": "<p>Covers weapon in flame, damage +2</p><p>The target's weapon becomes a Fire-type magic weapon dealing +2 physical damage. Lasts 3 minutes (18 rounds). The target may choose not to resist.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 character",
+      "range": "",
+      "rangeshape": "2 (30m) / Target",
+      "time": "3 minutes (18 rounds)",
+      "resist": "Optional",
+      "level": 3,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 4,
+      "mpcostText": "4",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "fire-weapon",
+        "data": {
+          "name": "Fire Weapon",
+          "source": "MA (PDF p89) per book text; wiki list MA pp. 88-94; text via Wiki: Fire Weapon",
+          "summary": "Covers weapon in flame, damage +2",
+          "description": "The target's weapon becomes a Fire-type magic weapon dealing +2 physical damage. Lasts 3 minutes (18 rounds). The target may choose not to resist.",
+          "school": "spiritualism",
+          "level": 3,
+          "target": "1 character",
+          "rangeArea": "2 (30m) / Target",
+          "duration": "3 minutes (18 rounds)",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Optional",
+          "mpCost": 4
+        }
+      }
+    }
+  },
+  "Natural Power": {
+    "_id": "ho4MNLk0X9LdED1w",
+    "name": "Natural Power",
+    "type": "spell",
+    "system": {
+      "type": "druid",
+      "description": "<p>Gain temporary MP</p><p>Draws Power 10 (no crit) worth of temporary MP from nature, usable only for Nature Magic alongside own MP or mako stones. Lasts Special. The target may choose not to resist.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 10,
+        "table": [
+          1,
+          1,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          6,
+          7
+        ]
+      },
+      "usepower": false,
+      "powerCrit": "None",
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "Caster",
+      "range": "",
+      "rangeshape": "Caster",
+      "time": "Special",
+      "resist": "Optional",
+      "level": 2,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 0,
+      "mpcostText": "0",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "natural-power",
+        "data": {
+          "name": "Natural Power",
+          "source": "ML (PDF p20) per book text; wiki list ML pp. 20-27; text via Wiki: Natural Power",
+          "summary": "Gain temporary MP",
+          "description": "Draws Power 10 (no crit) worth of temporary MP from nature, usable only for Nature Magic alongside own MP or mako stones. Lasts Special. The target may choose not to resist.",
+          "school": "nature",
+          "level": 2,
+          "target": "Caster",
+          "rangeArea": "Caster",
+          "duration": "Special",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 10,
+            "table": [
+              1,
+              1,
+              2,
+              3,
+              3,
+              4,
+              5,
+              5,
+              6,
+              7
+            ]
+          },
+          "resistance": "Optional",
+          "mpCost": 0
+        }
+      }
+    }
+  },
+  "Field Protection": {
+    "_id": "7iHFB6I94zumVT4g",
+    "name": "Field Protection",
+    "type": "spell",
+    "system": {
+      "type": "priest",
+      "description": "<p>Reduces the target's received damage by -1</p><p>Creates a circle of protection. Targets take -1 physical and magical damage. Does not affect Poison-, Disease-, or Curse-types.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 area (3m radius)/5",
+      "range": "",
+      "rangeshape": "Caster",
+      "time": "Instant/3 minutes (18 rounds)",
+      "resist": "Can't",
+      "level": 1,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 2,
+      "mpcostText": "2",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "field-protection",
+        "data": {
+          "name": "Field Protection",
+          "source": "Wiki: Field Protection",
+          "summary": "Reduces the target's received damage by -1",
+          "description": "Creates a circle of protection. Targets take -1 physical and magical damage. Does not affect Poison-, Disease-, or Curse-types.",
+          "school": "divine",
+          "level": 1,
+          "target": "1 area (3m radius)/5",
+          "rangeArea": "Caster",
+          "duration": "Instant/3 minutes (18 rounds)",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Can't",
+          "mpCost": 2
+        }
+      }
+    }
+  },
+  "Targeting Sight": {
+    "_id": "5J5rTsFUaGsRMRUX",
+    "name": "Targeting Sight",
+    "type": "spell",
+    "system": {
+      "type": "magitech",
+      "description": "<p>Accuracy +1</p><p>The magisphere becomes a scope for +1 Accuracy. Lasts 10 seconds (1 round). The target may choose not to resist.</p>",
+      "status": {
+        "id": "",
+        "label": "Targeting Sight",
+        "rounds": 1,
+        "review": false,
+        "note": "Verified: MA p.127. Caster only.",
+        "description": "Caster only.",
+        "buff": true,
+        "changes": [
+          {
+            "key": "accuracy",
+            "value": 1
+          }
+        ]
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "Caster",
+      "range": "",
+      "rangeshape": "Caster",
+      "time": "10 seconds (1 round)",
+      "resist": "Optional",
+      "level": 1,
+      "castingTime": "1 Minor Action",
+      "preparationTime": "None",
+      "mpcost": 2,
+      "mpcostText": "2",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "targeting-sight",
+        "data": {
+          "name": "Targeting Sight",
+          "source": "MA p127 (located in book text; wiki list MA pp. 127-134); text via Wiki: Targeting Sight",
+          "summary": "Accuracy +1",
+          "description": "The magisphere becomes a scope for +1 Accuracy. Lasts 10 seconds (1 round). The target may choose not to resist.",
+          "school": "magitech",
+          "level": 1,
+          "target": "Caster",
+          "rangeArea": "Caster",
+          "duration": "10 seconds (1 round)",
+          "castingTime": "1 Minor Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Optional",
+          "mpCost": 2
+        }
+      }
+    }
+  },
+  "Change Position": {
+    "_id": "uv44WkSEiLKBYr5e",
+    "name": "Change Position",
+    "type": "spell",
+    "system": {
+      "type": "conjurer",
+      "description": "<p>Instantly swaps positions with the doll</p><p>The caster swaps places with a doll or puppet in range, ignoring walls, provided there is room. It lets them leave a skirmish automatically. Once per round.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 20,
+        "table": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      "usepower": false,
+      "powerCrit": 10,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 doll",
+      "range": "",
+      "rangeshape": "2 (30m) / Target",
+      "time": "Instant",
+      "resist": "N/A",
+      "level": 12,
+      "castingTime": "1 Minor Action",
+      "preparationTime": "None",
+      "mpcost": 12,
+      "mpcostText": "12",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "change-position",
+        "data": {
+          "name": "Change Position",
+          "source": "MA p93 (located in book text; wiki list MA pp. 88-94); text via Wiki: Change Position",
+          "summary": "Instantly swaps positions with the doll",
+          "description": "The caster swaps places with a doll or puppet in range, ignoring walls, provided there is room. It lets them leave a skirmish automatically. Once per round.",
+          "school": "spiritualism",
+          "level": 12,
+          "target": "1 doll",
+          "rangeArea": "2 (30m) / Target",
+          "duration": "Instant",
+          "castingTime": "1 Minor Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 20,
+            "table": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          "resistance": "N/A",
+          "mpCost": 12
+        }
+      }
+    }
+  },
+  "Mana Sink": {
+    "_id": "MXHHtI3XtLdWcOFZ",
+    "name": "Mana Sink",
+    "type": "spell",
+    "system": {
+      "type": "priest",
+      "description": "<p>Deals Power 0 MP damage</p><p>Deals Power 0 + Magic Power damage to the target's MP.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 Character",
+      "range": "",
+      "rangeshape": "1 (10m) / Target",
+      "time": "Instant",
+      "resist": "Negates",
+      "level": 2,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 5,
+      "mpcostText": "5",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "divine-laris/mana-sink",
+        "data": {
+          "name": "Mana Sink",
+          "source": "Magus Arts p121 (consolidated Specialized Divine Magic); level from book spell icon; originally CR I p236-240 / CR II; text via Wiki: Mana Sink",
+          "summary": "Deals Power 0 MP damage",
+          "description": "Deals Power 0 + Magic Power damage to the target's MP.",
+          "school": "divine",
+          "level": 2,
+          "target": "1 Character",
+          "rangeArea": "1 (10m) / Target",
+          "duration": "Instant",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": 0,
+          "resistance": "Negates",
+          "mpCost": 5
+        }
+      }
+    }
+  },
+  "Cold Rain": {
+    "_id": "Gwb6n48JpCC6vkz7",
+    "name": "Cold Rain",
+    "type": "spell",
+    "system": {
+      "type": "priest",
+      "description": "<p>Deals Power 10 damage, Evasion -1</p><p>The skies dump a torrent of cold rain within the spell's range, dealing Power 10 + Magic Power magic damage. If the target fails its Willpower check against this spell, it suffers a -1 penalty to Evasion checks for 10 seconds (1 round).</p>",
+      "status": {
+        "id": "",
+        "label": "Cold Rain",
+        "rounds": 1,
+        "review": false,
+        "note": "Verified: MA p.118. Only on failed resistance.",
+        "description": "Only on failed resistance.",
+        "buff": false,
+        "changes": [
+          {
+            "key": "evasion",
+            "value": -1
+          }
+        ]
+      },
+      "power": 10,
+      "usepower": false,
+      "powerCrit": "⑩",
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 area (3m Radius)/5",
+      "range": "",
+      "rangeshape": "1 (10m) / Target",
+      "time": "Instant/10 seconds (1 round)",
+      "resist": "Half",
+      "level": 4,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 7,
+      "mpcostText": "7",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "divine-furusil/cold-rain",
+        "data": {
+          "name": "Cold Rain",
+          "source": "Magus Arts p118 (consolidated Specialized Divine Magic); level from book spell icon; originally CR I p236-240 / CR II; text via Wiki: Cold Rain",
+          "summary": "Deals Power 10 damage, Evasion -1",
+          "description": "The skies dump a torrent of cold rain within the spell's range, dealing Power 10 + Magic Power magic damage. If the target fails its Willpower check against this spell, it suffers a -1 penalty to Evasion checks for 10 seconds (1 round).",
+          "school": "divine",
+          "level": 4,
+          "target": "1 area (3m Radius)/5",
+          "rangeArea": "1 (10m) / Target",
+          "duration": "Instant/10 seconds (1 round)",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": 10,
+          "resistance": "Half",
+          "mpCost": 7
+        }
+      }
+    }
+  },
+  "Spirit Knife": {
+    "_id": "7oaVCqEma7xHibrG",
+    "name": "Spirit Knife",
+    "type": "spell",
+    "system": {
+      "type": "abyssal",
+      "description": "<p>Power 0 Damage</p><p>Deals Power 0 + Magic Power Psychic magic damage. A successful resistance check halves the damage.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 0,
+        "table": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4
+        ]
+      },
+      "usepower": false,
+      "powerCrit": 10,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 Character",
+      "range": "",
+      "rangeshape": "1 (10m) / Shot",
+      "time": "Instant",
+      "resist": "Half",
+      "level": 1,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 3,
+      "mpcostText": "3",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "spirit-knife",
+        "data": {
+          "name": "Spirit Knife",
+          "source": "AB (PDF p20) per book text; wiki list AB pp. 20-27; text via Wiki: Spirit Knife",
+          "summary": "Power 0 Damage",
+          "description": "Deals Power 0 + Magic Power Psychic magic damage. A successful resistance check halves the damage.",
+          "school": "abyssal",
+          "level": 1,
+          "target": "1 Character",
+          "rangeArea": "1 (10m) / Shot",
+          "duration": "Instant",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 0,
+            "table": [
+              0,
+              0,
+              0,
+              1,
+              2,
+              2,
+              3,
+              3,
+              4,
+              4
+            ]
+          },
+          "resistance": "Half",
+          "mpCost": 3
+        }
+      }
+    }
+  },
+  "Cannon Bullet": {
+    "_id": "N2bKM47m8l2DZDCp",
+    "name": "Cannon Bullet",
+    "type": "spell",
+    "system": {
+      "type": "magitech",
+      "description": "<p>Produces a shell with a Power 40 for 2H Gun only</p><p>Creates an explosive shell that, fired from a two-handed gun, hits a 4m-radius area (up to 10 targets) at range 20m for Power 40 + Magic Power magic damage. The caster may exclude themselves, or others with Magic Control. Lasts 10 seconds (1 round).</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 40,
+        "table": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          10,
+          11,
+          11,
+          12,
+          13
+        ]
+      },
+      "usepower": false,
+      "powerCrit": "±0",
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 bullet",
+      "range": "",
+      "rangeshape": "Caster",
+      "time": "10 seconds (1 round)",
+      "resist": "N/A",
+      "level": 12,
+      "castingTime": "1 Minor Action",
+      "preparationTime": "None",
+      "mpcost": 6,
+      "mpcostText": "6",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "cannon-bullet",
+        "data": {
+          "name": "Cannon Bullet",
+          "source": "MA p133 (located in book text; wiki list MA pp. 127-134); text via Wiki: Cannon Bullet",
+          "summary": "Produces a shell with a Power 40 for 2H Gun only",
+          "description": "Creates an explosive shell that, fired from a two-handed gun, hits a 4m-radius area (up to 10 targets) at range 20m for Power 40 + Magic Power magic damage. The caster may exclude themselves, or others with Magic Control. Lasts 10 seconds (1 round).",
+          "school": "magitech",
+          "level": 12,
+          "target": "1 bullet",
+          "rangeArea": "Caster",
+          "duration": "10 seconds (1 round)",
+          "castingTime": "1 Minor Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 40,
+            "table": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              10,
+              11,
+              11,
+              12,
+              13
+            ]
+          },
+          "resistance": "N/A",
+          "mpCost": 6
+        }
+      }
+    }
+  },
+  "Cure Wounds": {
+    "_id": "XHqP10o1ltdUpJji",
+    "name": "Cure Wounds",
+    "type": "spell",
+    "system": {
+      "type": "priest",
+      "description": "<p>Heal target's wounds with Power 10</p><p>Heals Power 10 + Magic Power damage. Does not affect Constructs or Magitech. If the target is Undead, deals Power 10 + Magic Power damage instead.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": {
+        "rate": 10,
+        "table": [
+          1,
+          1,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          6,
+          7
+        ]
+      },
+      "usepower": false,
+      "powerCrit": null,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 character",
+      "range": "",
+      "rangeshape": "1 (10m) / Target",
+      "time": "Instant",
+      "resist": "Negates",
+      "level": 2,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 3,
+      "mpcostText": "3",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "cure-wounds",
+        "data": {
+          "name": "Cure Wounds",
+          "source": "Wiki: Cure Wounds",
+          "summary": "Heal target's wounds with Power 10",
+          "description": "Heals Power 10 + Magic Power damage. Does not affect Constructs or Magitech. If the target is Undead, deals Power 10 + Magic Power damage instead.",
+          "school": "divine",
+          "level": 2,
+          "target": "1 character",
+          "rangeArea": "1 (10m) / Target",
+          "duration": "Instant",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": {
+            "rate": 10,
+            "table": [
+              1,
+              1,
+              2,
+              3,
+              3,
+              4,
+              5,
+              5,
+              6,
+              7
+            ]
+          },
+          "resistance": "Negates",
+          "mpCost": 3
+        }
+      }
+    }
+  },
+  "Blood Mist": {
+    "_id": "kKzsm3ILNhaakS82",
+    "name": "Blood Mist",
+    "type": "spell",
+    "system": {
+      "type": "daemon",
+      "description": "<p>Accuracy and Evasion Checks -2</p><p>The caster wounds themselves to spray poisonous blood; characters in the area take -2 to Accuracy and Evasion. Metamagic multiplication also multiplies the HP cost. Lasts 10 seconds (1 round). If the target resists, the effect lasts only 10 seconds (1 round).</p>",
+      "status": {
+        "id": "",
+        "label": "Blood Mist",
+        "rounds": 1,
+        "review": false,
+        "note": "Verified: ML p.41.",
+        "description": "",
+        "buff": false,
+        "changes": [
+          {
+            "key": "accuracy",
+            "value": -2
+          },
+          {
+            "key": "evasion",
+            "value": -2
+          }
+        ]
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 Area (6m Radius) / All",
+      "range": "",
+      "rangeshape": "Caster",
+      "time": "10 seconds (1 round)",
+      "resist": "Temporary",
+      "level": 5,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 5,
+      "mpcostText": "MP5 + HP5",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "blood-mist",
+        "data": {
+          "name": "Blood Mist",
+          "source": "ML (PDF p41) per book text; wiki list ML pp. 40-45; text via Wiki: Blood Mist",
+          "summary": "Accuracy and Evasion Checks -2",
+          "description": "The caster wounds themselves to spray poisonous blood; characters in the area take -2 to Accuracy and Evasion. Metamagic multiplication also multiplies the HP cost. Lasts 10 seconds (1 round). If the target resists, the effect lasts only 10 seconds (1 round).",
+          "school": "summoning",
+          "level": 5,
+          "target": "1 Area (6m Radius) / All",
+          "rangeArea": "Caster",
+          "duration": "10 seconds (1 round)",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Temporary",
+          "mpCost": "MP5 + HP5"
+        }
+      }
+    }
+  },
+  "Bless II": {
+    "_id": "yqMYRrfI6G79VkAr",
+    "name": "Bless II",
+    "type": "spell",
+    "system": {
+      "type": "priest",
+      "description": "<p>Increase all of the target's ability scores by +6</p><p>Raises all of the target's ability scores by +6 (+1 to every modifier and derived stats such as HP and MP). Fixed-value characters gain +1 Accuracy, Evasion, Fortitude, Willpower and +6 HP, Movement, and MP. Lasts 3 minutes (18 rounds). The target may choose not to resist.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 Character",
+      "range": "",
+      "rangeshape": "2 (30m) / Target",
+      "time": "3 minutes (18 rounds)",
+      "resist": "Optional",
+      "level": 11,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 12,
+      "mpcostText": "12",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "bless-ii",
+        "data": {
+          "name": "Bless II",
+          "source": "MA (PDF p107) per book text; wiki list MA pp. 104-109; text via Wiki: Bless II",
+          "summary": "Increase all of the target's ability scores by +6",
+          "description": "Raises all of the target's ability scores by +6 (+1 to every modifier and derived stats such as HP and MP). Fixed-value characters gain +1 Accuracy, Evasion, Fortitude, Willpower and +6 HP, Movement, and MP. Lasts 3 minutes (18 rounds). The target may choose not to resist.",
+          "school": "divine",
+          "level": 11,
+          "target": "1 Character",
+          "rangeArea": "2 (30m) / Target",
+          "duration": "3 minutes (18 rounds)",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Optional",
+          "mpCost": 12
+        }
+      }
+    }
+  },
+  "Basic Healing": {
+    "_id": "Q4NWe8fjDECnq8Rw",
+    "name": "Basic Healing",
+    "type": "spell",
+    "system": {
+      "type": "fairy",
+      "description": "<p>Restore the target's HP by (Magic Power + 4) points</p><p>Light fairy magic that restores HP equal to Magic Power + 4. No effect on Constructs, Magitech, or Undead. The target may choose not to resist.</p>",
+      "status": {
+        "id": "",
+        "label": "",
+        "rounds": 0,
+        "review": false,
+        "note": "",
+        "description": "",
+        "buff": false,
+        "changes": []
+      },
+      "power": 0,
+      "usepower": false,
+      "cvalue": 10,
+      "totalcvalue": null,
+      "target": "1 character",
+      "range": "",
+      "rangeshape": "1 (10m) / Target",
+      "time": "Instant",
+      "resist": "Optional",
+      "level": 3,
+      "castingTime": "1 Major Action",
+      "preparationTime": "None",
+      "mpcost": 5,
+      "mpcostText": "5",
+      "checkbase": 0,
+      "powerbase": 0
+    },
+    "flags": {
+      "sw25-ce": {
+        "slug": "basic-healing",
+        "data": {
+          "name": "Basic Healing",
+          "source": "MA (PDF p147) per book text; wiki list MA pp. 138-151; text via Wiki: Basic Healing",
+          "summary": "Restore the target's HP by (Magic Power + 4) points",
+          "description": "Light fairy magic that restores HP equal to Magic Power + 4. No effect on Constructs, Magitech, or Undead. The target may choose not to resist.",
+          "school": "fairy",
+          "level": 3,
+          "target": "1 character",
+          "rangeArea": "1 (10m) / Target",
+          "duration": "Instant",
+          "castingTime": "1 Major Action",
+          "preparationTime": "None",
+          "power": null,
+          "resistance": "Optional",
+          "mpCost": 5,
+          "element": "light"
+        }
+      }
+    }
+  }
+}

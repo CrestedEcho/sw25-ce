@@ -1,3 +1,4 @@
+import {spellResolution} from "./spell-resolution.mjs";
 /** Read-only Power Table links for posted item cards.
  *
  * A native item starts with power=0 even when it has no Power roll. Never
@@ -45,6 +46,19 @@ export function itemPowerReferences(item={}, {journal=currentJournal()}={}){
     if(result.some(x=>x.power===resolved.power&&x.label===label&&JSON.stringify(x.row)===JSON.stringify(resolved.row)))return;
     result.push({power:resolved.power,row:resolved.row,source:resolved.source,label});
   };
+  const profile=spellResolution(item);
+  if(profile){
+    // Catalog casts use the reviewed rating and current reference table, not
+    // stale imported per-spell rows. No Power buttons on unrelated utility spells.
+    const rate=profile.mode==="power"?profile.rate:profile.mode==="deferred"?profile.referencePower:null;
+    if(validRate(rate)){
+      const pt=profile.mode==="power"&&Array.isArray(s.powertable)?[...s.powertable]:Array(21).fill(null);
+      pt[0]=rate;for(let i=3;i<=12;i++)pt[i]=null;
+      const resolved=powerRollRow(pt,{journal});
+      return [{power:resolved.power,row:resolved.row,source:resolved.source,label:null}];
+    }
+    return [];
+  }
   const tech=isTechnique(item)?descriptionFor(item):null;
   // Prepared numeric fields are authoritative when the usepower checkbox is
   // enabled, as are the weapon's always-present physical rating and structured

@@ -1,3 +1,4 @@
+import {spellResolution} from "./spell-resolution.mjs";
 import { itemPowerReferences, powerReferencesHTML } from "./item-power-reference.mjs";
 import {nativeEffectTiming} from "./effect-clock.mjs";
 import {spellRingFlags} from "./spell-tracking.mjs";
@@ -77,9 +78,10 @@ const RESIST_EN = { "SW25.Item.Decide": "Can't", "SW25.Item.Any": "Optional", "S
 /** Plain-word spell facts used by the list row, description card and cast card. */
 export function spellInfo(item = {}) {
   const sys = item.system ?? {}; const data = item.flags?.["sw25-ce"]?.data ?? {};
+  const resolution=spellResolution(item);
   const mp = spellMpValue(sys);
   const power = typeof sys.power === "object" && sys.power != null ? sys.power : typeof data.power === "object" && data.power != null ? data.power : null;
-  const powerRate = power?.rate ?? power?.value ?? (sys.usepower ? sys.power : null);
+  const powerRate = resolution?resolution.mode==="power"?resolution.rate:resolution.mode==="deferred"?resolution.referencePower??null:null:power?.rate ?? power?.value ?? (sys.usepower ? sys.power : null);
   return {
     id: item.id ?? item._id, name: item.name ?? "", img: item.img ?? "", origin: item.uuid ?? "",
     school: txt(sys.typename) || txt(sys.type), level: txt(spellLevelOf(item, "")),
@@ -90,10 +92,10 @@ export function spellInfo(item = {}) {
     duration: val(sys.time) || val(data.duration) || "—",
     // resistname is localized in prepareData; outside Foundry (tests, raw data) fall back to the English word map.
     resist: val(sys.resistname) || resistLabel(sys.resist, (k) => RESIST_EN[k] ?? k), element: val(sys.propname) || val(sys.element),
-    description: sys.description ?? "", damage: hasPowerObject(sys),
-    heal: isHealSpell({ name: item.name, summary: data.summary ?? sys.summary, description: sys.description }),
-    status: statusOf({...sys,time:val(sys.time)||val(data.duration)}), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
-    activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: deferredBulletEffect(item), powerRate, powerRow:power?.table??null, powerReferences:itemPowerReferences(item),
+    description: sys.description ?? "", summary:data.summary??"", resolution, damage: resolution?resolution.mode==="power":hasPowerObject(sys),
+    heal: resolution?resolution.kind==="heal":isHealSpell({ name: item.name, summary: data.summary ?? sys.summary, description: sys.description }),
+    status: resolution?(resolution.effect?statusOf({status:resolution.effect}):resolution.authoredEffect?statusOf({...sys,time:val(sys.time)||val(data.duration)}):null):statusOf({...sys,time:val(sys.time)||val(data.duration)}), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
+    activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: resolution?resolution.mode==="deferred":deferredBulletEffect(item), powerRate, powerRow:resolution?null:power?.table??null, powerReferences:itemPowerReferences(item),
   };
 }
 /**
@@ -119,7 +121,7 @@ export function subLine(info) {
 
 /** Chat card when the spell NAME is clicked: description only, MP is never touched. */
 export function descCardHTML(info) {
-  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}${powerReferencesHTML(info.powerReferences??[{power:info.powerRate,row:info.powerRow,source:info.powerRow?"item":null}],{existingContent:info.description,description:info.description})}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
+  return `<div class="sw25-spellcard sw25-spelldesc">${headerHTML(info, subLine(info))}${tagsHTML(info)}${powerReferencesHTML(info.powerReferences??[{power:info.powerRate,row:info.powerRow,source:info.powerRow?"item":null}],{existingContent:info.description,description:info.resolution? "":info.description})}<div class="sw25-sc-desc">${info.description || "<i>No description.</i>"}</div></div>`;
 }
 function headerHTML(info, sub) {
   return `<header class="sw25-sc-head">${info.img ? `<img src="${esc(info.img)}" width="36" height="36">` : ""}<div><b class="sw25-sc-name">${esc(info.name)}</b>${sub ? `<div class="sw25-sc-sub">${esc(sub)}</div>` : ""}</div></header>`;
@@ -154,7 +156,7 @@ export function castCardHTML(info, { cast = null, damage = null, mode = null, pa
   const sl = pay && shortLine(pay) ? `<div class="sw25-sc-short">⚠ ${esc(shortLine(pay))}</div>` : "";
   const live = btns.length ? `<div class="sw25-live-targets" data-tooltip="The buttons below affect these tokens: whatever you have selected or targeted when you click."></div>` : "";
   const desc = info.description ? `<details class="sw25-sc-more"><summary>Description</summary><div class="sw25-sc-desc">${info.description}</div></details>` : "";
-  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info, mode)}${pl}${sl}${powerReferencesHTML(info.powerReferences??[],{direct:false,existingContent:rows.join(""),description:info.description})}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
+  const html = `<div class="sw25-spellcard sw25-spellcast">${headerHTML(info, sub)}${tagsHTML(info, mode)}${pl}${sl}${powerReferencesHTML(info.powerReferences??[],{direct:false,existingContent:rows.join(""),description:info.resolution?"":info.description})}${rows.join("")}${live}${btns.length ? `<div class="sw25-sc-btns">${btns.join("")}</div>` : ""}${desc}</div>`;
   return { html, whisperDefault: !damage };
 }
 function rollRow(label, formula, total, note, reference = "") {
@@ -175,6 +177,7 @@ export function castWindowHTML(ctx) {
     + `<button type="button" class="sw25-cw-step" data-step="${name}" data-d="-1" aria-label="Less">−</button><input type="number" name="${name}" value="${value}" min="${min}" class="sw25-cw-num"><button type="button" class="sw25-cw-step" data-step="${name}" data-d="1" aria-label="More">+</button></div>`;
   const noMP = !allowNoMP && Number(mpMax) <= 0;
   let h = `<div class="sw25-castwin"><div class="sw25-cw-title">${info.img ? `<img src="${esc(info.img)}" width="32" height="32">` : ""}<div><b>Cast ${esc(info.name)}</b><div class="sw25-cw-hint">Listed cost ${esc(info.mpText || `${base} MP`)} · ${esc(info.target)} · ${esc(info.range)}</div></div></div>`;
+  if(info.resolution&&isVariableMpText(info.mpText))h+=`<div class="sw25-cw-hint">Check the listed additional costs; adjust MP and pay any required materials or stones separately.</div>`;
   if (info.activation) {
     const modes=info.activation.modes;
     h += `<label class="sw25-cw-row"><div><b>Activation</b><div class="sw25-cw-hint">${info.activation.review ? "Confirm special timing and whether a check is required." : "Choose how this spell is cast."}</div></div><select name="activation">${modes.map(m=>`<option value="${esc(m.id)}">${esc(m.label)} · ${m.check ? "Casting check" : "No casting check"}</option>`).join("")}</select></label>`;

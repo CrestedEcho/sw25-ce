@@ -4,7 +4,7 @@ import { resolveTargetTokens, NO_TOKENS_MSG } from "../helpers/target-chips.mjs"
 import { damageTaken, healedHP } from "./spell-power.mjs";
 import { partIndex, partsFromChoice, isMultiPart, sbParts, defaultPart, partPicksFromRoot } from "./part-pick.mjs";
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
-const titleOf = (kind) => (kind === "heal" ? "Healing applied" : kind === "physical" ? "Physical damage applied" : kind === "fixed" ? "Fixed damage applied" : "Magic damage applied");
+const titleOf = (kind) => (kind === "heal" ? "Healing applied" : kind === "mp-damage" ? "MP damage applied" : kind === "physical" ? "Physical damage applied" : kind === "fixed" ? "Fixed damage applied" : "Magic damage applied");
 
 /** Public chat line has no remaining HP. GM / owner whisper has the exact "−N → HP X" result. */
 export function applyResultLines({ name, partName, amount, heal = false, pool = "hp", after, error = null }) {

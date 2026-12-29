@@ -3956,3 +3956,20 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .sw25-recovery-controls .target-chip{display:inline-flex;align-items:center;max-width:100%;gap:.3rem;}
 .sw25-recovery-controls .target-portrait{width:28px!important;height:28px!important;object-fit:contain;flex:0 0 28px;border:none;}
 .sw25-recovery-controls .target-chip-name{min-width:0;white-space:normal;overflow-wrap:anywhere;}
+
+/* Reviewed spells: keep the actual effect readable in narrow chat and at
+   Foundry's larger font settings. */
+.sw25-spell-resolution-note {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  margin: .35rem 0;
+  line-height: 1.4;
+}
+.sw25-spell-resolution-note p { margin: .25rem 0; }
+.sw25-spell-resolution-note .sw25-sc-desc {
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.sw25-spell-resolution-note small { font-size: .9em; }

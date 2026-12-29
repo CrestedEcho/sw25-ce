@@ -26,8 +26,8 @@ export function actorSpellTarget(info={}){
   return /\b(?:caster|self|characters?|creatures?|persons?|people|allies|enemies|enemy|individuals?)\b/i.test(t);
 }
 export function spellTrackingMarker(info={}){
-  if(info.status||info.embeddedEffects||info.deferredBullet||!actorSpellTarget(info))return null;
-  const duration=spellDuration(info.duration);
+  if(info.status||info.embeddedEffects||info.deferredBullet||info.resolution&&info.resolution.mode!=="track"||!actorSpellTarget(info)&&!info.resolution?.areaTrack)return null;
+  const duration=spellDuration(info.resolution?.trackDuration??info.duration);
   if(!duration)return null;
   return {label:clean(info.name)||"Spell effect",duration:duration.timing,durationText:duration.text,manualDuration:duration.manual};
 }

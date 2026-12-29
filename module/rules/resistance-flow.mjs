@@ -121,7 +121,7 @@ export function renderResistancePanel(box,message,card,{raw,cast,canEdit=false,u
     }
     if(canEdit&&!frozen){
       if(parts.length>1&&unused.some(j=>j!==t.part)&&targets.length<max)row.insertAdjacentHTML("beforeend",'<button type="button" data-sw-res-add-part>Add another part</button>');
-      row.insertAdjacentHTML("beforeend",'<button type="button" data-sw-res-remove>Remove</button>');
+      row.insertAdjacentHTML("beforeend",'<button type="button" data-sw-res-remove>Remove Target</button>');
       row.querySelector("[data-sw-res-add-part]")?.addEventListener("click",()=>updateTargets([...targets,{...t,part:unused.find(j=>j!==t.part)}]));
       row.querySelector("[data-sw-res-remove]")?.addEventListener("click",()=>updateTargets(targets.filter((_,j)=>j!==i)));
     }

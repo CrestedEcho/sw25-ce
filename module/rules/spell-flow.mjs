@@ -1,3 +1,4 @@
+import {spellRecipientKind,spellEffectEligible,spellResolutionNote} from "./spell-resolution.mjs";
 /* sw25-ce: PC spell casting flow (Foundry side). Pure parts: spell-pay.mjs, spell-card.mjs.
  * Name click -> description card (never touches MP). Cast -> cast window (metamagic, cost, pay with MP / Mako Stone)
  * -> pay once and post a persisted cast card. Explicit check, resistance, power, and application steps.
@@ -56,7 +57,7 @@ export async function openCastWindow(actor, item, sb = null) {
   const poolOf = (f) => (sb ? sb.pool.choices[Number(f?.elements?.part?.value ?? sb.pool.index)] ?? sb.pool : null);
   const mp0 = sb ? sb.pool.mp : Number(actor.system?.mp?.value) || 0; const mpMax0 = sb ? sb.pool.mpMax : Number(actor.system?.mp?.max) || 0;
   const esc = foundry.utils.escapeHTML;
-  const extraHTML = sb ? sbCastExtraHTML({ pool: sb.pool, hp: sb.meta?.cost?.hp ?? 0, ranks: sb.meta?.ranks ?? null }, esc) : "";
+  const extraHTML = sb ? sbCastExtraHTML({ pool: sb.pool, hp: sb.meta?.cost?.hp ?? 0, ranks: sb.meta?.ranks ?? null }, esc) : sbCastExtraHTML({hp:spellMeta(item).cost?.hp??0},esc);
   const content = castWindowHTML({ info, base, mp: mp0, mpMax: mpMax0, targets: opt.targets, sur, stones, limit, nTargets: game.user.targets?.size || 1,
     ...(sb ? { poolLabel: `${sb.pool.name || "Stat block"} MP`, spendLabel: "Spend MP (stat block)", allowNoMP: true, extraHTML } : {}) });
   const read = (f) => {
@@ -104,8 +105,10 @@ export async function openCastWindow(actor, item, sb = null) {
 }
 
 /** Take the payment: actor MP and stone points/stack/deletion (belt slot cleared). */
-async function takePayment(actor, p) {
-  if (p.fromMP > 0) await actor.update({ "system.mp.value": p.mpAfter });
+async function takePayment(actor, p, hp=0) {
+  const patch={};if(p.fromMP>0)patch["system.mp.value"]=p.mpAfter;
+  if(hp>0)patch["system.hp.value"]=Math.max(0,(Number(actor.system?.hp?.value)||0)-hp);
+  if(Object.keys(patch).length)await actor.update(patch);
   for (const s of p.stones) {
     const it = actor.items.get(s.id); if (!it) continue;
     const r = stoneAfterPay(it, s.pay);
@@ -150,7 +153,10 @@ const owns=(m,a)=>!!(a?.isOwner&&(m.isOwner||game.user.isGM));
 const authorId=m=>m.author?.id??(typeof m.author==="string"?m.author:null)??m.user?.id??m._source?.author??m._source?.user;
 const scene=()=>globalThis.canvas?.scene?.id??null;
 const casterOnly=info=>/^(caster|self)$/i.test(String(info.target??"").trim());
-const powerOf=(sys,info)=>!info.deferredBullet&&(hasPowerObject(sys)||spellHasPower(sys)||sys?.usepower===true&&sys?.power!=null);
+const powerOf=(sys,info)=>info.resolution?info.resolution.mode==="power":!info.deferredBullet&&(hasPowerObject(sys)||spellHasPower(sys)||sys?.usepower===true&&sys?.power!=null);
+const hasNumeric=c=>!!c.powerPt||Number.isFinite(c.fixedAmount);
+const recipientKind=(c,a)=>spellRecipientKind(c.info,a);
+const numericLabel=(c,a)=>{const kind=recipientKind(c,a).kind;return kind==="heal"?"Healing":kind==="mp-damage"?"MP damage":"Damage";};
 const whisperOf=m=>Array.from(m.whisper??[]).map(u=>u.id??u);
 async function cardActor(c){try{const a=await fromUuid(c.actorUuid);return a?.documentName==="Actor"?a:a?.actor??null;}catch{return null;}}
 async function cardItem(c,a){try{return a.items.get(c.itemId)??(c.itemUuid?await fromUuid(c.itemUuid):null);}catch{return null;}}
@@ -166,8 +172,8 @@ function spellPt(item,info){
   const pt=Array.isArray(s.powertable)?[...s.powertable]:Array(21).fill(0);pt[0]=rate;
   const hasNumber=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
   const delta=hasNumber(s.totalcvalue)&&hasNumber(s.cvalue)?Number(s.totalcvalue)-Number(s.cvalue):0;
-  pt[1]=info.heal?13:(Number(s.powerCrit)||Number(s.cvalue)||10)+delta;
-  for(let i=0;i<10;i++)pt[3+i]=info.powerRow?.[i]??s.power?.table?.[i]??s["pt"+(i+3)]??null;
+  pt[1]=info.heal?13:(Number(info.resolution?.crit)||Number(s.powerCrit)||Number(s.cvalue)||10)+delta;
+  for(let i=0;i<10;i++)pt[3+i]=info.resolution?null:info.powerRow?.[i]??s.power?.table?.[i]??s["pt"+(i+3)]??null;
   pt[13]=Number(s.powerbase)||0;
   return pt;
 }
@@ -192,6 +198,7 @@ export async function castSpellFlow(actor,item,opts={}){
     if(sb.mpow)item=sbSpellItem(item,sb.mpow);
   }else if(opts.sb?.skill){const mpow=sbMagicPower(opts.sb.skill);if(mpow)item=sbSpellItem(item,mpow);}
   const info=spellInfo(item),hasPower=powerOf(item.system,info),pt=hasPower?spellPt(item,info):null;
+  const fixedAmount=info.resolution?.mode==="fixed"?Math.max(0,Number(info.resolution.fixed)+(info.resolution.addMagic?(Number(item.system?.powerbase)||0):0)):null;
   info.resistanceRaw=item.system?.resist||info.resist;
   info.embeddedEffects=!!itemEffectTemplates(original).length;
   info.tracking=spellTrackingMarker(info);
@@ -216,11 +223,11 @@ export async function castSpellFlow(actor,item,opts={}){
     info.description=await foundry.applications.ux.TextEditor.implementation.enrichHTML(info.description??"",{relativeTo:original instanceof foundry.abstract.Document?original:actor});
     const cb=Number(item.system?.checkbase)||0;
     const specialCasting=spellCastingBonus(original), finalCb=cb+specialCasting.reduce((sum,p)=>sum+p.value,0);
-    const data={version:2,revisable:true,applications:{},actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,itemUuid:original.uuid??null,author:game.user.id,sceneId:scene(),stage:"paying",info:{...info,description:""},mode,cost,short:p.short,statBlock:isSb,publishResult,concealTitle,checkBase:finalCb,checkParts:[...checkPartsFor(actor,item,cb,{statBlock:isSb}),...specialCasting],cast,powerPt:pt,powerParts:pt?checkPartsFor(actor,item,pt[13],{power:true,statBlock:isSb}):[],criticalParts:pt?criticalPartsFor(actor,item,pt[1],info.heal):[],targets:[],casterOnly:casterOnly(info),casterPart:r.part??null,targetMax:spellTargetMode(info.target,info.range)==="single"?Math.max(1,Math.floor(Number(r.targets)||1)):50,damageMode:"individual",powerByTarget:{},chain:null};
+    const data={version:2,revisable:true,applications:{},actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,itemUuid:original.uuid??null,author:game.user.id,sceneId:scene(),stage:"paying",info:{...info,description:""},mode,cost,short:p.short,statBlock:isSb,publishResult,concealTitle,checkBase:finalCb,checkParts:[...checkPartsFor(actor,item,cb,{statBlock:isSb}),...specialCasting],cast,powerPt:pt,fixedAmount,powerParts:pt?checkPartsFor(actor,item,pt[13],{power:true,statBlock:isSb}):[],criticalParts:pt?criticalPartsFor(actor,item,pt[1],info.heal):[],targets:[],casterOnly:casterOnly(info),casterPart:r.part??null,targetMax:spellTargetMode(info.target,info.range)==="single"?Math.max(1,Math.floor(Number(r.targets)||1)):50,damageMode:"individual",powerByTarget:{},chain:null};
     const costNote=`${cost} MP${notes.length?` (${notes.join(", ")})`:""}`;
     message=await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:shell(info,{mode,pay:p,actorName:actor.name,costNote}),whisper:audience,flags:{[SYS]:{spellWorkflow:data}}});
     if(!message)throw Error("Chat card not created");
-    if(sb)await takeSbPayment(actor,p,r);else await takePayment(actor,p);
+    if(sb)await takeSbPayment(actor,p,r);else await takePayment(actor,p,r.hp||0);
     await setCard(message,{...data,stage:cast?"resolved":"posted"});
     // No-check spells still get a fresh actionable result, without evaluating dice.
     if(cast)await postCastingAction(message,actor,getCard(message));
@@ -238,7 +245,14 @@ async function postCastingAction(message,actor,c,roll=null){
   if(c.actionMessageId)return;
   const label=`${c.info.name} · ${c.cast.automatic?"Cast automatically":`Casting ${c.cast.total}${c.cast.fumble?" · Fumble (+50 XP)":""}`}`;
   try{
-    const action=await postSpellRoll(message,actor,roll,label,c.cast.automatic?"<small>No casting check required.</small>":breakdownHTML(c.cast),{action:true});
+    const note=spellResolutionNote(c.info);
+    let guidance="";
+    if(note&&!c.cast.fumble){
+      const source=await cardItem(c,actor),summary=c.info.summary??"";
+      const description=source?.system?.description?await foundry.applications.ux.TextEditor.implementation.enrichHTML(source.system.description,{relativeTo:source}):"";
+      guidance=`<div class="sw25-spell-resolution-note"><small>${safe(note)}</small>${summary?`<p>${safe(summary)}</p>`:""}${description?`<details class="sw25-sc-more"><summary>Full effect</summary><div class="sw25-sc-desc">${description}</div></details>`:""}</div>`;
+    }
+    const action=await postSpellRoll(message,actor,roll,label,(c.cast.automatic?"<small>No casting check required.</small>":breakdownHTML(c.cast))+guidance,{action:true});
     if(action)await setCard(message,{...getCard(message),actionMessageId:action.id});
   }catch(e){console.warn("sw25 | casting result card could not be posted; original card remains actionable",e);}
 }
@@ -261,7 +275,7 @@ async function publicSpellResult(message,actor,c,text){
 async function syncPublicResistance(message,c,actor,targets){
   const mode=resistanceMode(c.info.resistanceRaw??c.info.resist);
   if(!c.publishResult||!actor.isOwner||!mode.required&&!mode.optional&&!c.info.status&&!c.info.embeddedEffects&&!c.info.tracking)return null;
-  const publicCard={sceneId:c.sceneId,targets,lockedOutcomes:c.lockedOutcomes??{},cast:publicSpellCheck(c.cast),raw:c.info.resistanceRaw??c.info.resist,revisable:!!c.revisable,sourceId:message.id,decisionLockedKeys:c.decisionLockedKeys??[],applications:publicApplications(c.applications??{}),effectOnly:!c.powerPt&&hasEffect(c),manualEffect:manualEffect(c)};
+  const publicCard={sceneId:c.sceneId,targets,lockedOutcomes:c.lockedOutcomes??{},cast:publicSpellCheck(c.cast),raw:c.info.resistanceRaw??c.info.resist,revisable:!!c.revisable,sourceId:message.id,decisionLockedKeys:c.decisionLockedKeys??[],applications:publicApplications(c.applications??{}),effectOnly:!hasNumeric(c)&&hasEffect(c),manualEffect:manualEffect(c),tracking:!!c.info.tracking};
   const content=`<div class="sw25-spellcard"><b>${safe(publicSpellName(c))} · Resistance</b><p>${publicCard.cast?.automatic?"No casting check":`Casting result: ${safe(publicCard.cast?.total)}`}</p><div class="sw25-public-resistance"></div></div>`;
   const old=c.resistancePromptId&&game.messages.get(c.resistancePromptId);
   if(old){await old.update({content,[`flags.${SYS}.publicResistance`]:publicCard});return old.id;}
@@ -272,6 +286,10 @@ export async function setSpellTargets(message,targets){
   const c=getCard(message),actor=c&&await cardActor(c);
   if(!c||!owns(message,actor)||c.stage!=="resolved"||castLocks.has(message.id)||powerStarted(c)||Object.keys(c.applications??{}).length||c.targets?.some(t=>linkedResistance(message,c,t)))return;
   if(!Array.isArray(targets)||targets.length>(c.targetMax??50)||targets.some(t=>!tokenForTarget({...c,sceneId:scene()},t)))return;
+  for(const t of targets){const a=tokenForTarget({...c,sceneId:scene()},t)?.actor,elig=recipientKind(c,a);
+    if(hasNumeric(c)&&!elig.eligible)return ui.notifications.warn(`${t.name}: ${elig.reason}`);
+    if(!hasNumeric(c)&&c.info.status&&!spellEffectEligible(c.info,a))return ui.notifications.warn(`${t.name}: use the spell's listed stat-block adjustments manually.`);
+  }
   castLocks.add(message.id);
   try{
     const next={...c,sceneId:scene(),targets};
@@ -328,24 +346,25 @@ export async function rollSpellPower(message,expectedStep=null,targetKey=null){
     await setCard(message,{...next,lockedOutcomes,stage:"resolved"});
     const half=shared?targets.every(t=>t.outcome==="half"):t.outcome==="half";
     const shownTotal=half?spellHalfAmount(c,result):result.powerResult;
-    await postSpellRoll(message,a,roll,`${c.info.name} · ${shared?"Shared (GM option)":t.name}: ${c.info.heal?"Healing":"Damage"} roll ${chain.rolls.length}${chain.pending?" · CRITICAL!":""}`,`<div>Table value: ${safe(result.powerRolls?.at(-1)?.value)} · ${half?"Resisted, half":"Running total"}: ${safe(shownTotal)}</div>`);
+    await postSpellRoll(message,a,roll,`${c.info.name} · ${shared?"Shared (GM option)":t.name}: ${shared&&c.info.resolution?.targetPolicy==="cure"?"Power":numericLabel(c,t.actor)} roll ${chain.rolls.length}${chain.pending?" · CRITICAL!":""}`,`<div>Table value: ${safe(result.powerRolls?.at(-1)?.value)} · ${half?"Resisted, half":"Running total"}: ${safe(shownTotal)}</div>`);
     if(!chain.pending){
       const eligible=shared?targets:[t];
       for(const target of eligible){const resisted=target.outcome==="half",amount=resisted?spellHalfAmount(c,result):result.powerResult;
-        await publicSpellResult(message,a,c,`${target.name}: ${c.info.heal?"Healing":"Damage"} ${amount}${resisted?" (resisted, half)":""}`);}
+        await publicSpellResult(message,a,c,`${target.name}: ${numericLabel(c,target.actor)} ${amount}${resisted?" (resisted, half)":""}`);}
     }
   }catch(e){await setCard(message,{...c,stage:"error",error:"Power roll interrupted; review the cast."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
 }
-const relevant=c=>!!(c.powerPt||hasEffect(c));
+const relevant=c=>hasNumeric(c)||hasEffect(c);
 function spellTargets(message,c,a,{only=null,includeSkipped=false}={}){
-  if(c.casterOnly)return only&&only!=="caster"?[]:[{actor:a,part:sbParts(a).length>1?c.casterPart??0:null,outcome:"full",name:a.name,key:"caster"}];
+  if(c.casterOnly)return only&&only!=="caster"||hasNumeric(c)&&!recipientKind(c,a).eligible?[]:[{actor:a,part:sbParts(a).length>1?c.casterPart??0:null,outcome:"full",name:a.name,key:"caster"}];
   if(scene()!==c.sceneId||!Array.isArray(c.targets)||c.targets.length>Math.min(50,c.targetMax??50))return null;
   const out=[],seen=new Set();
   for(const t of c.targets??[]){
     if(only&&targetKey(t)!==only)continue;
     const token=tokenForTarget(c,t), outcome=outcomeForTarget(message,c,t,c.info.resistanceRaw??c.info.resist,c.cast);
     if(!token||!outcome||outcome==="manual")return null;
+    if(hasNumeric(c)&&!recipientKind(c,token.actor).eligible)continue;
     const parts=sbParts(token.actor);if(parts.length>1&&(!Number.isInteger(t.part)||!parts[t.part]))return null;
     const key=(token.actor.uuid??token.actor.id)+":"+(t.part??"actor");
     if(seen.has(key))continue;seen.add(key);
@@ -353,7 +372,7 @@ function spellTargets(message,c,a,{only=null,includeSkipped=false}={}){
   }
   return out;
 }
-const manualEffect=c=>!c.powerPt&&!c.info.deferredBullet&&!c.info.status&&!c.info.embeddedEffects&&!c.info.tracking&&(resistanceMode(c.info.resistanceRaw??c.info.resist).optional||resistanceMode(c.info.resistanceRaw??c.info.resist).required);
+const manualEffect=c=>!c.info.resolution&&!hasNumeric(c)&&!c.info.deferredBullet&&!c.info.status&&!c.info.embeddedEffects&&!c.info.tracking&&(resistanceMode(c.info.resistanceRaw??c.info.resist).optional||resistanceMode(c.info.resistanceRaw??c.info.resist).required);
 const hasEffect=c=>!!(c.info.status||c.info.embeddedEffects||c.info.tracking||manualEffect(c));
 const priorApplication=(c,k)=>c.applications?.[k]??{};
 const revisionClock=()=>({time:game.time?.worldTime??null,combat:game.combat?.started?game.combat.id:null,round:game.combat?.started?game.combat.round:null,turn:game.combat?.started?game.combat.turn:null});
@@ -367,7 +386,7 @@ const appendAudit=(entry,action,outcome,userId=game.user.id)=>[...(entry.audit??
 const canRevisit=c=>c.revisable&&c.stage==="applied";
 const appDone=(c,t)=>{
   const a=priorApplication(c,t.key);
-  return a.powerFumble||t.outcome==="skip"||t.outcome==="half"&&!c.powerPt||(c.powerPt?a.damageDone:false)&&(!hasEffect(c)||t.outcome==="half"||a.effectApplied||a.removed)||!c.powerPt&&(a.effectApplied||a.removed);
+  return a.powerFumble||t.outcome==="skip"||t.outcome==="half"&&!hasNumeric(c)||(hasNumeric(c)?a.damageDone:false)&&(!hasEffect(c)||!spellEffectEligible(c.info,t.actor)||t.outcome==="half"||a.effectApplied||a.removed)||!hasNumeric(c)&&(a.effectApplied||a.removed);
 };
 function targetActorFor(c,a,key){
   if(key==="caster"&&c.casterOnly)return a;
@@ -375,7 +394,7 @@ function targetActorFor(c,a,key){
   return t&&tokenForTarget(c,t)?.actor;
 }
 function authorizeSpellAction(message,c,a,{remote,userId,key,remove=false}){
-  const target=key&&targetActorFor(c,a,key),effectOnly=!c.powerPt&&!!target;
+  const target=key&&targetActorFor(c,a,key),effectOnly=!hasNumeric(c)&&!!target;
   if(remote){
     const requester=game.users.get(userId),author=game.users.get(c.author);
     if(!game.user.isGM||!requester||!author||authorId(message)!==c.author||!author.isGM&&!a.testUserPermission(author,"OWNER"))return false;
@@ -398,15 +417,15 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
   let targets=spellTargets(message,c,a,{only:key,includeSkipped:true});
   if(!readyForPower(c,targets))return ui.notifications.warn("Set eligible targets and resolve required resistance first.");
   if(!targets?.length)return;
-  targets=targets.filter(t=>t.outcome!=="skip"&&(t.outcome!=="half"||c.powerPt));
+  targets=targets.filter(t=>t.outcome!=="skip"&&(t.outcome!=="half"||hasNumeric(c)));
   if(!powerCompleted(c,targets))return ui.notifications.warn("Complete the Power roll for each affected target first.");
-  targets=targets.filter(t=>{const x=priorApplication(c,t.key);return !x.powerFumble&&((c.powerPt&&!x.damageDone)||(hasEffect(c)&&t.outcome!=="half"&&!x.effectApplied&&canRestoreEffect(x)));});
+  targets=targets.filter(t=>{const x=priorApplication(c,t.key);return !x.powerFumble&&((hasNumeric(c)&&!x.damageDone)||(hasEffect(c)&&spellEffectEligible(c.info,t.actor)&&t.outcome!=="half"&&!x.effectApplied&&canRestoreEffect(x)));});
   if(!remote&&(!owns(message,a)||targets.some(t=>!t.actor.isOwner)))return requestSpellAction(message,c,{targetKey:key});
   if(targets.some(t=>!t.actor.isOwner))return ui.notifications.warn("Target unavailable to the GM.");
   const item=await cardItem(c,a);
   if(!item||item.type!=="spell")return ui.notifications.warn("Original spell missing; apply its effects manually.");
   const verifiedInfo=spellInfo(item);
-  if(remote&&(JSON.stringify(verifiedInfo.status)!==JSON.stringify(c.info.status)||c.info.tracking&&JSON.stringify(spellTrackingMarker(verifiedInfo))!==JSON.stringify(c.info.tracking)))return ui.notifications.warn("Spell effect changed; adjudicate manually.");
+  if(remote&&(JSON.stringify(verifiedInfo.status)!==JSON.stringify(c.info.status)||c.info.resolution&&JSON.stringify(verifiedInfo.resolution)!==JSON.stringify(c.info.resolution)||c.info.tracking&&JSON.stringify(spellTrackingMarker(verifiedInfo))!==JSON.stringify(c.info.tracking)))return ui.notifications.warn("Spell effect changed; adjudicate manually.");
   if(!["resolved","applied"].includes(getCard(message)?.stage)||castLocks.has(message.id)||JSON.stringify(getCard(message))!==JSON.stringify(c))return;
   castLocks.add(message.id);
   const apps={...(c.applications??{})},names=[],hits=[],lockedOutcomes={...c.lockedOutcomes,...Object.fromEntries(targets.map(t=>[t.key,t.outcome]))};
@@ -417,12 +436,13 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
       const power=powerFor(c,t).power,prior=apps[t.key]??{};
       let entry={...prior,outcome:t.outcome};
       if(power?.fumble){entry={...entry,damageDone:true,powerFumble:true,audit:appendAudit(entry,"power-fumble",t.outcome,userId??game.user.id)};apps[t.key]=entry;continue;}
-      const amount=power?t.outcome==="half"?spellHalfAmount(c,power):power.powerResult:0;
-      if(power&&!prior.damageDone){
-        if(amount>0){const d=damageForPart(t.actor,amount,c.info.heal?"heal":"magic",part);const result=await applyHitsToActor(t.actor,[{part,amount:d.amount,heal:d.heal}]);hits.push(...result.results);}
+      const amount=power?t.outcome==="half"?spellHalfAmount(c,power):power.powerResult:Number.isFinite(c.fixedAmount)?t.outcome==="half"?Math.ceil(c.fixedAmount/2):c.fixedAmount:0;
+      if((power||Number.isFinite(c.fixedAmount))&&!prior.damageDone){
+        const kind=recipientKind(c,t.actor).kind,pool=kind==="mp-damage"?"mp":"hp";
+        if(amount>0){const d=pool==="mp"?{amount,heal:false}:damageForPart(t.actor,amount,kind,part);const result=await applyHitsToActor(t.actor,[{part,amount:d.amount,heal:d.heal,pool}],{pool});hits.push(...result.results.map(x=>({...x,spellKind:kind,actor:t.actor})));}
         entry={...entry,damageDone:true,audit:appendAudit(entry,"damage/healing applied",t.outcome,userId??game.user.id)};
       }
-      if(t.outcome!=="half"&&hasEffect(c)&&!prior.effectApplied&&canRestoreEffect(prior)){
+      if(t.outcome!=="half"&&hasEffect(c)&&spellEffectEligible(c.info,t.actor)&&!prior.effectApplied&&canRestoreEffect(prior)){
         const workflow={messageId:message.id,targetKey:t.key};
         const ringEnabled=game.modules?.get("status-effects-rings")?.active===true;
         const ringGMOnly=!!c.concealTitle;
@@ -452,7 +472,7 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
     const next={...c,lockedOutcomes,applications:apps,applied:[...new Set([...(c.applied??[]),...names])]};
     const all=spellTargets(message,next,a,{includeSkipped:true});
     await setCard(message,{...next,stage:all!==null&&all.length&&all.every(t=>appDone(next,t))?"applied":"resolved"});
-    if(hits.length&&(!whisperOf(message).length||c.publishResult))await postApplyResults(c.info.heal?"heal":"magic",hits,targets.map(t=>t.actor));
+    if(hits.length&&(!whisperOf(message).length||c.publishResult)){for(const kind of new Set(hits.map(h=>h.spellKind))){const group=hits.filter(h=>h.spellKind===kind);await postApplyResults(kind,group,group.map(h=>h.actor));}}
     if(names.length){await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:a}),content:`<div class="sw25-spelldmg">${safe(c.info.name)} ${manualEffect(c)?"marked applied (manual resolution)":c.info.tracking?"tracked (manual mechanics)":"applied"} to ${safe(names.join(", "))}</div>`,whisper:whisperOf(message)});if(c.publishResult)await publicSpellResult(message,a,c,`Applied to ${names.join(", ")}.`);}
   }catch(e){await setCard(message,{...c,applications:apps,stage:"error",error:"Application interrupted. Check target effects/HP before any manual retry."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
@@ -489,15 +509,14 @@ function actionButton(row,label,enabled,onClick,tip){
   b.addEventListener("click",async()=>{b.disabled=true;try{await onClick();}finally{b.disabled=!enabled;}});row.append(b);
 }
 function spellTargetActions(row,message,c,key,outcome,{can,owner,token}={}){
-  const app=priorApplication(c,key),power=powerFor(c,{key}),effects=hasEffect(c);
+  const app=priorApplication(c,key),power=powerFor(c,{key}),caster=key==="caster",target=token?.actor??(caster?null:undefined),effects=hasEffect(c)&&(!target||spellEffectEligible(c.info,target));
   if(!relevant(c))return;
-  const allowed=can||owner&&!c.powerPt;
-  const ready=(outcome==="full"||outcome==="temporary"||outcome==="half"&&!!c.powerPt)&&(!c.powerPt||power.chain&&!power.chain.pending);
-  const pending=!!(c.powerPt&&!app.damageDone||effects&&outcome!=="half"&&!app.effectApplied&&canRestoreEffect(app));
+  const allowed=can||owner&&!hasNumeric(c);
+  const ready=(!target||recipientKind(c,target).eligible)&&(outcome==="full"||outcome==="temporary"||outcome==="half"&&hasNumeric(c))&&(!c.powerPt||power.chain&&!power.chain.pending);
+  const pending=!!(hasNumeric(c)&&!app.damageDone||effects&&outcome!=="half"&&!app.effectApplied&&canRestoreEffect(app));
   if(app.effectApplied||app.damageDone||app.removed)row.insertAdjacentHTML("beforeend",`<small>${app.effectApplied?(app.manual?"Marked applied (manual)":app.tracking?"Effect tracked (manual rules)":"Effect applied"):app.removed?"Effect removed":""}${app.damageDone?" · Damage/healing resolved":""}</small>`);
-  if(c.info.tracking&&!app.effectApplied)row.insertAdjacentHTML("beforeend","<small>Tracks the duration; apply the spell’s mechanics manually.</small>");
-  if(allowed)actionButton(row,c.powerPt?(c.info.heal?"Apply Healing":"Apply Damage / Effect"):manualEffect(c)?"Mark Effect Applied":"Apply Effect",ready&&pending&&!app.powerFumble,()=>applySpell(message,{targetKey:key}),pending?"Resolve resistance and any required Power rolls first.":app.removed&&!canRestoreEffect(app)?"Game time has advanced or the old effect expired; make a new cast.":"Already applied. Remove a status effect before applying it again.");
-  if(effects&&(can||owner))actionButton(row,"Remove",!!app.effectApplied,()=>removeSpellEffect(message,key),"Remove only this cast’s effect. Never undo HP/MP damage or healing.");
+  if(allowed&&(effects||hasNumeric(c)))actionButton(row,hasNumeric(c)?`Apply ${numericLabel(c,target)}${effects?" / Effect":""}`:c.info.tracking?"Track Duration":manualEffect(c)?"Mark Effect Applied":"Apply Effect",ready&&pending&&!app.powerFumble,()=>applySpell(message,{targetKey:key}),pending?"Resolve resistance and any required Power rolls first.":app.removed&&!canRestoreEffect(app)?"Game time has advanced or the old effect expired; make a new cast.":"Already applied. Remove a status effect before applying it again.");
+  if(effects&&(can||owner))actionButton(row,"Remove Effect",!!app.effectApplied,()=>removeSpellEffect(message,key),"Remove only this cast’s effect. Never undo HP/MP damage or healing.");
 }
 export async function renderWorkflow(message,root,{display=message}={}){
   const c=getCard(message),box=root.querySelector(".sw25-spell-workflow");if(!c||!box||message.isContentVisible===false||display.isContentVisible===false||message.blind)return;
@@ -517,7 +536,8 @@ export async function renderWorkflow(message,root,{display=message}={}){
   if(display===message)box.insertAdjacentHTML("beforeend",`<b>${cast?.automatic?"Cast automatically · No casting check required":`Casting result ${safe(cast?.total)}`}</b>${cast&&!cast.automatic?breakdownHTML(cast):""}`);
   if(c.stage==="failed"||cast?.fumble){box.insertAdjacentHTML("beforeend","<p>Automatic failure · +50 XP. Costs spent; no effect.</p>");return;}
   if(c.stage==="applied"&&!c.revisable){box.insertAdjacentHTML("beforeend",`<small>Applied · ${safe(c.applied?.join(", ")||"No targets (all resisted)")}. No repeat application.</small>`);return;}
-  if(c.info.deferredBullet){box.insertAdjacentHTML("beforeend","<p>Bullet prepared. Resolve the gun attack before damage.</p>");return;}
+  if(c.info.deferredBullet){if(!c.info.resolution||display===message)box.insertAdjacentHTML("beforeend","<small>Prepared ammunition: resolve the gun attack first.</small>");return;}
+  if(Number.isFinite(c.fixedAmount))box.insertAdjacentHTML("beforeend",`<b>${numericLabel(c,actor)}: ${safe(c.fixedAmount)} HP</b>`);
   const targetUI=relevant(c)||resistanceMode(c.info.resistanceRaw??c.info.resist).required||resistanceMode(c.info.resistanceRaw??c.info.resist).optional;
   if(!c.casterOnly&&targetUI){
     const section=document.createElement("section");box.append(section);
@@ -526,10 +546,10 @@ export async function renderWorkflow(message,root,{display=message}={}){
       await setSpellTargets(message,targets);
     }});
   }else if(c.casterOnly){
-    const row=document.createElement("section");row.className="sw-tech-target";row.innerHTML="<b>Target: caster</b>";spellTargetActions(row,message,c,"caster","full",{can,owner:actor.isOwner});box.append(row);
+    const row=document.createElement("section");row.className="sw-tech-target";row.innerHTML="<b>Target: caster</b>";spellTargetActions(row,message,c,"caster","full",{can,owner:actor.isOwner,token:{actor}});box.append(row);
   }
   if(c.powerPt){
-    box.insertAdjacentHTML("beforeend",`<b>${c.info.heal?"Healing":"Damage"}</b>`);
+    box.insertAdjacentHTML("beforeend",`<b>${c.info.resolution?.targetPolicy==="cure"?"Power":numericLabel(c,actor)}</b>`);
     const targets=sharedPower(c)||c.casterOnly?spellTargets(message,c,actor):(c.targets??[]).flatMap(t=>spellTargets(message,c,actor,{only:targetKey(t)})??[]);
     if(!readyForPower(c,targets)){box.insertAdjacentHTML("beforeend","<small>Lock eligible targets and complete their resistance decisions before rolling Power.</small>");return;}
     if(!targets.length)box.insertAdjacentHTML("beforeend","<small>Set eligible targets and resolve resistance before rolling Power (negated targets need no roll).</small>");
@@ -545,7 +565,7 @@ export async function renderWorkflow(message,root,{display=message}={}){
         const line=document.createElement("section"),p=powerFor(c,t),half=shared?targets.every(t=>t.outcome==="half"):t.outcome==="half";
         line.className="sw25-spell-power-target";
         line.innerHTML=`<strong>${safe(shared?"Shared roll":t.name)}${half?(c.halfCritical?" · resisted (half, Critical Cast II)":" · resisted (half, no criticals)"):""}</strong>`;
-        if(!p.chain){if(can)line.insertAdjacentHTML("beforeend",`<button type="button" data-sw-spell-power>Roll ${c.info.heal?"Healing":"Damage"}</button>`);}
+        if(!p.chain){if(can)line.insertAdjacentHTML("beforeend",`<button type="button" data-sw-spell-power>Roll ${shared&&c.info.resolution?.targetPolicy==="cure"?"Power":numericLabel(c,t.actor)}</button>`);}
         else{
           line.insertAdjacentHTML("beforeend",powerChainHTML(p.chain,{button:can}));
           if(p.power?.fumble)line.insertAdjacentHTML("beforeend","<p>Power roll fumble · +50 XP. No effect for this roll.</p>");
@@ -562,7 +582,7 @@ export async function renderWorkflow(message,root,{display=message}={}){
     const picks=spellTargets(message,c,actor),ready=picks!==null&&(c.casterOnly||c.targets?.length);
     box.insertAdjacentHTML("beforeend",can&&ready?'<button type="button" data-sw-spell-apply>Apply Results</button>':"<small>Complete required target decisions before applying.</small>");
     box.querySelector("[data-sw-spell-apply]")?.addEventListener("click",()=>applySpell(message));
-  }else if(!relevant(c))box.insertAdjacentHTML("beforeend","<small>No automated effect configured. Resolve the listed effect manually.</small>");
+  }else if(!relevant(c)&&(!c.info.resolution||display===message))box.insertAdjacentHTML("beforeend","<small>Resolve manually.</small>");
 }
 /** Apply Effect: add the status (ActiveEffect with statuses[id]) to the live targets; GM handles tokens you don't own. */
 export async function applyStatusToTargets(st) {
@@ -627,8 +647,8 @@ export function registerSpellCards() {
       if(!token?.actor?.isOwner||!prompt.sourceId)return;
       const key=targetKey(t),app=prompt.applications?.[key]??{};
       if(app.effectApplied||app.removed)row.insertAdjacentHTML("beforeend",`<small>${app.effectApplied?"Effect applied":"Effect removed"}</small>`);
-      if(prompt.effectOnly)actionButton(row,prompt.manualEffect?"Mark Effect Applied":"Apply Effect",["full","temporary"].includes(outcome)&&!app.effectApplied&&app.canRestore!==false,()=>requestSpellAction({id:prompt.sourceId},prompt,{targetKey:key}),"The GM verifies and applies the effect to your selected token.");
-      if(prompt.effectOnly||app.effectApplied)actionButton(row,"Remove",!!app.effectApplied,()=>requestSpellAction({id:prompt.sourceId},prompt,{targetKey:key,operation:"remove"}),"Remove only this cast’s effect.");
+      if(prompt.effectOnly)actionButton(row,prompt.tracking?"Track Duration":prompt.manualEffect?"Mark Effect Applied":"Apply Effect",["full","temporary"].includes(outcome)&&!app.effectApplied&&app.canRestore!==false,()=>requestSpellAction({id:prompt.sourceId},prompt,{targetKey:key}),"The GM verifies and applies the effect to your selected token.");
+      if(prompt.effectOnly||app.effectApplied)actionButton(row,"Remove Effect",!!app.effectApplied,()=>requestSpellAction({id:prompt.sourceId},prompt,{targetKey:key,operation:"remove"}),"Remove only this cast’s effect.");
     }});
     el.querySelectorAll?.("[data-sw25-status]").forEach((b) => b.addEventListener("click", (ev) => {
       ev.preventDefault();
