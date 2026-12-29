@@ -2,7 +2,8 @@ import { handleBackgroundDrop } from "../rules/background.mjs";
 
 import { fairyContractModel, fairyEligibility, fairyTamerLevel } from "../rules/fairy-contract.mjs";
 import { bindFairyContractUI } from "./fairy-contract-ui.mjs";
-import { handleCompanionDrop } from "./companion-ui.mjs";
+import { handleCompanionDrop, renderCompanionSection } from "./companion-ui.mjs";
+import { decorateMagicClassHeaders } from "./magic-class-headers.mjs";
 import { dispatchItemEffects, applyItemEffectCopies, itemEffectTemplates, currentEffectClock, sourceForItem } from "../rules/item-effect-transfer.mjs";
 import { nonCombatFeats } from "../rules/noncombat.mjs";
 import {
@@ -213,6 +214,12 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       // Keep every scroll region where it was (field edits re-render the whole sheet).
       const scrollSnap = captureScroll(this.element?.[0]);
       const r = await super._render(force, renderOptions);
+      // Mount on the actual replaced sheet, not only a generic render hook.
+      const root = this.element?.[0];
+      if (this.actor.type === "character" && root) {
+        decorateMagicClassHeaders(this.actor, root);
+        renderCompanionSection(this, root);
+      }
       this._sw25RestoreScroll(scrollSnap);
       globalThis.sw25ApplyTheme?.(this.element?.[0] ?? this.element);
       this._sw25BindDrop(this.element?.[0]);

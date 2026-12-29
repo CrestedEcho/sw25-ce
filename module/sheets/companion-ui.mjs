@@ -235,14 +235,17 @@ export function renderCompanionSection(sheet,html,env=defaults()){
   if(actor?.type!=="character"||actor.system?.toFellow||!root?.querySelector)return;
   const host=root.querySelector(".sw-companion-host")??root.querySelector(".sw-compact-techniques")??root.querySelector('.tab[data-tab="classes"]');
   if(!host)return;
+  // Never mount in a collapsible spell list or moving technique row.
   host.querySelector(".sw-companions")?.remove();
   const edit=manageAllowed(sheet,env),groups=companionGroups(actor.items,companionLinks(actor),{editing:edit});
   if(!groups.length)return;
   const doc=root.ownerDocument,section=element(doc,"section","panel sw-companions");
-  section.append(element(doc,"h3","ribbon","Companions & summons"));
+  const heading=element(doc,"h3","sw-companion-heading","Companions & summons");
+  section.append(heading);
   section.append(element(doc,"p","hint","Links to player-owned world NPCs and monsters. Use the normal class rules, costs and GM approval; Summon only places a token."));
   for(const gr of groups){
     const g=element(doc,"section","sw-companion-group");
+    g.dataset.swCompanionGroup=gr.id;
     g.append(element(doc,"h4",null,gr.title+" · "+gr.purpose));
     if(gr.id!=="other"&&!gr.learned)g.append(element(doc,"small","hint","Class not learned now; existing links preserved."));
     for(const link of gr.links)g.append(card(doc,sheet,link,env,edit));
@@ -279,4 +282,16 @@ export function renderCompanionSection(sheet,html,env=defaults()){
   }
   const toggle=host.querySelector(":scope > .showtoggle");
   if(toggle)toggle.before(section);else host.append(section);
+  // A stable shortcut by each relevant class keeps the links findable even
+  // if the sheet restores a scroll position below the top panel.
+  for(const anchor of root.querySelectorAll("[data-sw-companion-jump-group]")){
+    const group=anchor.dataset.swCompanionJumpGroup;
+    anchor.querySelector(".sw-companion-jump")?.remove();
+    if(!groups.some(g=>g.id===group))continue;
+    const jump=action(doc,"Companions",async()=>{
+      const target=section.querySelector('[data-sw-companion-group="'+group+'"]');
+      if(target)target.scrollIntoView?.({block:"nearest",behavior:"instant"});
+    },{title:"Jump to this class's linked companions and summons"});
+    jump.classList.add("sw-companion-jump");anchor.append(jump);
+  }
 }

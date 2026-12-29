@@ -167,3 +167,51 @@ test("actual character templates have an unconditional Magic tab companion host 
     }
   }
 });
+
+test("native magic sheet render keeps companions in both modes and gives Summoning the owned class artwork", {skip:!JSDOM}, async()=>{
+  const {decorateMagicClassHeaders}=await import("../module/sheets/magic-class-headers.mjs");
+  const f=fixture();await f.link();
+  f.char.items[0].img="modules/sw25-compendium/assets/classes/daemonologist.webp";
+  f.char.items[0].system.skilllevel=10;
+  // A new DOM on every mode change, as ActorSheet._render really does.
+  const H=req("handlebars").create();
+  H.registerHelper("localize",x=>x);H.registerHelper("sw25MagicPower",()=>16);
+  H.registerHelper("selectOptions",()=>new H.SafeString("<option>Daemonologist</option>"));
+  H.registerHelper("sw25SchoolBlank",()=>"-");
+  H.registerPartial("systems/sw25-ce/templates/actor/parts/actor-spells-daemon.hbs","<ol class='spell-table'><li>Spell</li></ol>");
+  const {readFileSync}=await import("node:fs");
+  for(const file of ["actor-character-compact.hbs","actor-character-sheet.hbs"]){
+    const source=readFileSync(new URL("../templates/actor/"+file,import.meta.url),"utf8");
+    const original=source.match(/\{\{#if dmshow\}\}[^]*?\{\{\/if\}\}/)[0];
+    const markup=H.compile('<div class="tab magic active" data-tab="magic"><div class="sw-companion-host"></div>'+original+'</div>');
+    for(const isEdit of [false,true,false,true]){
+      f.char.system.isEdit=isEdit;
+      const dom=new JSDOM(markup({dmshow:true,system:{isEdit,attributes:{dmcast:16}}})),root=dom.window.document.body;
+      const label=root.querySelector(".spelllist-label");
+      let called=0;label.addEventListener("click",()=>called++);
+      decorateMagicClassHeaders(f.char,root);
+      renderCompanionSection(f.sheet,root,f.env);
+      decorateMagicClassHeaders(f.char,root);
+      renderCompanionSection(f.sheet,root,f.env);
+      assert.equal(root.querySelectorAll(".sw-companions").length,1);
+      assert.equal(root.querySelectorAll(".sw-companion-jump").length,1);
+      assert.equal(root.querySelector(".sw-magic-class-crest img").getAttribute("src"),f.char.items[0].img);
+      assert.equal(root.querySelector(".sw-magic-class-level").textContent,"Lv. 10");
+      assert.ok(root.querySelector(".spell-table"));assert.match(root.querySelector(".sw-companion-host").textContent,/Imp/);
+      assert.match(root.querySelector(".sw-companion-host").textContent,/Summon/);
+      assert.equal(!!root.querySelector(".sw-companion-picker"),isEdit);
+      assert.equal(!!root.querySelector('[data-sw-companion-drop="daemonologist"]'),isEdit);
+      assert.equal(root.querySelector(".spelllist-label"),label);label.click();assert.equal(called,1);
+      let jumped=0;root.querySelector('[data-sw-companion-group="daemonologist"]').scrollIntoView=()=>jumped++;
+      root.querySelector(".sw-companion-jump").click();assert.equal(jumped,1);
+      assert.equal(root.querySelector('[data-sw-stat="magic.power.dm"]').dataset.roll,"2d6+16");
+    }
+  }
+});
+
+test("companion panel mounts on final native actor-sheet redraw before scroll is restored",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const src=readFileSync(new URL("../module/sheets/actor-sheet.mjs",import.meta.url),"utf8");
+  const render=src.slice(src.indexOf("async _render(force, options)"),src.indexOf("_sw25RestoreScroll(snap)"));
+  assert.match(render,/await super\._render\(force, renderOptions\)[\s\S]*?decorateMagicClassHeaders\(this\.actor, root\)[\s\S]*?renderCompanionSection\(this, root\)[\s\S]*?this\._sw25RestoreScroll\(scrollSnap\)/);
+});

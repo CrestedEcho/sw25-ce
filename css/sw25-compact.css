@@ -450,3 +450,39 @@
 .sw25v2.sw25v2-pc .sw-fairy-spells .sw-fairy-spell-header{background:#682e34!important;color:#fff4dc!important;font-size:14px}
 .sw25v2.sw25v2-pc .sw-fairy-spells .sw-fairy-spell-header *{color:#fff4dc!important}
 .sw25 .items-list .sw-fairy-spell-li{height:auto;display:block;padding:0}
+
+/* Illustrated class headers: same dark crest as technique banners; the generic
+ * parchment ribbon rule must not paint the title behind the white lettering. */
+.sw25v2.sw25v2-pc .school-head.sw-magic-class-head .spelllist-label.sw-magic-class-crest {
+  background:transparent!important;color:#fff6e9!important;
+  display:flex;flex:1 1 12rem;min-width:0;gap:.5rem;padding:0;
+  align-items:center;text-align:left;white-space:normal;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-head .sw-magic-class-text {
+  min-width:0;overflow-wrap:anywhere;word-break:normal;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-crest img {
+  width:39px;height:39px;object-fit:cover;background:#2b2020;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-head .sw-magic-class-level,
+.sw25v2.sw25v2-pc .sw-magic-class-head .sw-fairy-level {
+  margin:0;padding:2px 5px;flex:none;color:#fff6e9;background:#0003;
+  border:1px solid #bea878;border-radius:3px;font-size:.85em;white-space:nowrap;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-head :is(.mod,select) {flex:0 1 auto;min-width:0;max-width:100%;width:auto;}
+.sw25v2.sw25v2-pc .sw-magic-class-head .mod input {width:3.5em;min-width:0;max-width:100%;}
+.sw25v2.sw25v2-pc .sw-magic-class-head .spacer {flex:1 1 0;}
+.sw25v2.sw25v2-pc .sw-companion-host {display:block!important;min-width:0;flex:none;}
+.sw25v2.sw25v2-pc .sw-companion-heading {
+  display:block;color:var(--ui-heading);font:700 1rem Georgia,serif;margin:0 0 5px;
+}
+.sw25v2.sw25v2-pc .sw-companion-jump {color:var(--ui-heading,#612820)!important;background:var(--cp-cell,#f8eedc);flex:0 0 auto;}
+.sw25v2.sw25v2-pc .sw-tech-crest:has(.sw-companion-jump) {flex-wrap:wrap;}
+@container (max-width:460px) {
+ .sw25v2.sw25v2-pc .sw-magic-class-head .sw-magic-class-crest {flex-basis:100%;}
+ .sw25v2.sw25v2-pc .sw-magic-class-head .spacer {display:none;}
+}
+.sw25v2.sw25v2-pc .sw-magic-class-head .chip {
+  flex:0 1 auto;min-width:0;max-width:100%;
+  height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.3;
+}

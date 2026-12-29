@@ -1,5 +1,5 @@
 import { itemPowerReferencesHTML } from "./item-power-reference.mjs";
-import { renderCompanionSection, registerCompanionRequests } from "../sheets/companion-ui.mjs";
+import { registerCompanionRequests } from "../sheets/companion-ui.mjs";
 import { arrangeTechniqueRow } from "../sheets/technique-table.mjs";
 /** Foundry glue for the shared Techniques Engine. All actions re-resolve the actor/item,
  * validate ownership and current resources, and work from a persisted per-chat-card state.
@@ -603,6 +603,7 @@ function attachBanner(actor,type,ol) {
   const art=Array.from(actor.items??[]).find(i=>i.type==="skill"&&i.name.toLowerCase()===cl.name.toLowerCase())?.img;
   const b=document.createElement("div");b.className="sw-tech-banner";
   b.innerHTML=`<div class="sw-tech-crest">${art?`<img src="${safe(art)}" alt="">`:`<i class="${cl.icon}"></i>`}<div><strong>${safe(cl.name)}</strong><small>${safe(cl.caption)}</small></div>${lvl?`<span>Lv. ${lvl}</span>`:""}</div><div class="sw-tech-resources">${sectionResources(actor,type)}</div>`;
+  if(type==="ridingtrick")b.querySelector(".sw-tech-crest").dataset.swCompanionJumpGroup="rider";
   ol.prepend(b);
   b.addEventListener("click",ev=>{
     const el=ev.target.closest("button");if(!el)return;
@@ -623,7 +624,6 @@ export function hookSheet(app,html) {
   const actor=app.actor,root=html?.[0]??html;
   if(actor?.type!=="character"||!root?.querySelectorAll)return;
   const classes=root.querySelector(".sw-compact-techniques")??root.querySelector(".tab.classes")??root.querySelector('[data-tab="classes"]');
-  renderCompanionSection(app,root);
   if(!classes)return;
   for(const li of classes.querySelectorAll("li.item[data-item-id]")){
     const item=actor.items.get(li.dataset.itemId);
