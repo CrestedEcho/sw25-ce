@@ -1,5 +1,6 @@
 import { itemPowerReferences, powerReferencesHTML } from "./item-power-reference.mjs";
 import {nativeEffectTiming} from "./effect-clock.mjs";
+import {spellRingFlags} from "./spell-tracking.mjs";
 /* sw25-ce: spell list rows, description card, cast window and cast chat card (pure HTML builders, unit-tested).
  * Buttons on the cast card read the tokens selected/targeted at click time (live "Applies to:" line):
  *   data-sw25-magic-dmg / data-sw25-heal (existing handlers), data-sw25-status (Apply Effect, from spell data).
@@ -55,16 +56,17 @@ export function changesText(changes = []) {
   return changes.map((c) => `${STAT_WORDS[c.key] ?? c.key} ${sign(c.value)}`).join(", ");
 }
 /** ActiveEffect create data for a spell effect (pure). img = status icon or fallback. */
-export function effectData(st, { img = null, origin = null, spell = "", combat = null, worldTime = null, part = null } = {}) {
+export function effectData(st, { img = null, origin = null, spell = "", combat = null, worldTime = null, part = null, duration = null, marker = false, ringEnabled = false, ringGMOnly = false, sourceName = "", sourceId = "" } = {}) {
   // Matching SW2.5 condition (by id, then by label e.g. "Petrifaction") -> statuses, so it shows on the token.
-  const cond = conditionFor(st.id) ?? conditionFor(st.label);
-  const statuses = cond ? [cond.id] : (st.id ? [st.id] : []);
+  const cond = marker?null:conditionFor(st.id) ?? conditionFor(st.label);
+  const statuses = marker?[]:cond ? [cond.id] : (st.id ? [st.id] : []);
   img = img ?? cond?.icon ?? (st.buff ? "icons/svg/upgrade.svg" : "icons/svg/aura.svg");
-  const timing=nativeEffectTiming(st.rounds?{units:"rounds",value:st.rounds,expiry:"turnStart"}:{},combat,worldTime);
+  const timing=nativeEffectTiming(st.rounds?{units:"rounds",value:st.rounds,expiry:"turnStart"}:duration??{},combat,worldTime);
   const changes = (st.changes ?? []).map((c) => ({ key: EFFECT_KEYS[c.key] ?? c.key, mode: 2, value: String(c.value), priority: 20 }));
   const desc = [st.description, changesText(st.changes)].filter(Boolean).map(esc).join("<br>");
+  const ring=spellRingFlags({}, {enabled:ringEnabled,label:cond?"":st.label,gmOnly:ringGMOnly});
   return { name: st.label || cond?.name || "Effect", img, statuses, changes, system:{changes:changes.map(c=>({key:c.key,type:"add",value:c.value,priority:c.priority}))}, description: desc ? `<p>${desc}</p>` : (cond ? `<p>${esc(cond.description)}</p>` : ""),
-    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review, verified: /^Verified: /.test(st.note??""), ...(Number.isInteger(part)?{part}:{}) }, appliedRestThrough:null } } };
+    ...timing, transfer:false, disabled:false, ...(origin ? { origin } : {}), flags: { "sw25-ce": { spellEffect: { spell, buff: !!st.buff, review: !!st.review, verified: /^Verified: /.test(st.note??""), ...(marker?{tracker:true,durationText:st.durationText??""}:{}), ...(Number.isInteger(part)?{part}:{}) }, appliedRestThrough:null },...(sourceId?{sw25:{sourceName,sourceId}}:{}),...(Object.keys(ring).length?{"status-effects-rings":ring}:{}) } };
 }
 /** Damage-type tags (poison, curse...) are labels, not statuses. */
 export function tagsOf(sys = {}) {
@@ -90,7 +92,7 @@ export function spellInfo(item = {}) {
     resist: val(sys.resistname) || resistLabel(sys.resist, (k) => RESIST_EN[k] ?? k), element: val(sys.propname) || val(sys.element),
     description: sys.description ?? "", damage: hasPowerObject(sys),
     heal: isHealSpell({ name: item.name, summary: data.summary ?? sys.summary, description: sys.description }),
-    status: statusOf(sys), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
+    status: statusOf({...sys,time:val(sys.time)||val(data.duration)}), tags: tagsOf(sys), tagsReview: !!sys.tagsReview,
     activation: spellActivation(item), embeddedEffects: hasSpellEffects(item), deferredBullet: deferredBulletEffect(item), powerRate, powerRow:power?.table??null, powerReferences:itemPowerReferences(item),
   };
 }

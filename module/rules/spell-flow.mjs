@@ -2,6 +2,7 @@
  * Name click -> description card (never touches MP). Cast -> cast window (metamagic, cost, pay with MP / Mako Stone)
  * -> pay once and post a persisted cast card. Explicit check, resistance, power, and application steps.
  */
+import {spellDuration,spellTrackingMarker,embeddedSpellDuration,spellRingFlags} from "./spell-tracking.mjs";
 import { authorizeFairyCast } from "../sheets/fairy-contract-ui.mjs";
 import {spellFeatModifiers,spellHalfAmount} from "./feat-declaration.mjs";
 import {consumeFeatAction} from "./combat-ui.mjs";
@@ -193,6 +194,7 @@ export async function castSpellFlow(actor,item,opts={}){
   const info=spellInfo(item),hasPower=powerOf(item.system,info),pt=hasPower?spellPt(item,info):null;
   info.resistanceRaw=item.system?.resist||info.resist;
   info.embeddedEffects=!!itemEffectTemplates(original).length;
+  info.tracking=spellTrackingMarker(info);
   const audience=castAudience(isSb,item,hasPower,actor);
   const publishResult=isSb&&(!currentRollMode()||currentRollMode()==="publicroll");
   const concealTitle=isSb&&castIsWhisper({name:item.name,power:hasPower?item.system.power:null},actor.getFlag?.(SYS,"sbSpellGmOnly")??{});
@@ -258,7 +260,7 @@ async function publicSpellResult(message,actor,c,text){
 // are validated against the GM's frozen token/part list by linkedResistance.
 async function syncPublicResistance(message,c,actor,targets){
   const mode=resistanceMode(c.info.resistanceRaw??c.info.resist);
-  if(!c.publishResult||!actor.isOwner||!mode.required&&!mode.optional&&!c.info.status&&!c.info.embeddedEffects)return null;
+  if(!c.publishResult||!actor.isOwner||!mode.required&&!mode.optional&&!c.info.status&&!c.info.embeddedEffects&&!c.info.tracking)return null;
   const publicCard={sceneId:c.sceneId,targets,lockedOutcomes:c.lockedOutcomes??{},cast:publicSpellCheck(c.cast),raw:c.info.resistanceRaw??c.info.resist,revisable:!!c.revisable,sourceId:message.id,decisionLockedKeys:c.decisionLockedKeys??[],applications:publicApplications(c.applications??{}),effectOnly:!c.powerPt&&hasEffect(c),manualEffect:manualEffect(c)};
   const content=`<div class="sw25-spellcard"><b>${safe(publicSpellName(c))} · Resistance</b><p>${publicCard.cast?.automatic?"No casting check":`Casting result: ${safe(publicCard.cast?.total)}`}</p><div class="sw25-public-resistance"></div></div>`;
   const old=c.resistancePromptId&&game.messages.get(c.resistancePromptId);
@@ -351,8 +353,8 @@ function spellTargets(message,c,a,{only=null,includeSkipped=false}={}){
   }
   return out;
 }
-const manualEffect=c=>!c.powerPt&&!c.info.deferredBullet&&!c.info.status&&!c.info.embeddedEffects&&(resistanceMode(c.info.resistanceRaw??c.info.resist).optional||resistanceMode(c.info.resistanceRaw??c.info.resist).required);
-const hasEffect=c=>!!(c.info.status||c.info.embeddedEffects||manualEffect(c));
+const manualEffect=c=>!c.powerPt&&!c.info.deferredBullet&&!c.info.status&&!c.info.embeddedEffects&&!c.info.tracking&&(resistanceMode(c.info.resistanceRaw??c.info.resist).optional||resistanceMode(c.info.resistanceRaw??c.info.resist).required);
+const hasEffect=c=>!!(c.info.status||c.info.embeddedEffects||c.info.tracking||manualEffect(c));
 const priorApplication=(c,k)=>c.applications?.[k]??{};
 const revisionClock=()=>({time:game.time?.worldTime??null,combat:game.combat?.started?game.combat.id:null,round:game.combat?.started?game.combat.round:null,turn:game.combat?.started?game.combat.turn:null});
 // Reversible corrections in the same game turn/time must not refresh a
@@ -404,7 +406,7 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
   const item=await cardItem(c,a);
   if(!item||item.type!=="spell")return ui.notifications.warn("Original spell missing; apply its effects manually.");
   const verifiedInfo=spellInfo(item);
-  if(remote&&JSON.stringify(verifiedInfo.status)!==JSON.stringify(c.info.status))return ui.notifications.warn("Spell effect changed; adjudicate manually.");
+  if(remote&&(JSON.stringify(verifiedInfo.status)!==JSON.stringify(c.info.status)||c.info.tracking&&JSON.stringify(spellTrackingMarker(verifiedInfo))!==JSON.stringify(c.info.tracking)))return ui.notifications.warn("Spell effect changed; adjudicate manually.");
   if(!["resolved","applied"].includes(getCard(message)?.stage)||castLocks.has(message.id)||JSON.stringify(getCard(message))!==JSON.stringify(c))return;
   castLocks.add(message.id);
   const apps={...(c.applications??{})},names=[],hits=[],lockedOutcomes={...c.lockedOutcomes,...Object.fromEntries(targets.map(t=>[t.key,t.outcome]))};
@@ -422,15 +424,27 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
       }
       if(t.outcome!=="half"&&hasEffect(c)&&!prior.effectApplied&&canRestoreEffect(prior)){
         const workflow={messageId:message.id,targetKey:t.key};
+        const ringEnabled=game.modules?.get("status-effects-rings")?.active===true;
+        const ringGMOnly=!!c.concealTitle;
+        const source={sourceName:a.name,sourceId:a.uuid};
         if(c.info.status){
           const status={...(remote?verifiedInfo.status:c.info.status),...(t.outcome==="temporary"?{rounds:1}:{}),origin:c.info.origin,spell:c.info.name};
-          await applyStatusToActors([t.actor],status,{quiet:true,part,workflow});
+          await applyStatusToActors([t.actor],status,{quiet:true,part,workflow,duration:spellDuration(c.info.duration)?.timing,ringEnabled,ringGMOnly,...source});
         }
         if(c.info.embeddedEffects){
-          const templates=itemEffectTemplates(item).map(e=>t.outcome==="temporary"?{...e,duration:{units:"rounds",value:1,expiry:"turnStart"}}:e);
+          const templates=itemEffectTemplates(item).map(e=>{const ring=spellRingFlags(e.flags?.["status-effects-rings"]??{}, {enabled:ringEnabled,label:e.name??c.info.name,gmOnly:ringGMOnly});return {...e,duration:embeddedSpellDuration(e,c.info,t.outcome),flags:{...e.flags,...(Object.keys(ring).length?{"status-effects-rings":ring}:{})}};});
           await applyItemEffectCopies([t.actor],templates,{actorName:a.name,actorUuid:a.uuid,itemUuid:item.uuid,...currentEffectClock(),statblockPart:part,workflow});
         }
-        entry={...entry,effectApplied:true,manual:manualEffect(c),revisionClock:prior.revisionClock??revisionClock(),removed:false,audit:appendAudit(entry,manualEffect(c)?"effect marked applied manually":"effect applied",t.outcome,userId??game.user.id)};
+        if(c.info.tracking){
+          const marker=c.info.tracking;
+          // A tracking-only ActiveEffect has no stat changes and does not
+          // invent a condition. Use the original spell's duration, with an
+          // explicit manual expiry for conditional/variable durations.
+          const duration=t.outcome==="temporary"?{units:"rounds",value:1,expiry:"turnStart"}:marker.duration;
+          const status={label:marker.label,spell:c.info.name,origin:c.info.origin,description:"Tracking only — adjudicate the spell's mechanics manually. Duration: "+marker.durationText,durationText:marker.durationText,changes:[]};
+          await applyStatusToActors([t.actor],status,{quiet:true,part,workflow,duration,marker:true,img:c.concealTitle?null:c.info.img||null,ringEnabled,ringGMOnly,...source});
+        }
+        entry={...entry,effectApplied:true,tracking:!!c.info.tracking,manual:manualEffect(c),revisionClock:prior.revisionClock??revisionClock(),removed:false,audit:appendAudit(entry,manualEffect(c)?"effect marked applied manually":c.info.tracking?"effect tracked (manual mechanics)":"effect applied",t.outcome,userId??game.user.id)};
       }
       apps[t.key]=entry;names.push(t.name);
       await setCard(message,{...c,stage:"applying",lockedOutcomes,applications:apps});
@@ -439,7 +453,7 @@ export async function applySpell(message,{remote=false,userId=null,targetKey:key
     const all=spellTargets(message,next,a,{includeSkipped:true});
     await setCard(message,{...next,stage:all!==null&&all.length&&all.every(t=>appDone(next,t))?"applied":"resolved"});
     if(hits.length&&(!whisperOf(message).length||c.publishResult))await postApplyResults(c.info.heal?"heal":"magic",hits,targets.map(t=>t.actor));
-    if(names.length){await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:a}),content:`<div class="sw25-spelldmg">${safe(c.info.name)} ${manualEffect(c)?"marked applied (manual resolution)":"applied"} to ${safe(names.join(", "))}</div>`,whisper:whisperOf(message)});if(c.publishResult)await publicSpellResult(message,a,c,`Applied to ${names.join(", ")}.`);}
+    if(names.length){await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:a}),content:`<div class="sw25-spelldmg">${safe(c.info.name)} ${manualEffect(c)?"marked applied (manual resolution)":c.info.tracking?"tracked (manual mechanics)":"applied"} to ${safe(names.join(", "))}</div>`,whisper:whisperOf(message)});if(c.publishResult)await publicSpellResult(message,a,c,`Applied to ${names.join(", ")}.`);}
   }catch(e){await setCard(message,{...c,applications:apps,stage:"error",error:"Application interrupted. Check target effects/HP before any manual retry."}).catch(()=>{});ui.notifications.warn(e.message);}
   finally{castLocks.delete(message.id);}
 }
@@ -480,7 +494,8 @@ function spellTargetActions(row,message,c,key,outcome,{can,owner,token}={}){
   const allowed=can||owner&&!c.powerPt;
   const ready=(outcome==="full"||outcome==="temporary"||outcome==="half"&&!!c.powerPt)&&(!c.powerPt||power.chain&&!power.chain.pending);
   const pending=!!(c.powerPt&&!app.damageDone||effects&&outcome!=="half"&&!app.effectApplied&&canRestoreEffect(app));
-  if(app.effectApplied||app.damageDone||app.removed)row.insertAdjacentHTML("beforeend",`<small>${app.effectApplied?(app.manual?"Marked applied (manual)":"Effect applied"):app.removed?"Effect removed":""}${app.damageDone?" · Damage/healing resolved":""}</small>`);
+  if(app.effectApplied||app.damageDone||app.removed)row.insertAdjacentHTML("beforeend",`<small>${app.effectApplied?(app.manual?"Marked applied (manual)":app.tracking?"Effect tracked (manual rules)":"Effect applied"):app.removed?"Effect removed":""}${app.damageDone?" · Damage/healing resolved":""}</small>`);
+  if(c.info.tracking&&!app.effectApplied)row.insertAdjacentHTML("beforeend","<small>Tracks the duration; apply the spell’s mechanics manually.</small>");
   if(allowed)actionButton(row,c.powerPt?(c.info.heal?"Apply Healing":"Apply Damage / Effect"):manualEffect(c)?"Mark Effect Applied":"Apply Effect",ready&&pending&&!app.powerFumble,()=>applySpell(message,{targetKey:key}),pending?"Resolve resistance and any required Power rolls first.":app.removed&&!canRestoreEffect(app)?"Game time has advanced or the old effect expired; make a new cast.":"Already applied. Remove a status effect before applying it again.");
   if(effects&&(can||owner))actionButton(row,"Remove",!!app.effectApplied,()=>removeSpellEffect(message,key),"Remove only this cast’s effect. Never undo HP/MP damage or healing.");
 }
@@ -564,14 +579,14 @@ export async function applyStatusToTokenIds(ids, st) {
   const actors = (ids ?? []).map((id) => canvas.tokens.get(id)?.actor).filter(Boolean);
   if (actors.length) return applyStatusToActors(actors, st);
 }
-async function applyStatusToActors(actors, st, {quiet=false,part=null,workflow=null}={}) {
+async function applyStatusToActors(actors, st, {quiet=false,part=null,workflow=null,duration=null,marker=false,img=null,ringEnabled=game.modules?.get("status-effects-rings")?.active===true,ringGMOnly=false,sourceName="",sourceId=""}={}) {
   if (!st || !(st.id || st.label)) return;
   const cond = conditionFor(st.id) ?? conditionFor(st.label);
   const eff = { ...st, label: st.label || (cond ? game.i18n.localize(`SW25.Condition.${cond.id}.Name`) : st.id) };
   // Resistance modifiers and whole-character Stun are global, not per-part.
   const global=st.id==="stun" || (!!st.changes?.length&&st.changes.every(c=>["fortitude","willpower","system.effect.vitres","system.effect.mndres"].includes(c.key)));
   if(global)part=null;
-  const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null,part });
+  const data = effectData(eff, { spell: st.spell ?? "", origin: st.origin || null, combat: game.combat?.started ? game.combat : null, worldTime:game.time?.worldTime??null,part,duration,marker,img,ringEnabled,ringGMOnly,sourceName,sourceId });
   if(workflow)data.flags[SYS].spellWorkflowEffect=workflow;
   else data.flags[SYS].spellWorkflowEffect=null;
   for (const a of new Map(actors.map(a=>[a.uuid??a.id,a])).values()) {

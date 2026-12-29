@@ -245,3 +245,34 @@ test("Flashlight manual effect: mark applied/remove without creating fictitious 
  await applySpell(m,{targetKey:"t:actor"});assert.equal(card(m).applications["t:actor"].manual,true);assert.equal(card(m).applications["t:actor"].effectApplied,true);
  await removeSpellEffect(m,"t:actor");assert.equal(card(m).applications["t:actor"].removed,true);assert.equal(h.target.system.hp.value,30);assert.equal(h.rollCount(),1);
 });
+
+test("Daemon's Tax and similar timed caster spells create and remove a real tracking-only ActiveEffect and ring",async()=>{
+ const i=mk("Daemon's Tax",{castingTime:"Minor Action",target:"Caster",resist:"Optional",time:"30 seconds (3 rounds)",mpcost:6});
+ const h=harness(i);game.modules=new Map([["status-effects-rings",{active:true}]]);
+ // Native effect collection with create/update/delete semantics for the actual workflow.
+ let id=0;
+ h.actor.createEmbeddedDocuments=async(_type,docs)=>{for(const d of docs){const k="effect"+(++id);h.effects.set(k,{...d,id:k});}};
+ h.actor.updateEmbeddedDocuments=async(_type,docs)=>{for(const d of docs)Object.assign(h.effects.get(d._id),d);};
+ h.actor.deleteEmbeddedDocuments=async(_type,ids)=>{for(const k of ids)h.effects.delete(k);};
+ const m=await castSpellFlow(h.actor,i);
+ assert.equal(h.actor.system.mp.value,14);assert.equal(h.rollCount(),0);assert.equal(h.effects.size,0);
+ await applySpell(m);await applySpell(m);assert.equal(h.effects.size,1);
+ const e=[...h.effects][0];assert.equal(e.name,"Daemon's Tax");assert.equal(e.flags[SYS].spellEffect.tracker,true);assert.equal(e.flags["status-effects-rings"].label,"Daemon's Tax");assert.equal(e.duration.value,30);assert.deepEqual(e.system.changes,[]);assert.equal(card(m).applications.caster.manual,false);assert.equal(card(m).applications.caster.tracking,true);
+ await removeSpellEffect(m,"caster");assert.equal(h.effects.size,0);assert.equal(h.actor.system.mp.value,14);
+ await applySpell(m);assert.equal(h.effects.size,1);
+ game.time.worldTime+=10;await removeSpellEffect(m,"caster");await applySpell(m);assert.equal(h.effects.size,0,"No free refresh after time advances");
+});
+test("timed unresistable spell tracks normally; instantaneous damage and object spells do not create actor markers",async()=>{
+ const i=mk("Ward",{castingTime:"Minor Action",target:"Caster",resist:"Can't",time:"10 seconds (1 round)"});
+ const h=harness(i),m=await castSpellFlow(h.actor,i);await applySpell(m);assert.equal(h.effects.size,1);
+ const e=[...h.effects][0];assert.equal(e.duration.value,10);assert.equal(e.flags["status-effects-rings"],undefined);assert.equal(e.flags[SYS].spellEffect.tracker,true);
+ for(const [target,time] of [["Caster","Instant"],["Magisphere","3 minutes"]]){
+   const s=mk("Light",{castingTime:"Minor Action",target,resist:"Can't",time});const j=harness(s),card=await castSpellFlow(j.actor,s);await applySpell(card);assert.equal(j.effects.size,0);
+ }
+});
+test("spell cast applies authored effect's own ring metadata and copies blank timing from the spell",async()=>{
+ const i=mk("Ward",{castingTime:"Minor Action",target:"Caster",resist:"Can't",time:"30 seconds (3 rounds)"});
+ i.effects=[{_id:"ward",name:"Ward",duration:{units:"seconds",value:null},changes:[{key:"system.attributes.efppmod",mode:2,value:"2"}],flags:{"status-effects-rings":{label:"MY WARD",color:"#123456"}}}];
+ const h=harness(i);game.modules=new Map([["status-effects-rings",{active:true}]]);const m=await castSpellFlow(h.actor,i);await applySpell(m);
+ assert.equal(h.effects.size,1);const e=[...h.effects][0];assert.equal(e.duration.value,30);assert.equal(e.flags["status-effects-rings"].label,"MY WARD");assert.equal(e.flags["status-effects-rings"].color,"#123456");assert.equal(e.system.changes[0].value,"2");
+});

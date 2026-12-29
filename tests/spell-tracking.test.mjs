@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spellDuration,spellTrackingMarker,spellRingFlags,embeddedSpellDuration} from "../module/rules/spell-tracking.mjs";
+import {effectData,spellInfo} from "../module/rules/spell-card.mjs";
+import {isAppliedTimeExpired,isEffectExpired} from "../module/rules/conditions.mjs";
+import {readEffectClock} from "../module/rules/effect-clock.mjs";
+import {modifierRows} from "../module/rules/modifier-ledger.mjs";
+const SYS="sw25-ce",RING="status-effects-rings";
+test("spell durations are conservative: fixed rounds/minutes, long seconds, manual indefinite; no instant/object markers",()=>{
+  assert.deepEqual(spellDuration("30 seconds (3 rounds)").timing,{units:"rounds",value:3,expiry:"turnStart"});
+  assert.equal(spellDuration("3 minutes (18 rounds)").timing.value,18);
+  assert.deepEqual(spellDuration("24 hours").timing,{units:"seconds",value:86400});
+  assert.equal(spellDuration("Until dispelled").manual,true);
+  assert.equal(spellDuration("1 round or 3 minutes").manual,true);
+  assert.equal(spellDuration("3 seconds (3 rounds)").manual,true);
+  for(const t of ["Instant","Instantaneous","—","",null,"0 seconds","N/A"])assert.equal(spellDuration(t),null);
+  for(const target of ["Magisphere","1 Object","1 area","5 bullets","1 Spell"])assert.equal(spellTrackingMarker({name:"Test",duration:"3 minutes",target}),null);
+  assert.equal(spellTrackingMarker({target:"Caster",duration:"3 minutes",status:{label:"Configured"}}),null);
+  assert.equal(spellTrackingMarker({target:"Caster",duration:"3 minutes",embeddedEffects:true}),null);
+  assert.equal(spellTrackingMarker({target:"Caster",duration:"3 minutes",deferredBullet:true}),null);
+  assert.equal(spellTrackingMarker({name:"Daemon's Tax",target:"Caster",duration:"30 seconds (3 rounds)"}).label,"Daemon's Tax");
+});
+test("a spell tracking effect has no stat or fake condition, carries actual duration, source, ring and expiry",()=>{
+  const marker=spellTrackingMarker({name:"Daemon's Tax",target:"Caster",duration:"30 seconds (3 rounds)"});
+  const e=effectData({label:marker.label,changes:[],durationText:marker.durationText},{marker:true,duration:marker.duration,worldTime:42,spell:marker.label,origin:"Actor.a.Item.s",ringEnabled:true,sourceName:"Ursella",sourceId:"Actor.a"});
+  assert.deepEqual(e.statuses,[]);assert.deepEqual(e.changes,[]);assert.deepEqual(e.system.changes,[]);
+  assert.equal(e.duration.value,30);assert.equal(e.start.time,42);
+  assert.equal(e.flags[SYS].spellEffect.tracker,true);assert.equal(e.flags[RING].label,"Daemon's Tax");assert.equal(e.flags[RING].forceShow,undefined);
+  assert.equal(isAppliedTimeExpired(e,71),false);assert.equal(isAppliedTimeExpired(e,72),true);
+  const row=modifierRows({effects:[e],system:{}},{worldTime:43})[0];assert.equal(row.duration,"29 seconds");assert.match(row.changes[0].label,/Tracking only/);
+  const combat={id:"c",started:true,round:2,turn:1};const c=effectData({label:"Test",changes:[]},{marker:true,duration:marker.duration,combat,worldTime:42,ringEnabled:true});
+  assert.equal(isEffectExpired(readEffectClock(c),{round:5,turn:0}),false);
+  assert.equal(isEffectExpired(readEffectClock(c),{round:5,turn:1}),true);
+});
+test("native authored spells and embedded copies retain real status/changes, original timing and custom ring flags",()=>{
+ const i=spellInfo({name:"Buff",type:"spell",system:{status:{label:"Buff",changes:[{key:"accuracy",value:1}]}},flags:{[SYS]:{data:{duration:"30 seconds (3 rounds)"}}}});
+ assert.equal(i.status.rounds,3);
+ const e=effectData(i.status,{ringEnabled:true});assert.equal(e.changes[0].key,"system.attributes.efhitmod");assert.equal(e.flags[RING].label,"Buff");
+ const cond=effectData({id:"poison",label:"Poison",rounds:3,changes:[]},{ringEnabled:true});assert.deepEqual(cond.statuses,["poison"]);
+ const a={color:"#123456",label:"CUSTOM",hidden:true,texture:"test"};
+ assert.deepEqual(spellRingFlags(a,{enabled:true,label:"Don't replace"}),a);
+ assert.deepEqual(spellRingFlags(a,{gmOnly:true}),{...a,gmOnly:true});
+ assert.deepEqual(spellRingFlags({},{enabled:false,label:"No module"}),{});
+ assert.equal(embeddedSpellDuration({duration:{units:"seconds",value:12}},{duration:"3 rounds"},"full").value,12);
+ assert.equal(embeddedSpellDuration({duration:{units:"seconds",value:null}},{duration:"3 rounds"},"full").value,3);
+ assert.equal(embeddedSpellDuration({duration:{units:"seconds",value:12}},{duration:"3 rounds"},"temporary").value,1);
+});

@@ -57,6 +57,8 @@ export function durationText(effect,{combat=null,worldTime=0}={}) {
   if(clock.seconds!=null&&clock.startTime!=null)return `${Math.max(0,Math.ceil(Number(clock.startTime)+Number(clock.seconds)-Number(worldTime)))} seconds`;
   if(clock.rounds!=null)return `${clock.rounds} rounds`;
   if(clock.seconds!=null)return `${clock.seconds} seconds`;
+  const tracker=effect.flags?.[SYS]?.spellEffect;
+  if(tracker?.tracker&&tracker.durationText)return tracker.durationText+" (remove manually)";
   return clock.expiry?"Until "+clock.expiry:"Manual / no expiry";
 }
 export function modifierRows(actor,options={}) {
@@ -67,7 +69,7 @@ export function modifierRows(actor,options={}) {
     const duration=durationText(e,options);
     const state=e.disabled?"Disabled":e.isSuppressed?"Suppressed":readEffectClock(e).expired?"Expired":"Active";
     return {id:e.id,name:e.name??"Effect",source:e.flags?.sw25?.sourceName??(e.flags?.[SYS]?.manualModifier?"Manual adjustment":e.parent?.name??actor.name),
-      changes:changes.length?changes:[{label:meta?.manual?"Manual / conditional":"Status or narrative effect",value:"—"}],duration,state,direct:e.parent?.uuid===actor.uuid||actor.effects?.get?.(e.id)===e};
+      changes:changes.length?changes:[{label:e.flags?.[SYS]?.spellEffect?.tracker?"Tracking only / manual mechanics":meta?.manual?"Manual / conditional":"Status or narrative effect",value:"—"}],duration,state,direct:e.parent?.uuid===actor.uuid||actor.effects?.get?.(e.id)===e};
   });
   for(const [path,[name,reason]] of Object.entries(LEGACY_FIELDS)){
     const value=get(sd,path);if(!Number(value))continue;
