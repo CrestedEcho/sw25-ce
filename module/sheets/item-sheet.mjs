@@ -1,3 +1,4 @@
+import { renderClassCompanionEditor } from "./class-companion-editor.mjs";
 import { backgroundDefinition } from "../rules/background.mjs";
 import * as RACE from "../rules/race.mjs";
 import {
@@ -61,6 +62,7 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
     try {
       const r = await super._render(force, options);
       globalThis.sw25ApplyTheme?.(this.element?.[0] ?? this.element);
+      if(this.item.type==="skill")renderClassCompanionEditor(this,this.element?.[0]);
       return r;
     } catch (err) {
       console.error(`sw25-ce | ${this.constructor.name} render failed`, err);

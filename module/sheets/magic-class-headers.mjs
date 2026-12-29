@@ -1,5 +1,6 @@
 /** Keep native spell label / casting controls alive; only decorate their presentation.
  * The spell label's existing click listener remains attached to the same DOM node. */
+import {classCompanionDefinition} from "../rules/companion-links.mjs";
 import {schoolClass,schoolSkillName} from "../rules/school-class.mjs";
 const SCHOOLS={
   sc:{names:["Sorcerer"],color:"#425b83",caption:"Sorcerer",icon:"truespeech"},
@@ -40,7 +41,8 @@ export function decorateMagicClassHeaders(actor,root){
     if(level&&!head.querySelector(".sw-fairy-level,.sw-magic-class-level")){
       const badge=doc.createElement("span");badge.className="sw-magic-class-level";badge.textContent="Lv. "+level;label.after(badge);
     }
-    if(school==="sc")head.dataset.swCompanionJumpGroup="sorcerer";
-    else if(config.group)head.dataset.swCompanionJumpGroup=config.group;
+    const companion=classCompanionDefinition(skill);
+    if(companion)head.dataset.swCompanionJumpGroup=companion.id;
+    else delete head.dataset.swCompanionJumpGroup;
   }
 }

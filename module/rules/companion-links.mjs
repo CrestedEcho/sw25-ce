@@ -1,6 +1,7 @@
 /** Manual references to existing world Actors. These are organizational links,
  * not grants, contract rules, summons eligibility, ownership changes or new Actors. */
 export const COMPANION_FLAG = "companionLinks";
+export const COMPANION_CLASS_FLAG = "companionSection";
 const SYS = "sw25-ce";
 export const COMPANION_GROUPS = Object.freeze([
   {id:"daemonologist", title:"Daemonologist", purpose:"Daemons & contracts", classes:["daemonologist","demonologist"]},
@@ -13,7 +14,37 @@ export const COMPANION_GROUPS = Object.freeze([
 const slug=x=>String(x??"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const worldActorPattern=/^Actor\.([A-Za-z0-9_-]{1,64})$/;
 export const worldActorId=uuid=>worldActorPattern.exec(String(uuid??""))?.[1]??null;
-export const isCompanionGroup=id=>COMPANION_GROUPS.some(g=>g.id===id);
+const customGroupPattern=/^class-[A-Za-z0-9_-]{1,64}$/;
+export const isCompanionGroup=id=>COMPANION_GROUPS.some(g=>g.id===id)||typeof id==="string"&&customGroupPattern.test(id);
+const clean=(v,max)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,max):"";
+export function normalizeCompanionSection(raw={}){
+  const mode=["default","enabled","separate","disabled"].includes(raw?.mode)?raw.mode:"default";
+  const minLevel=Math.max(1,Math.min(20,Math.floor(Number(raw?.minLevel)||1)));
+  return {mode,title:clean(raw?.title,80),purpose:clean(raw?.purpose,160),minLevel};
+}
+export function defaultCompanionGroup(item){
+  if(item?.type!=="skill")return null;
+  const ids=[slug(item.name),slug(item.flags?.[SYS]?.slug)];
+  return COMPANION_GROUPS.find(g=>g.id!=="other"&&g.classes.some(c=>ids.includes(c)))??null;
+}
+export const companionSectionConfig=item=>normalizeCompanionSection(item?.getFlag?.(SYS,COMPANION_CLASS_FLAG)??item?.flags?.[SYS]?.[COMPANION_CLASS_FLAG]);
+/** A built-in group keeps its historical id. Independent custom sections use the
+ * embedded class Item id, so renaming a class/title cannot orphan its links and
+ * separate copies of the same class do not accidentally share a group. */
+export function classCompanionDefinition(item){
+  if(item?.type!=="skill")return null;
+  const base=defaultCompanionGroup(item),cfg=companionSectionConfig(item);
+  if(cfg.mode==="default"&&!base)return null;
+  const customId="class-"+String(item.id??item._id??"");
+  const identity=cfg.mode==="separate"||!base?customId:base.id;
+  if(!isCompanionGroup(identity))return null;
+  const enabled=cfg.mode!=="disabled";
+  const minLevel=cfg.mode==="default"?1:cfg.minLevel;
+  const level=Math.max(0,Number(item.system?.skilllevel)||0);
+  const title=cfg.mode==="default"?base.title:cfg.title||base?.title||item.name+" companions";
+  const purpose=cfg.mode==="default"?base.purpose:cfg.purpose||base?.purpose||item.name||"Linked actors";
+  return {id:identity,title,purpose,enabled,minLevel,level,learned:enabled&&level>=minLevel,classes:base?.classes??[],className:item.name};
+}
 export function normalizeCompanionLinks(raw=[]) {
   const list=Array.isArray(raw)?raw:[], seen=new Set(),out=[];
   for(const link of list){
@@ -27,13 +58,25 @@ export function normalizeCompanionLinks(raw=[]) {
 }
 export const companionLinks=actor=>normalizeCompanionLinks(actor?.getFlag?.(SYS,COMPANION_FLAG)??actor?.flags?.[SYS]?.[COMPANION_FLAG]);
 export function companionGroups(items=[],links=[],{editing=false}={}){
-  const classes=Array.from(items??[]).filter(i=>i?.type==="skill"&&Number(i.system?.skilllevel)>0)
-    .flatMap(i=>[slug(i.name),slug(i.flags?.[SYS]?.slug)]);
-  const saved=normalizeCompanionLinks(links);
-  return COMPANION_GROUPS.map(g=>{
-    const learned=g.classes.some(c=>classes.includes(c)), linked=saved.filter(i=>i.group===g.id);
-    return {...g,learned,links:linked,visible:learned||linked.length>0||g.id==="other"};
+  const saved=normalizeCompanionLinks(links),defs=new Map();
+  const all=Array.from(items??[]).filter(i=>i?.type==="skill");
+  for(const item of all){
+    const def=classCompanionDefinition(item);
+    if(!def)continue;
+    const prev=defs.get(def.id);
+    // If duplicate legacy classes refer to the same built-in category, prefer
+    // an eligible class rather than accidentally disabling a valid section.
+    if(!prev||def.learned&&!prev.learned||def.learned===prev.learned&&def.level>prev.level)defs.set(def.id,def);
+  }
+  const ordered=[...COMPANION_GROUPS.filter(g=>g.id!=="other").map(g=>defs.get(g.id)??{...g,enabled:false,minLevel:1,level:0,learned:false}),
+    ...[...defs.values()].filter(g=>customGroupPattern.test(g.id)),
+    ...[...new Set(saved.map(l=>l.group))].filter(id=>customGroupPattern.test(id)&&!defs.has(id)).map(id=>({id,title:"Former class companions",purpose:"Previous class or configuration",enabled:false,level:0,minLevel:1,learned:false})),
+    {...COMPANION_GROUPS.find(g=>g.id==="other"),enabled:true,learned:true,minLevel:0,level:0}];
+  return ordered.map(g=>{
+    const linked=saved.filter(i=>i.group===g.id),visible=g.id==="other"||g.enabled&&g.level>0||linked.length>0;
+    return {...g,links:linked,visible,canLink:g.learned,reason:g.learned?"":!g.enabled?"Class section disabled or no longer present. Existing links preserved.":`Available at class level ${g.minLevel}. Existing links preserved.`};
   }).filter(g=>g.visible);
+
 }
 export function addCompanionLink(links,group,uuid){
   if(!isCompanionGroup(group)||!worldActorId(uuid))return {ok:false,reason:"Drop an existing world Actor from the Actors directory.",links:normalizeCompanionLinks(links)};

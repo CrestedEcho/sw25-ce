@@ -7,7 +7,7 @@ const warn=(env,msg)=>{env.notify?.warn?.(msg);return {ok:false,reason:msg};};
 const actorOwner=(a,user)=>!!a?.testUserPermission?.(user,"OWNER");
 function manageAllowed(sheet,env){return canManageCompanions(sheet.actor,env.game?.user,{editing:!!sheet.actor.system?.isEdit,editable:!!sheet.isEditable});}
 function validGroup(sheet,group){
-  return isCompanionGroup(group)&&companionGroups(sheet.actor?.items,companionLinks(sheet.actor),{editing:true}).some(g=>g.id===group);
+  return isCompanionGroup(group)&&companionGroups(sheet.actor?.items,companionLinks(sheet.actor),{editing:true}).some(g=>g.id===group&&g.canLink);
 }
 /** Called by the actor sheet's capture-phase drop router before core dispatch.
  * null means it wasn't our drop zone. Any actual drop in this section is consumed. */
@@ -51,6 +51,7 @@ export async function openCompanion(sheet,group,uuid,env=defaults()){
 function placementStatus(sheet,group,uuid,env,{scene=null,levelId=null,token=null,data=null,validateRequest=null}={}){
   const user=env.game?.user,c=env.canvas,current=c?.scene;
   if(!actorOwner(sheet.actor,user)||!sheet.isEditable)return {ok:false,reason:"Only an owner of this character may summon its linked actors."};
+  if(!validGroup(sheet,group))return {ok:false,reason:"This companion section is disabled or its required class level has not been reached."};
   const source=linkedTarget(sheet,group,uuid,env);
   if(!source)return {ok:false,reason:"The linked actor is missing or cannot be viewed."};
   // Control is never implicitly granted by a link. Direct placement requires normal actor ownership.
@@ -116,6 +117,7 @@ export function validateCompanionRequest(message,env=defaults(),{status="pending
   if(!r||r.version!==1||r.status!==status||!requester||requester.id!==r.requesterId||!isCompanionGroup(r.group))return null;
   const actor=worldActor(r.characterUuid,env);
   if(actor?.type!=="character"||!actorOwner(actor,requester))return null;
+  if(!validGroup({actor},r.group))return null;
   const source=linkedTarget({actor},r.group,r.companionUuid,env,requester);
   if(!source||source.id===actor.id)return null;
   if(!env.game?.scenes?.get?.(r.sceneId))return null;
@@ -124,6 +126,7 @@ export function validateCompanionRequest(message,env=defaults(),{status="pending
 /** A player may explicitly request GM assistance. Nothing executes on another
  * user's behalf: GMs receive a private chat message and decide whether to place. */
 export async function requestCompanionPlacement(sheet,group,uuid,env=defaults()){
+  if(!validGroup(sheet,group))return warn(env,"This companion section is disabled or its required class level has not been reached.");
   const user=env.game?.user,source=linkedTarget(sheet,group,uuid,env);
   if(!actorOwner(sheet.actor,user)||!sheet.isEditable||!source)return warn(env,"Only the character's owner may request placement of a visible linked actor.");
   if(!worldActor(sheet.actor.uuid,env))return warn(env,"Open the character's world Actor sheet before requesting GM placement.");
@@ -192,7 +195,7 @@ function action(doc,label,fn,{title="",disabled=false}={}){
   b.addEventListener("click",async ev=>{ev.preventDefault();ev.stopPropagation();if(b.disabled)return;b.disabled=true;try{await fn();}catch(err){console.warn("sw25 | companion action failed",err);globalThis.ui?.notifications?.warn("Companion action failed.");}finally{b.disabled=disabled;}});
   return b;
 }
-function card(doc,sheet,link,env,edit){
+function card(doc,sheet,link,env,edit,available=true){
   const row=element(doc,"div","sw-companion-row");
   const target=resolveCompanion(link.uuid,env.game?.actors,env.game?.user,env.game?.users);
   const preview=target?companionPreview(target,env.game?.user,{plainText:h=>publicLoreText(h,doc)}):null;
@@ -214,7 +217,7 @@ function card(doc,sheet,link,env,edit){
     details.append(more);row.append(details);
     const buttons=element(doc,"div","sw-companion-actions");
     buttons.append(action(doc,"Open",()=>openCompanion(sheet,link.group,link.uuid,env),{title:"Open the existing actor sheet"}));
-    if(actorOwner(sheet.actor,env.game?.user)&&sheet.isEditable){
+    if(available&&actorOwner(sheet.actor,env.game?.user)&&sheet.isEditable){
       const allowed=actorOwner(target,env.game?.user)&&env.config?.Token?.documentClass?.canUserCreate?.(env.game?.user)===true;
       if(allowed)buttons.append(action(doc,"Summon",()=>summonCompanion(sheet,link.group,link.uuid,env),{title:"Choose the token's location on the viewed scene"}));
       if(!allowed||!env.game?.user?.isGM)buttons.append(action(doc,"Request GM",()=>requestCompanionPlacement(sheet,link.group,link.uuid,env),{title:"Send a private placement request; the GM chooses whether and where to place the token"}));
@@ -247,9 +250,9 @@ export function renderCompanionSection(sheet,html,env=defaults()){
     const g=element(doc,"section","sw-companion-group");
     g.dataset.swCompanionGroup=gr.id;
     g.append(element(doc,"h4",null,gr.title+" · "+gr.purpose));
-    if(gr.id!=="other"&&!gr.learned)g.append(element(doc,"small","hint","Class not learned now; existing links preserved."));
-    for(const link of gr.links)g.append(card(doc,sheet,link,env,edit));
-    if(edit){
+    if(!gr.canLink)g.append(element(doc,"small","hint",gr.reason));
+    for(const link of gr.links)g.append(card(doc,sheet,link,env,edit,gr.canLink));
+    if(edit&&gr.canLink){
       const drop=element(doc,"div","sw-companion-drop","+ Drop a player-owned world NPC or monster here");
       drop.dataset.swCompanionDrop=gr.id;drop.title="Link to this existing actor (does not duplicate, grant or summon)";
       drop.addEventListener("dragover",ev=>{ev.preventDefault();drop.classList.add("over");});
@@ -277,7 +280,7 @@ export function renderCompanionSection(sheet,html,env=defaults()){
       search.addEventListener("change",ev=>ev.stopPropagation());
       search.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ev.stopPropagation();}});
       picker.append(search,results);g.append(picker,drop);
-    }else if(!gr.links.length)g.append(element(doc,"p","hint","No actors linked. Enter Edit mode to link one."));
+    }else if(gr.canLink&&!gr.links.length)g.append(element(doc,"p","hint","No actors linked. Enter Edit mode to link one."));
     section.append(g);
   }
   const toggle=host.querySelector(":scope > .showtoggle");

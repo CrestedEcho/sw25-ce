@@ -215,3 +215,69 @@ test("companion panel mounts on final native actor-sheet redraw before scroll is
   const render=src.slice(src.indexOf("async _render(force, options)"),src.indexOf("_sw25RestoreScroll(snap)"));
   assert.match(render,/await super\._render\(force, renderOptions\)[\s\S]*?decorateMagicClassHeaders\(this\.actor, root\)[\s\S]*?renderCompanionSection\(this, root\)[\s\S]*?this\._sw25RestoreScroll\(scrollSnap\)/);
 });
+
+test("custom class defines its own companion group, gates at configured level, survives rename and disable",async()=>{
+  const {classCompanionDefinition,normalizeCompanionSection}=await import("../module/rules/companion-links.mjs");
+  const f=fixture();
+  const necro={id:"necro1",type:"skill",name:"Necromancer",system:{skilllevel:1},flags:{[SYS]:{companionSection:{mode:"enabled",title:"Undead Servants",purpose:"Skeletons & spirits",minLevel:3}}}};
+  f.char.items.push(necro);
+  const id="class-necro1",get=()=>companionGroups(f.char.items,companionLinks(f.char)).find(g=>g.id===id);
+  assert.equal(classCompanionDefinition(necro).title,"Undead Servants");
+  assert.equal(get().canLink,false);assert.match(get().reason,/level 3/);
+  assert.equal((await linkCompanion(f.sheet,id,uuid,f.env)).ok,false);
+  necro.system.skilllevel=3;
+  assert.equal(get().canLink,true);
+  assert.deepEqual(await linkCompanion(f.sheet,id,uuid,f.env),{ok:true,changed:true});
+  necro.name="Gravecaller";necro.flags[SYS].companionSection.title="Gravebound";
+  assert.equal(get().title,"Gravebound");assert.equal(get().links.length,1);
+  assert.equal((await summonCompanion(f.sheet,id,uuid,f.env)).placed,1);
+  necro.flags[SYS].companionSection.mode="disabled";assert.equal(get().canLink,false);assert.equal(get().links.length,1);
+  assert.equal((await summonCompanion(f.sheet,id,uuid,f.env)).ok,false);
+  assert.equal((await requestCompanionPlacement(f.sheet,id,uuid,f.env)).ok,false);
+  necro.flags[SYS].companionSection.mode="enabled";assert.equal(get().canLink,true);assert.equal(get().links.length,1);
+  f.char.items.pop();assert.equal(get().canLink,false);assert.equal(get().links.length,1);assert.match(get().title,/Former class/);
+  assert.equal((await unlinkCompanion(f.sheet,id,uuid,f.env)).changed,true);assert.equal(get(),undefined);
+  assert.equal(normalizeCompanionSection({mode:"nonsense",minLevel:999,title:" x "}).minLevel,20);
+  const copy={...necro,id:"necro2"};
+  assert.notEqual(classCompanionDefinition(necro).id,classCompanionDefinition(copy).id);
+});
+test("built-in group still uses historic ids; independent class copy has its own group",async()=>{
+  const {classCompanionDefinition}=await import("../module/rules/companion-links.mjs");
+  const f=fixture();await f.link();
+  const cls=f.char.items[0];cls.id="daemon";
+  assert.equal(classCompanionDefinition(cls).id,group);
+  cls.flags={[SYS]:{slug:"daemonologist",companionSection:{mode:"enabled",title:"Contracted Daemons",minLevel:1}}};
+  assert.equal(companionGroups(f.char.items,companionLinks(f.char))[0].title,"Contracted Daemons");
+  assert.equal(companionGroups(f.char.items,companionLinks(f.char))[0].links.length,1);
+  const copy={...cls,id:"custom",name:"Summoner",flags:{[SYS]:{slug:"daemonologist",companionSection:{mode:"separate",title:"Bound companions"}}}};
+  f.char.items.push(copy);
+  const groups=companionGroups(f.char.items,companionLinks(f.char));assert.equal(groups.find(g=>g.id==="class-custom").title,"Bound companions");
+  assert.equal(groups.find(g=>g.id===group).links.length,1);
+});
+test("class Item Details editor saves fields without code and immediately drives actor companion rendering",{skip:!JSDOM},async()=>{
+  const {renderClassCompanionEditor}=await import("../module/sheets/class-companion-editor.mjs");
+  const {readFileSync}=await import("node:fs"),source=readFileSync(new URL("../templates/item/item-skill-sheet.hbs",import.meta.url),"utf8");
+  assert.match(source,/<section class="sw-class-companion-editor"><\/section>/);
+  const f=fixture();
+  let updates=0;
+  const cls={id:"necro",name:"Necromancer",type:"skill",isOwner:true,system:{skilllevel:5},flags:{[SYS]:{unchanged:1}},async update(data){updates++;this.flags[SYS].companionSection=data["flags."+SYS+".companionSection"];}};
+  f.char.items.push(cls);
+  const root=new JSDOM('<section class="sw-class-companion-editor"></section>').window.document.body;
+  renderClassCompanionEditor({item:cls,isEditable:true},root);
+  const set=(key,value)=>{const field=root.querySelector('[data-companion-field="'+key+'"]');field.value=value;field.dispatchEvent(new root.ownerDocument.defaultView.Event("change",{bubbles:true}));};
+  set("mode","enabled");set("title","Undead Servants");set("purpose","Skeletons & spirits");set("minLevel","3");
+  root.querySelector(".sw-class-companion-save").click();await wait();
+  assert.equal(updates,1);assert.equal(cls.flags[SYS].unchanged,1);
+  assert.deepEqual(cls.flags[SYS].companionSection,{mode:"enabled",title:"Undead Servants",purpose:"Skeletons & spirits",minLevel:3});
+  for(const mode of [true,false]){
+    f.char.system.isEdit=mode;
+    const actorRoot=new JSDOM('<div class="sw-companion-host"></div>').window.document.body;
+    if(mode)await linkCompanion(f.sheet,"class-necro",uuid,f.env);
+    renderCompanionSection(f.sheet,actorRoot,f.env);
+    const row=actorRoot.querySelector('[data-sw-companion-group="class-necro"]');
+    assert.match(row.textContent,/Undead Servants/);assert.match(row.textContent,/Imp/);assert.match(row.textContent,/Summon/);
+    assert.equal(!!row.querySelector(".sw-companion-drop"),mode);
+  }
+  renderClassCompanionEditor({item:cls,isEditable:false},root);
+  assert.equal(root.querySelector(".sw-class-companion-save"),null);assert.ok([...root.querySelectorAll("select,input")].every(e=>e.disabled));
+});

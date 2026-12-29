@@ -1,0 +1,23 @@
+/** Browser QA fixture for the native class editor and its resulting custom companion group. */
+import fs from "node:fs";
+import {createRequire} from "node:module";
+import {renderClassCompanionEditor} from "../../module/sheets/class-companion-editor.mjs";
+import {renderCompanionSection} from "../../module/sheets/companion-ui.mjs";
+const {JSDOM}=createRequire(import.meta.url)("jsdom");
+const read=p=>fs.readFileSync(new URL("../../"+p,import.meta.url),"utf8");
+const config={mode:"enabled",title:"Undead Servants",purpose:"Skeletons and spirits",minLevel:3};
+const cls={id:"necro",name:"Necromancer",type:"skill",isOwner:true,system:{skilllevel:5},flags:{"sw25-ce":{companionSection:config}}};
+const actor={type:"character",isOwner:true,system:{isEdit:true},items:[cls],flags:{"sw25-ce":{companionLinks:[{group:"class-necro",uuid:"Actor.skeleton"}]}},testUserPermission:()=>true};
+const skeleton={id:"skeleton",uuid:"Actor.skeleton",type:"monster",documentName:"Actor",name:"Skeleton",system:{sb:{level:3,description:"An existing linked creature.",parts:[{name:"Body",hp:12,mp:0}]}},testUserPermission:()=>true};
+const user={id:"player",isGM:false};
+const env={game:{user,users:[user],actors:new Map([["skeleton",skeleton]])},config:{Token:{documentClass:{canUserCreate:()=>true}}}};
+const host=read("templates/item/item-skill-sheet.hbs").match(/<section class="sw-class-companion-editor"><\/section>/)[0];
+const dom=new JSDOM('<div class="sw25 sw25v2-lite"><form><div class="tab details active">'+host+'</div></form></div><div class="sw25 sw25v2 sw25v2-pc sw-compact"><div class="tab magic active"><div class="sw-companion-host"></div></div></div>');
+const doc=dom.window.document;
+renderClassCompanionEditor({item:cls,isEditable:true},doc.body);
+renderCompanionSection({actor,isEditable:true},doc.body,env);
+for(const input of doc.querySelectorAll(".sw-class-companion-fields input"))input.setAttribute("value",input.value);
+for(const opt of doc.querySelectorAll(".sw-class-companion-fields option"))opt.toggleAttribute("selected",opt.selected);
+const css=JSON.parse(read("system.json")).styles.filter(p=>p.startsWith("css/")).map(read).join("\n");
+const html='<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}button{width:100%;margin:0 1px;font:inherit}body{margin:0;font:13px Arial;background:#ede6d9} .sw25v2-lite,.sw25v2-pc{width:100%;padding:6px}'+css+'</style></head><body>'+doc.body.innerHTML+'</body></html>';
+fs.writeFileSync(process.argv[2]??"/tmp/class-companion.html",html);

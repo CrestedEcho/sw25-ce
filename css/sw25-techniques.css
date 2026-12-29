@@ -132,3 +132,12 @@
 .sw25v2 .sw-companion-results .sw-companion-btn {display:flex;align-items:center;gap:6px;text-align:left;overflow-wrap:anywhere;}
 .sw25v2 .sw-companion-results img {width:25px;height:25px;object-fit:cover;flex:none;}
 .sw25v2 .sw-companion-results small {margin-left:auto;flex:none;}
+
+/* Class-defined companion sections, editable on the Item Details tab. */
+.sw-class-companion-editor {border:1px solid #b9a17a;border-radius:5px;margin:8px 0;padding:8px;min-width:0;}
+.sw-class-companion-editor h4 {margin:0 0 6px;font-weight:bold;color:inherit;}
+.sw-class-companion-editor .hint {overflow-wrap:anywhere;}
+.sw-class-companion-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:6px 10px;}
+.sw-class-companion-fields label {display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.sw-class-companion-fields :is(select,input) {width:100%;min-width:0;max-width:100%;}
+.sw-class-companion-save {width:auto!important;max-width:100%;height:auto;white-space:normal;padding:4px 9px;line-height:1.3;}

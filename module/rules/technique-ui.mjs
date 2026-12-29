@@ -1,4 +1,5 @@
 import { itemPowerReferencesHTML } from "./item-power-reference.mjs";
+import { classCompanionDefinition } from "./companion-links.mjs";
 import { registerCompanionRequests } from "../sheets/companion-ui.mjs";
 import { arrangeTechniqueRow } from "../sheets/technique-table.mjs";
 /** Foundry glue for the shared Techniques Engine. All actions re-resolve the actor/item,
@@ -600,10 +601,12 @@ function attachBanner(actor,type,ol) {
   const cl=T.TECHNIQUE_CLASSES[type], pref=actor.flags?.[SYS]?.techniqueStyle??{}, color=currentColor(actor,type), lvl=T.techniqueClassLevel(actor.items,cl.name);
   ol.classList.add("sw-tech-list");ol.style.setProperty("--sw-tech-color",color);
   if(pref.compact)ol.classList.add("sw-tech-compact");
-  const art=Array.from(actor.items??[]).find(i=>i.type==="skill"&&i.name.toLowerCase()===cl.name.toLowerCase())?.img;
+  const skill=Array.from(actor.items??[]).find(i=>i.type==="skill"&&i.name.toLowerCase()===cl.name.toLowerCase());
+  const art=skill?.img;
   const b=document.createElement("div");b.className="sw-tech-banner";
   b.innerHTML=`<div class="sw-tech-crest">${art?`<img src="${safe(art)}" alt="">`:`<i class="${cl.icon}"></i>`}<div><strong>${safe(cl.name)}</strong><small>${safe(cl.caption)}</small></div>${lvl?`<span>Lv. ${lvl}</span>`:""}</div><div class="sw-tech-resources">${sectionResources(actor,type)}</div>`;
-  if(type==="ridingtrick")b.querySelector(".sw-tech-crest").dataset.swCompanionJumpGroup="rider";
+  const companion=classCompanionDefinition(skill);
+  if(companion)b.querySelector(".sw-tech-crest").dataset.swCompanionJumpGroup=companion.id;
   ol.prepend(b);
   b.addEventListener("click",ev=>{
     const el=ev.target.closest("button");if(!el)return;
