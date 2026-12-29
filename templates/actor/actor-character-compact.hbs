@@ -48,16 +48,16 @@
         {{#unless system.toFellow}}
         <div data-sw-stat="hp.max" class="bar hp{{#if deathCheck.show}} downed{{/if}}" data-tooltip="{{localize 'SW25.V2.Tip.HP'}}">
           <i style="width:{{sw25pct system.hp.value system.hp.max}}%"></i>
-          <span><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/hp.svg)"></span> {{localize "SW25.V2.HP"}}
+          <span class="sw-vital-content"><span class="sw-vital-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/hp.svg)"></span> {{localize "SW25.V2.HP"}}</span><span class="sw-vital-value">
           {{#if system.isEdit}}{{system.hp.max}} + <input type="number" name="system.hp.hpmod" value="{{system.hp.hpmod}}" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.Tip.MaxMod'}}"/>
-          {{else}}<input type="number" name="system.hp.value" value="{{system.hp.value}}" data-dtype="Number"/> / {{system.hp.max}}{{/if}}</span>
+          {{else}}<input type="number" name="system.hp.value" value="{{system.hp.value}}" data-dtype="Number"/> / {{system.hp.max}}{{/if}}</span></span>
         </div>
         {{/unless}}
         <div data-sw-stat="mp.max" class="bar mp" data-tooltip="{{localize 'SW25.V2.Tip.MP'}}">
           <i style="width:{{sw25pct system.mp.value system.mp.max}}%"></i>
-          <span><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/mp.svg)"></span> {{localize "SW25.V2.MP"}}
+          <span class="sw-vital-content"><span class="sw-vital-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/mp.svg)"></span> {{localize "SW25.V2.MP"}}</span><span class="sw-vital-value">
           {{#if system.isEdit}}{{system.mp.max}} + <input type="number" name="system.mp.mpmod" value="{{system.mp.mpmod}}" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.Tip.MaxMod'}}"/>
-          {{else}}<input type="number" name="system.mp.value" value="{{system.mp.value}}" data-dtype="Number"/> / {{system.mp.max}}{{/if}}</span>
+          {{else}}<input type="number" name="system.mp.value" value="{{system.mp.value}}" data-dtype="Number"/> / {{system.mp.max}}{{/if}}</span></span>
         </div>
         {{#if system.toFellow}}<div class="roll-actiontable action-button chip"><i class="fas fa-dice-d6"></i> {{localize "SW25.ActionRoll"}}</div>{{/if}}
       </div>

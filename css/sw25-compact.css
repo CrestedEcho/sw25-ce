@@ -203,14 +203,52 @@
 .sw25v2.sw25v2-pc .sw-stat-adjusted.sw-stat-plus,.sw25v2.sw25v2-pc .sw-stat-adjusted.sw-stat-plus *:not(input){color:var(--ui-plus)!important;}
 .sw25v2.sw25v2-pc .sw-stat-adjusted.sw-stat-minus,.sw25v2.sw25v2-pc .sw-stat-adjusted.sw-stat-minus *:not(input){color:var(--ui-minus)!important;}
 .sw25v2.sw25v2-pc .sw-stat-change{display:inline-block;font-size:10px;font-family:Signika,Arial,sans-serif;line-height:1.15;padding:0 2px;margin-left:2px;white-space:nowrap;}
-/* The colored HP/MP bars need a light background for signed max modifiers. */
-.sw25v2.sw25v2-pc .bar .sw-stat-change{background:#fff5e4;border-radius:3px;}
-.sw25v2.sw25v2-pc.theme-dark .bar .sw-stat-change{background:#271c14;}
-.sw25v2.sw25v2-pc .bar .sw-stat-adjusted{color:#fff!important;}
-.sw25v2.sw25v2-pc .bar .sw-stat-adjusted .ico{color:#fff!important;}
-.sw25v2.sw25v2-pc .bar .sw-stat-adjusted .sw-stat-change{color:var(--ui-neutral)!important;}
-.sw25v2.sw25v2-pc .bar .sw-stat-adjusted.sw-stat-plus .sw-stat-change{color:var(--ui-plus)!important;}
-.sw25v2.sw25v2-pc .bar .sw-stat-adjusted.sw-stat-minus .sw-stat-change{color:var(--ui-minus)!important;}
+/* Vitals: separate signed modifiers from the white current/max numbers.
+   Opaque pastel badges retain their contrast against red and blue fills,
+   regardless of theme or how much HP/MP remains. No inherited text shadow. */
+.sw25v2.sw25v2-pc .bar:is(.hp,.mp) {
+ height:auto;min-height:1.8rem;min-width:0;
+ text-decoration:none;
+}
+.sw25v2.sw25v2-pc .bar.hp{background:#471b20;}
+.sw25v2.sw25v2-pc .bar.mp{background:#182c49;}
+.sw25v2.sw25v2-pc .bar>.sw-vital-content {
+ display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
+ gap:.2rem .36rem;padding:.19rem .3rem;
+ font-size:.95rem;line-height:1.25;color:#fff;text-decoration:none;
+ font-variant-numeric:tabular-nums;
+}
+.sw25v2.sw25v2-pc .bar .sw-vital-label,
+.sw25v2.sw25v2-pc .bar .sw-vital-value {
+ display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;
+ gap:.2em;max-width:100%;min-width:0;line-height:inherit;
+}
+.sw25v2.sw25v2-pc .bar .sw-vital-label .ico {flex:none;}
+.sw25v2.sw25v2-pc .bar .sw-vital-value input {
+ font:inherit;width:3.1em;max-width:100%;height:auto;min-height:1.35em;
+ line-height:1.25;color:#fff;text-decoration:none;
+}
+.sw25v2.sw25v2-pc .bar>.sw-vital-content.sw-stat-adjusted,
+.sw25v2.sw25v2-pc .bar>.sw-vital-content.sw-stat-adjusted *:not(input) {
+ color:#fff!important;
+}
+.sw25v2.sw25v2-pc .bar .sw-vital-bonus {
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ font:750 1em/1.2 Signika,"Segoe UI",Arial,sans-serif;
+ font-variant-numeric:tabular-nums;
+ margin:0;padding:.15em .42em;max-width:100%;
+ white-space:normal;overflow-wrap:anywhere;text-shadow:none;text-decoration:none;
+ border-radius:.35em;border:1px solid transparent;
+}
+.sw25v2.sw25v2-pc .bar>.sw-vital-content.sw-stat-adjusted .sw-vital-bonus {
+ color:#493716!important;background:#f7e6bb;border-color:#d3b778;
+}
+.sw25v2.sw25v2-pc .bar>.sw-vital-content.sw-stat-plus .sw-vital-bonus {
+ color:#174a2a!important;background:#dcefdc;border-color:#91c59d;
+}
+.sw25v2.sw25v2-pc .bar>.sw-vital-content.sw-stat-minus .sw-vital-bonus {
+ color:#771e25!important;background:#f9dddd;border-color:#dca0a4;
+}
 .sw25v2.sw25v2-pc .sw-cp-locked{display:block;color:var(--ui-minus)!important;font-size:10px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;}
 .sw25v2.sw25v2-pc .sw-feature-locked .ce7-roll,.sw25v2.sw25v2-pc .sw-feature-locked [aria-disabled="true"]{opacity:1;color:var(--muted)!important;cursor:not-allowed;}
 .sw25v2.sw25v2-pc .sw-feature-locked .sw-declare,.sw25v2.sw25v2-pc .sw-feature-locked .sw-use{opacity:.6;cursor:not-allowed;}
