@@ -21,7 +21,7 @@
       "thumbnail": "systems/sw25-ce-test/assets/sw25-ce-thumb-960x540.webp"
     }
   ],
-  "version": "3.0.0-testing.22",
+  "version": "3.0.0-testing.23",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -96,7 +96,7 @@
   ],
   "socket": true,
   "manifest": "https://raw.githubusercontent.com/CrestedEcho/sw25-ce/refs/heads/testing-manifest/system.json",
-  "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/testing-v3.0.0-testing.22/sw25-ce-test.zip",
+  "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/testing-v3.0.0-testing.23/sw25-ce-test.zip",
   "background": "systems/sw25-ce-test/assets/sw25-ce-background.webp",
   "grid": {
     "distance": 1,
