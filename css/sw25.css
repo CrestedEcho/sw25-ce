@@ -3952,7 +3952,7 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 /* Recovery result reuses live target chips, but only one recipient per dose. */
 .sw25-recovery-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
 .sw25-recovery-controls small{font-size:.85em;line-height:1.35;white-space:normal;overflow-wrap:anywhere;}
-.sw25-recovery-controls button{width:100%;min-width:0;max-width:100%;height:auto;min-height:2rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+.sw25-recovery-controls button{font-size:inherit;font-family:inherit;width:100%;min-width:0;max-width:100%;height:auto;min-height:2rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
 .sw25-recovery-controls .target-chip{display:inline-flex;align-items:center;max-width:100%;gap:.3rem;}
 .sw25-recovery-controls .target-portrait{width:28px!important;height:28px!important;object-fit:contain;flex:0 0 28px;border:none;}
 .sw25-recovery-controls .target-chip-name{min-width:0;white-space:normal;overflow-wrap:anywhere;}

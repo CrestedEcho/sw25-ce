@@ -109,8 +109,7 @@ export async function postTechnique(actor,item,{reference=false}={}) {
   const options=reference?null:await activationOptions(item,actor);
   if(!reference&&!options)return null;
   const card={version:2,options,visibility:mode,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,stage:"posted",author:game.user.id,sceneId:canvas.scene?.id??null,targets:[]};
-  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}${itemPowerReferencesHTML(item,{direct:reference})}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div><p class="hint">Posted only — no resources spent.</p>${meta.manual?`<div class="sw-tech-review">${safe(meta.manual)}</div>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
-  if(reference)data.content=data.content.replace("Posted only — no resources spent.","Reference only — no resources spent.");
+  const data={speaker:speaker(actor),content:`<div class="sw25 sw-tech-chat">${heading(item,actor)}${itemPowerReferencesHTML(item,{direct:reference})}<details class="sw-tech-details"><summary>Technique details</summary>${await enrich(item)}</details><div class="sw-tech-actions"></div>${reference?'<p class="hint">Reference only — no resources spent.</p>':""}${meta.manual?`<details class="sw-tech-manual"><summary>Manual guidance</summary><div class="sw-tech-review">${safe(meta.manual)}</div></details>`:""}</div>`,flags:reference?{}:{[SYS]:{techniqueCard:card}}};
   // A description preview can be shown privately to the author. Blind resolution itself is blocked; never disclose blind dice.
   const f=rollModeFields(mode==="blindroll"?"gmroll":mode,{selfId:game.user.id,gmIds:Array.from(game.users??[]).filter(u=>u.isGM).map(u=>u.id)});
   if(f.whisper.length)data.whisper=f.whisper;
@@ -124,7 +123,7 @@ function activationControls(item,actor) {
     const stones=usableStones(actor.items);
     if(stones.length)out+=`<details><summary>Optional Mako Stones (max ${makoLimit(actor.system?._rules?.active)})</summary>${stones.map(m=>`<label class="sw-tech-opt"><input type="checkbox" data-tech-stone="${safe(m.id)}"> ${safe(m.name)} (${m.value} MP)</label>`).join("")}</details>`;
   }
-  if(opt.hp||opt.hpRoll)out+=`<small>HP cost: ${safe(s.hpcost??s.basehpcost)}${opt.hpRoll?" (roll on Resolve)":""}</small>`;
+  if(opt.hp||opt.hpRoll)out+=`<small>HP cost: ${safe(s.hpcost??s.basehpcost)}${opt.hpRoll?" (rolled on activation)":""}</small>`;
   if(item.type==="magicalsong") {
     const bits=T.RHYTHM.map(({key,label})=>s.type==="final"?`${label} −${n(s[key+"cost"])}`:`${label} +${n(s[key+"get"])}${n(s[key+"add"])?` (+${n(s[key+"add"])} flourish)`:""}`).filter(x=>!/ [−+]0$/.test(x));
     out+=`<small>${bits.map(safe).join(" · ")}${s.type==="song"&&n(s.singpoint)?` · Flourish ${n(s.singpoint)}`:""}</small>`;
@@ -148,18 +147,24 @@ function activationControls(item,actor) {
   }
   return out;
 }
-function resolveLabel(item,options,actor) {
-  const s=item.system??{},check=T.techniqueCheck(item,options,actor);if(check)return check.fixed!=null?"Resolve fixed Success Value":"Roll "+check.name;return item.type==="magicalsong"&&s.type==="song"?"Roll Performance":item.type==="magicalsong"&&s.type==="final"?"Roll Finale Performance":item.type==="enhancearts"?"Activate technique":item.type==="alchemytech"?"Resolve Evocation":"Resolve";
-
+/** A single explicit button describes what the player is actually doing. */
+export function techniqueActivationPresentation(item,options={},actor=null){
+  const check=T.techniqueCheck(item,options,actor);
+  if(check?.fixed!=null)return {label:"Use fixed success value",note:`Fixed success value: ${check.fixed} · no check roll`};
+  if(check)return {label:item.type==="magicalsong"&&item.system?.type==="final"?"Roll Finale Performance":"Roll "+check.name,note:"Check required"};
+  const cost=T.resolveOptions(item,stateOf(actor??{}),actor?.items??[]).hpRoll;
+  if(cost)return {label:"Roll HP cost & activate",note:"No technique check required"};
+  const labels={alchemytech:"Activate evocation",phasearea:"Register Aspect",tactics:"Activate stratagem"};
+  return {label:labels[item.type]??"Activate technique",note:"No check required"};
 }
 async function activationOptions(item,actor) {
   const content=`<div class="sw-tech-activation">${heading(item,actor)}<p>Choose costs and timing before posting. No resources are spent until you resolve the resulting chat card.</p>${activationControls(item,actor)}</div>`;
   return foundry.applications.api.DialogV2.prompt({window:{title:`Prepare ${item.name}`},content,ok:{label:"Post to chat",callback:(_e,b)=>chooseOptions(b.form,item)},rejectClose:false}).catch(()=>null);
 }
 function activationSummary(options,actor) {
-  if(!options)return "Activation options not yet selected.";
-  const parts=[options.action&&`Action: ${options.action}`,options.rank&&`Rank: ${options.rank.toUpperCase()}`,options.qi&&`Qi: ${options.qi}`,options.stones?.length&&`Mako: ${options.stones.map(id=>actor.items.get(id)?.name??"unavailable").join(", ")}`,options.confirmed&&"Prerequisites confirmed",options.override&&"GM adjudication"].filter(Boolean);
-  return parts.join(" · ")||"Standard activation";
+  if(!options)return "";
+  const parts=[options.action&&`Action: ${options.action}`,options.rank&&`Rank: ${options.rank.toUpperCase()}`,options.qi&&`Qi: ${options.qi}`,options.stones?.length&&`Mako: ${options.stones.map(id=>actor.items.get(id)?.name??"unavailable").join(", ")}`,options.override&&"GM adjudication"].filter(Boolean);
+  return parts.join(" · ");
 }
 function resultHTML(c) {
   const r=c.result??{},checks=(c.lines??[]).map(x=>`<div>${safe(x)}</div>`).join("");
@@ -190,15 +195,22 @@ function techniquePowerComplete(c,targets){
   if(c.damageMode!=="individual")return !!(c.power&&!c.chain?.pending&&!c.power.fumble);
   return !!targets&&targets.filter(t=>t.outcome!=="skip").every(t=>{const p=techniquePowerFor(c,t);return p.chain&&!p.chain.pending&&p.power;});
 }
-async function renderCard(message,el) {
+export async function renderCard(message,el) {
   const card=cards(message); if(!card||message.isContentVisible===false||message.blind)return;
   const box=el.querySelector?.(".sw-tech-actions"); if(!box)return;
   const d=await docs(card);
   if(!d){box.innerHTML="<small>Original actor or technique unavailable. Manual review.</small>";return;}
   const {actor,item}=d, can=cardCanEdit(message,actor);
-  box.innerHTML="<h4>1 · Posted</h4>";
+  box.innerHTML="";
+  // Legacy cards had a permanent "Posted only" hint even after resources
+  // were spent. The current stage owns that note instead.
+  const legacyHint=box.parentElement?.querySelector?.(":scope > p.hint");
+  if(legacyHint?.textContent.trim()==="Posted only — no resources spent.")legacyHint.hidden=true;
+  const summary=activationSummary(card.options,actor);
+  const summaryHTML=summary?`<small>${safe(summary)}</small>`:"";
   if(card.stage==="posted"){
-    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolve</h4><small>${safe(activationSummary(card.options,actor))}</small>${can?`<button type="button" data-tech-resolve>${safe(resolveLabel(item,card.options,actor))}</button>`:"<small>Source owner resolves the action.</small>"}<h4>3 · Apply</h4><small>Available after resolution.</small>`);
+    const action=card.options?techniqueActivationPresentation(item,card.options,actor):{label:"Choose activation options",note:"Choose action timing and costs."};
+    box.insertAdjacentHTML("beforeend",`${summaryHTML}<small class="sw-tech-check-note">${safe(action.note)}</small>${can?`<button type="button" data-tech-resolve>${safe(action.label)}</button>`:"<small>Source owner uses the technique.</small>"}<small>No resources spent yet.</small>`);
     box.querySelector("[data-tech-resolve]")?.addEventListener("click",()=>resolveCard(message));
   } else if(card.stage==="resolving"||card.stage==="applying"||card.stage==="rolling-power"){
     box.insertAdjacentHTML("beforeend",`<p>${card.stage==="resolving"?"Resolving resources and rolls…":card.stage==="rolling-power"?"Rolling power…":"Applying to targets…"} Do not repeat the action.</p>`);
@@ -206,7 +218,7 @@ async function renderCard(message,el) {
     box.insertAdjacentHTML("beforeend",`<p>${safe(card.error??"Manual review needed. Check resources/effects before creating a new card.")}</p>`);
   } else {
     const r=card.result??{};
-    box.insertAdjacentHTML("beforeend",`<h4>2 · Resolved</h4><small>${safe(activationSummary(card.options,actor))}</small>${resultHTML(card)}<h4>3 · ${card.stage==="applied"?"Applied":"Apply"}</h4>`);
+    box.insertAdjacentHTML("beforeend",`${summaryHTML}${resultHTML(card)}`);
     if(card.stage==="applied")box.insertAdjacentHTML("beforeend",`<small>Completed: ${safe((card.applied??[]).join(", ")||"no eligible recipients")}.${card.skipped?` ${card.skipped} skipped/negated.`:""} No repeat application.</small>`);
     else if(card.stage==="registered")box.insertAdjacentHTML("beforeend","<small>Aspect registered. At the end of the Geomancer’s turn resolve the active Aspect group against one randomly determined eligible target. Qi is not spent again.</small>");
     else if(r.failed || !r.allowEffect) box.insertAdjacentHTML("beforeend","<small>Manual adjudication only. No automatic effect.</small>");
@@ -248,7 +260,7 @@ async function renderCard(message,el) {
       const hasInstant=Object.values(r.instant??{}).some(v=>typeof v==="number"&&v>0), eligible=(r.changes?.length||r.duration?.sustained||r.duration?.condition||r.duration?.rounds||r.duration?.seconds||hasInstant||r.powerResult||r.pendingEdge||r.pendingTactics);
       if(eligible){
         const ready=!requiresTargets||techniqueTargets(message,card,actor)!=null;
-        box.insertAdjacentHTML("beforeend",`<div class="sw-tech-pending"><strong>Not yet applied</strong><small>${requiresTargets?"Complete the selected targets’ resistance decisions.":"Select eligible target tokens and confirm application."}</small></div>${ready?`<button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to Targets"}</button>`:""}`);
+        box.insertAdjacentHTML("beforeend",`${ready?`${!requiresTargets&&r.target!=="self"?'<small>Select eligible target tokens.</small>':""}<button type="button" data-tech-apply>${r.target==="self"?"Apply to self":"Apply to Targets"}</button>`:'<small>Complete the selected targets’ resistance decisions.</small>'}`);
         box.querySelector("[data-tech-apply]")?.addEventListener("click",()=>requestApply(message));
       }else box.insertAdjacentHTML("beforeend","<small>No structured numerical effect. Resolve the remaining details manually.</small>");
     }
@@ -573,7 +585,7 @@ function sectionResources(actor,type) {
   if(type==="phasearea")return `<div class="sw-tech-resource-grid">${T.QI.map(x=>counter(actor,T.qiSelector(x.key),x.label,x.color)).join("")}</div><div class="sw-tech-rich">${st.geograph?`<b>Geograph deployed</b> · caps ${T.QI.map(x=>n(st.geograph.caps?.[x.key])).join("/")}`:"Geograph retracted"} ${st.geograph?btn("gather-qi","Gather +1 (manual)")+" "+btn("retract","Retract"):btn("deploy","Deploy Geograph")}</div>${Object.values(st.aspects).length?`<div class="sw-tech-aspect-ledger"><b>Registered Aspects</b>${Object.values(st.aspects).map(a=>`<div>${safe(actor.items.get(a.itemId)?.name??a.slug)} · ${a.qi} Qi</div>`).join("")}${btn("aspects","Resolve Aspects (end turn)")}</div>`:""}`;
   if(type==="ridingtrick")return `<div class="sw-tech-rich">${st.mounted?`<b>Mounted: ${safe(st.mounted)}</b> ${btn("dismount","Dismount")}`:"Not mounted "+btn("mount","Set mount")}</div>`;
   if(type==="infusion")return `<div class="sw-tech-rich"><b>${st.transformed?"Transformed / multi-section form":"Human / base form"}</b> ${btn("form",st.transformed?"End transformed form":"Confirm transformed form")}<small>Choose actual sections in the application dialog.</small></div>`;
-  if(type==="essenceweave"||type==="barbarousskill")return `<div class="sw-tech-rich"><b>HP ${n(actor.system.hp?.value)} / ${n(actor.system.hp?.max)}</b><span class="sw-tech-meter"><i style="width:${Math.max(0,Math.min(100,n(actor.system.hp?.value)/Math.max(1,n(actor.system.hp?.max))*100))}%"></i></span><small>HP cost rolled on Resolve.</small></div>`;
+  if(type==="essenceweave"||type==="barbarousskill")return `<div class="sw-tech-rich"><b>HP ${n(actor.system.hp?.value)} / ${n(actor.system.hp?.max)}</b><span class="sw-tech-meter"><i style="width:${Math.max(0,Math.min(100,n(actor.system.hp?.value)/Math.max(1,n(actor.system.hp?.max))*100))}%"></i></span><small>HP costs are paid on activation.</small></div>`;
   return "";
 }
 async function classAction(actor,action) {
@@ -635,7 +647,7 @@ export function hookSheet(app,html) {
     li.classList.add("sw-tech-row");
     const label=li.querySelector(".item-label");const desc=li.querySelector(".item-description");
     if(label&&!label.classList.contains("sw-tech-name")){
-      label.classList.add("sw-tech-name");label.title="Prepare technique (no resources spent until Resolve)";
+      label.classList.add("sw-tech-name");label.title="Prepare technique (no resources spent until activation)";
       label.setAttribute("role","button");label.tabIndex=0;
       const post=e=>{e.preventDefault();e.stopImmediatePropagation();postTechnique(actor,item);};
       label.addEventListener("click",post,{capture:true});label.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")post(e);});
