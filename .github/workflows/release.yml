@@ -4,12 +4,13 @@ on:
   push:
     branches:
       - main
+      - release/ce45
 
 permissions:
   contents: read
 
 concurrency:
-  group: sw25-ce-main-release
+  group: sw25-ce-main-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -145,6 +146,7 @@ jobs:
           PY
 
       - name: Create draft release with assets
+        if: github.ref == 'refs/heads/main'
         id: create-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,17 +154,20 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
+          NOTES=(--notes "Automated Foundry VTT release ${RELEASE_VERSION}.")
+          if [[ "$RELEASE_VERSION" == "3.0.0-ce.45-release" ]]; then NOTES=(--notes-file docs/CE45-UPGRADE.md); fi
           gh release create "$RELEASE_TAG" \
             "$RUNNER_TEMP/sw25-release/system.json" \
             "$RUNNER_TEMP/sw25-ce.zip" \
             --draft \
             --target "$GITHUB_SHA" \
             --title "Sword World 2.5 ${RELEASE_VERSION}" \
-            --notes "Automated Foundry VTT release ${RELEASE_VERSION}."
+            "${NOTES[@]}"
           assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | sort | join(",")')"
           test "$assets" = "sw25-ce.zip,system.json"
 
       - name: Publish verified release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -170,7 +175,7 @@ jobs:
         run: gh release edit "$RELEASE_TAG" --draft=false --latest
 
       - name: Remove unpublished draft if release processing failed
-        if: failure() && steps.version.outcome == 'success'
+        if: failure() && github.ref == 'refs/heads/main' && steps.version.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

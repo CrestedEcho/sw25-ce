@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## CE.45 — Player and GM workflow update
+
+This full release brings the CE Testing 1–25 improvements into the stable system namespace.
+
+- Redesigned responsive character, creature and NPC sheets, persistent vitals, readable active-effect indicators, quick combat actions, collapsible favorites, preserved journals, expandable items and techniques, and source-cited check explanations.
+- Power Table search and chat references, staged critical rolls, fumbles, recorded modifiers, reusable recovery and dynamic recipient selection, native casting and resistance controls, and concise resolution instructions.
+- Reviewed 629 spell records: shared numerical and duration tracking workflows, explicit manual adjudication of special cases, and deferred ammunition. Existing unmodified compendium copies use the new profiles without reimport.
+- Improved technique cards, feat ledger (automatic, learned, race and class bonus), declared feats, Fairy Tamer contracts, deity-linked Priest spells, native Birth & Backgrounds, configurable class companion panels and summon ownership checks.
+- Modular NPC/monster actions, loot/inventory links, independent reward XP, optional homebrew checks, fixed/rolled initiative selection, and Token Flip self-reference repair.
+- Supports Custom Status Rings where enabled, and continues to use existing rest/sleep, equipment, and shared character-rules workflows.
+
+Update order: stable system CE.45, CE Compendium 0.4.0, Character Creator 0.3.0. Back up your complete world and installed packages before updating. No system-ID conversion is needed for stable worlds. Old chat messages keep their original workflows; create fresh chat cards for new behavior. See [upgrade notes](docs/CE45-UPGRADE.md) for migration and limitations.
+
 ## CE Testing 16 (testing channel only)
 
 - Fairy Contract summary now reflows with a bounded renewal button; narrow sheets stack the summary and action. Spell rows keep the favorite star and one free Post control in their action column. Unavailable spells explicitly show their eligibility reason; eligible spells show Cast, and GMs see a clearly labeled per-cast override instead of Review. No changes to contract, equipment, or casting rules.

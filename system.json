@@ -21,7 +21,7 @@
       "thumbnail": "systems/sw25-ce/assets/sw25-ce-thumb-960x540.webp"
     }
   ],
-  "version": "3.0.0-ce.37-release",
+  "version": "3.0.0-ce.45-release",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -74,48 +74,6 @@
       "label": "Macros",
       "type": "Macro",
       "path": "packs/macro"
-    },
-    {
-      "name": "sw25-classes",
-      "label": "SW2.5 Classes",
-      "type": "Item",
-      "path": "packs/sw25-classes",
-      "system": "sw25-ce"
-    },
-    {
-      "name": "sw25-feats",
-      "label": "SW2.5 Combat Feats",
-      "type": "Item",
-      "path": "packs/sw25-feats",
-      "system": "sw25-ce"
-    },
-    {
-      "name": "sw25-spells",
-      "label": "SW2.5 Spells",
-      "type": "Item",
-      "path": "packs/sw25-spells",
-      "system": "sw25-ce"
-    },
-    {
-      "name": "sw25-items",
-      "label": "SW2.5 Items",
-      "type": "Item",
-      "path": "packs/sw25-items",
-      "system": "sw25-ce"
-    },
-    {
-      "name": "sw25-monsters",
-      "label": "SW2.5 Monsters",
-      "type": "Actor",
-      "path": "packs/sw25-monsters",
-      "system": "sw25-ce"
-    },
-    {
-      "name": "sw25-gods",
-      "label": "SW2.5 Gods",
-      "type": "JournalEntry",
-      "path": "packs/sw25-gods",
-      "system": "sw25-ce"
     }
   ],
   "packFolders": [
@@ -138,7 +96,7 @@
   ],
   "socket": true,
   "manifest": "https://github.com/CrestedEcho/sw25-ce/releases/latest/download/system.json",
-  "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/v3.0.0-ce.37-release/sw25-ce.zip",
+  "download": "https://github.com/CrestedEcho/sw25-ce/releases/download/v3.0.0-ce.45-release/sw25-ce.zip",
   "background": "systems/sw25-ce/assets/sw25-ce-background.webp",
   "grid": {
     "distance": 1,

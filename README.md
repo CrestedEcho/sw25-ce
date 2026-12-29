@@ -57,7 +57,7 @@ fine rules calls stay with the players and the GM.
 | Languages | English, 日本語, 한국어. New sw25-ce text is English only for now. |
 | Older Foundry | Use the [original sw25-fvtt](https://github.com/jeannjeann/sw25-fvtt) on v13 or older. |
 
-> **Always back up your world before updating.** Updates never delete your data, but a backup costs nothing.
+> **Always back up your world and installed packages before updating.** See the [CE.45 upgrade notes](docs/CE45-UPGRADE.md) for the update sequence, tested features, and manual mechanics.
 
 ---
 
