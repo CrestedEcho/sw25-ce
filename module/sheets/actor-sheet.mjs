@@ -4,6 +4,7 @@ import { fairyContractModel, fairyEligibility, fairyTamerLevel } from "../rules/
 import { bindFairyContractUI } from "./fairy-contract-ui.mjs";
 import { handleCompanionDrop, renderCompanionSection } from "./companion-ui.mjs";
 import { decorateMagicClassHeaders } from "./magic-class-headers.mjs";
+import { renderPriestDeityCard } from "./priest-deity.mjs";
 import { dispatchItemEffects, applyItemEffectCopies, itemEffectTemplates, currentEffectClock, sourceForItem } from "../rules/item-effect-transfer.mjs";
 import { nonCombatFeats } from "../rules/noncombat.mjs";
 import {
@@ -219,6 +220,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       if (this.actor.type === "character" && root) {
         decorateMagicClassHeaders(this.actor, root);
         renderCompanionSection(this, root);
+        await renderPriestDeityCard(this, root);
       }
       this._sw25RestoreScroll(scrollSnap);
       globalThis.sw25ApplyTheme?.(this.element?.[0] ?? this.element);

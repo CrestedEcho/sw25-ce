@@ -84,6 +84,9 @@ export async function syncGrants(actor, cls, { removed = false, prompt = true } 
   const plan = planGrants(raw, removed ? 0 : cls.system.skilllevel, choices, granted, overrides);
   const add = [];
   for (const w of plan.add) {
+    // A manually added spell with the exact canonical ref already satisfies the
+    // actor's possession. Keep it manual; never duplicate or adopt/delete it.
+    if (w.kind === "spell" && actor.items.some(i => i.type === "spell" && !i.getFlag(SYS,"autoFrom") && i.getFlag(SYS,"slug") === w.ref)) continue;
     const src = await resolveRef(w.kind, w.ref);
     if (!src) { console.warn(`sw25-ce | grant not found: ${w.kind} ${w.ref}`); continue; }
     const obj = src.toObject(); delete obj._id;

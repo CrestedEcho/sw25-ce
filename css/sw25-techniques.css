@@ -141,3 +141,93 @@
 .sw-class-companion-fields label {display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;}
 .sw-class-companion-fields :is(select,input) {width:100%;min-width:0;max-width:100%;}
 .sw-class-companion-save {width:auto!important;max-width:100%;height:auto;white-space:normal;padding:4px 9px;line-height:1.3;}
+
+/* Priest deity card: warm gold on a dark crest, light/dark themed body.
+   The card is independent of the magic list so an unconfigured priest can
+   still choose a faith, and editing never removes the journal or progression. */
+.sw25v2.sw25v2-pc .sw-priest-host:empty { display:none; }
+.sw25v2.sw25v2-pc .sw-priest-deity {
+  container-type:inline-size;min-width:0;max-width:100%;margin:.6rem 0;
+  border:1px solid var(--cp-border,var(--line));border-radius:7px;overflow:hidden;
+  background:var(--cp-cell,var(--panel));color:var(--ink);
+  font-size:.9rem;line-height:1.35;
+}
+.sw25v2.sw25v2-pc .sw-priest-banner {
+  display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;padding:.65rem;
+  background:linear-gradient(115deg,#2b2020,#504129);
+  border-bottom:2px solid #c4aa76;color:#fff6e9;
+}
+.sw25v2.sw25v2-pc .sw-priest-portrait {
+  width:4.8rem;height:4.8rem;flex:none;object-fit:cover;
+  border:1px solid #c4aa76;border-radius:6px;background:#302722;
+}
+.sw25v2.sw25v2-pc .sw-priest-titles {
+  flex:1 1 9rem;min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+.sw25v2.sw25v2-pc .sw-priest-eyebrow {
+  display:block;font-size:.8rem;font-weight:700;color:#ecd7a8;
+  letter-spacing:.025em;
+}
+.sw25v2.sw25v2-pc .sw-priest-name {
+  margin:.1rem 0;font:700 1.3rem/1.15 Georgia,serif;color:#fff6e9!important;
+  border:0;text-shadow:none;white-space:normal;overflow-wrap:anywhere;
+}
+.sw25v2.sw25v2-pc .sw-priest-subtitle {display:block;font-size:.9rem;color:#fff6e9;overflow-wrap:anywhere;}
+.sw25v2.sw25v2-pc .sw-priest-actions {
+  display:flex;flex:0 1 auto;flex-wrap:wrap;align-items:center;gap:.3rem;
+  min-width:0;max-width:100%;
+}
+.sw25v2.sw25v2-pc .sw-priest-button {
+  width:auto!important;max-width:100%;min-width:0;height:auto;min-height:1.9rem;
+  margin:0;padding:.2rem .55rem;border:1px solid #c4aa76;border-radius:5px;
+  color:#482d21!important;background:#fff1d6!important;
+  font:700 .85rem/1.3 Signika,"Segoe UI",Arial,sans-serif;
+  white-space:normal;overflow-wrap:anywhere;text-shadow:none;box-shadow:none;
+}
+.sw25v2.sw25v2-pc .sw-priest-button:hover {background:#f3d99e!important;}
+.sw25v2.sw25v2-pc .sw-priest-button:disabled {opacity:.65;cursor:wait;}
+.sw25v2.sw25v2-pc .sw-priest-body {padding:.55rem .65rem;min-width:0;overflow-wrap:anywhere;}
+.sw25v2.sw25v2-pc .sw-priest-meta {
+  display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin-bottom:.45rem;
+}
+.sw25v2.sw25v2-pc .sw-priest-meta>span {
+  padding:.13em .45em;border:1px solid var(--cp-border,var(--line));border-radius:4px;
+  font-size:.8rem;font-weight:700;line-height:1.3;max-width:100%;
+}
+.sw25v2.sw25v2-pc .sw-priest-rank {background:#f7e6bb;color:#493716!important;border-color:#bfaa72!important;}
+.sw25v2.sw25v2-pc .sw-priest-count {background:var(--cp-group,var(--panel));color:var(--ink)!important;}
+.sw25v2.sw25v2-pc .sw-priest-symbol {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.2rem .5rem;
+  margin:.25rem 0 .5rem;color:var(--ink);font-size:.85rem;
+}
+.sw25v2.sw25v2-pc .sw-priest-symbol b {color:var(--ui-heading,var(--ink));}
+.sw25v2.sw25v2-pc .sw-priest-progression h4 {
+  margin:.2rem 0 0;padding:.35rem .45rem;border:0;border-radius:4px 4px 0 0;
+  font-size:.9rem;line-height:1.3;font-weight:700;color:#fff6e9!important;
+  background:#594129;text-shadow:none;
+}
+.sw25v2.sw25v2-pc .sw-priest-spells {list-style:none;margin:0;padding:0;}
+.sw25v2.sw25v2-pc .sw-priest-spell {
+  display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:center;gap:.3rem .5rem;padding:.28rem .35rem;
+  border-bottom:1px solid var(--cp-border,var(--line));min-width:0;
+}
+.sw25v2.sw25v2-pc .sw-priest-spellname {min-width:0;font-weight:700;overflow-wrap:anywhere;}
+.sw25v2.sw25v2-pc .sw-priest-lvl {font-size:.8rem;font-weight:700;color:var(--ui-heading,var(--ink));}
+.sw25v2.sw25v2-pc .sw-priest-state {
+  justify-self:end;padding:.12em .4em;max-width:100%;border:1px solid transparent;border-radius:4px;
+  font-size:.78rem;line-height:1.25;font-weight:700;text-align:center;overflow-wrap:anywhere;
+}
+.sw25v2.sw25v2-pc .sw-priest-known {background:#dcefdc;color:#174a2a!important;border-color:#91c59d;}
+.sw25v2.sw25v2-pc .sw-priest-missing {background:#f9dddd;color:#771e25!important;border-color:#dca0a4;}
+.sw25v2.sw25v2-pc :is(.sw-priest-upcoming,.sw-priest-not-granted) {background:var(--cp-group,var(--panel));color:var(--ink)!important;border-color:var(--cp-border,var(--line));}
+.sw25v2.sw25v2-pc .sw-priest-note {margin:.35rem 0;font-size:.85rem;line-height:1.4;color:var(--ink);}
+.sw25v2.sw25v2-pc .sw-priest-warning {color:var(--ui-minus,#a1262b);font-weight:700;}
+@container (max-width:340px) {
+  .sw25v2.sw25v2-pc .sw-priest-portrait {width:3.7rem;height:3.7rem;}
+  .sw25v2.sw25v2-pc .sw-priest-titles {flex-basis:7rem;}
+  .sw25v2.sw25v2-pc .sw-priest-actions {flex-basis:100%;}
+  .sw25v2.sw25v2-pc .sw-priest-symbol {grid-template-columns:minmax(0,1fr);}
+  .sw25v2.sw25v2-pc .sw-priest-spell {grid-template-columns:max-content minmax(0,1fr);}
+  .sw25v2.sw25v2-pc .sw-priest-spell .sw-priest-state {grid-column:2;justify-self:start;}
+}
