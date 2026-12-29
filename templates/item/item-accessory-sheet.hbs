@@ -217,9 +217,7 @@
             <input class="property--value" id="{{item._id}}system.resusequantity" type="text" name="system.resusequantity" value="{{system.resusequantity}}" data-dtype="Number" placeholder="{{localize "SW25.Item.Resquantity"}}"{{#unless system.isEdit}} disabled {{/unless}}/>
             <input class="checkbox--hidden" id="{{item._id}}system.autouseres" type="checkbox" name="system.autouseres" data-dtype="Boolean" {{#if system.autouseres}} checked {{/if}}{{#unless system.isEdit}} disabled {{/unless}}/>
             <label class="checkbox--label" for="{{item._id}}system.autouseres">{{localize "SW25.Item.AutoUseres"}}</label>
-              </span>
             </div>
-          </div>
         </fieldset>
       </fieldset>
 
@@ -250,6 +248,7 @@
     <section class="tab effects" data-group="primary" data-tab="effects">
       {{> "systems/sw25-ce/templates/item/parts/item-effects.hbs"}}
     </section>
+  </section>
   </main>
 </section>
 </form>

@@ -612,3 +612,111 @@ body.theme-dark .sw-skc-card.grants .sw-skc-card-grant i,.theme-dark .sw-skc-car
 .sw25v2 .skc-reference{flex-basis:100%;}
 .sw25v2.sw25v2-pc .sw-cp-matrix th{background:var(--ui-header-bg)!important;color:var(--ui-heading)!important;}
 .sw25v2.sw25v2-pc .sw-cp-matrix h3,.sw25v2.sw25v2-pc .sw-cp-matrix h3 small{color:var(--ink)!important;}
+
+/* Item windows have one bounded content scroller. Both the legacy class/session
+   form and the newer .sw25item header/main layout share these rules; actor
+   windows retain their own scroll behavior. The header and navigation occupy
+   normal-flow space, rather than floating over the editor on a transparent
+   sticky layer. */
+.window-app.sw25-item-scroll .window-content {
+ display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
+}
+.sw25-item-scroll .window-content>form {
+ --item-header-solid:#f1e5ce;
+ display:flex!important;flex:1 1 0;flex-direction:column;
+ height:100%!important;max-height:100%;min-height:0!important;min-width:0;
+ overflow:hidden!important;box-sizing:border-box;container-type:inline-size;
+}
+.sw25-item-scroll .window-content>form.theme-dark {--item-header-solid:#342820;}
+.sw25-item-scroll .window-content>form * {box-sizing:border-box;}
+.sw25-item-scroll .window-content>form>.sheet-header,
+.sw25-item-scroll .sw25item>.header {
+ position:relative;top:auto;z-index:auto;flex:0 0 auto;min-height:0;min-width:0;
+ background-color:var(--item-header-solid)!important;overflow:visible;
+}
+ .sw25-item-scroll .window-content>form>.sheet-header {display:flex;align-items:center;gap:6px;}
+.sw25-item-scroll .window-content>form>.sheet-tabs,
+.sw25-item-scroll .sw25item>.main>.sheet-tabs {
+ flex:0 0 auto;position:relative;top:auto;z-index:auto;min-width:0;flex-wrap:wrap;
+ background-color:var(--item-header-solid)!important;margin-top:0;
+}
+.sw25-item-scroll .sheet-tabs .item {min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3;}
+.sw25-item-scroll .window-content>form>.sheet-body,
+.sw25-item-scroll .sw25item>.main>.sheet-body {
+ position:static!important;top:auto;z-index:auto;margin:0;flex:1 1 0;
+ min-height:0!important;min-width:0;height:auto!important;max-width:100%;
+ overflow-y:auto!important;overflow-x:auto!important;overscroll-behavior:contain;
+}
+.sw25-item-scroll .sheet-body>.tab {height:auto!important;min-height:0;min-width:0;overflow-wrap:anywhere;}
+.sw25-item-scroll .sheet-body>.tab.active {display:flow-root;}
+.sw25-item-scroll .sheet-body>.tab .editor {height:auto!important;min-height:4rem;max-width:100%;min-width:0;overflow:visible;}
+.sw25-item-scroll .sheet-body>.tab .editor-content {
+ height:auto;max-height:none;overflow:visible;overflow-wrap:anywhere;line-height:1.45;
+}
+.sw25-item-scroll .sheet-body>.tab .editor-content img {max-width:100%;height:auto;}
+.sw25-item-scroll .sheet-body>.tab .editor-content :is(pre,code) {white-space:pre-wrap;overflow-wrap:anywhere;}
+.sw25-item-scroll .sheet-body>.tab .editor-content table {max-width:100%;table-layout:fixed;overflow-wrap:anywhere;}
+.sw25-item-scroll .sheet-body>.tab :is(input,select,textarea) {max-width:100%;min-width:0;}
+.sw25-item-scroll .sheet-header .header-fields {min-width:0;}
+.sw25-item-scroll .sheet-header .profile-img {flex:0 0 auto;max-width:min(24%,5rem);height:auto;object-fit:contain;}
+.sw25-item-scroll :is(.sheet-header,.sw25item>.header) h1.charname {
+ height:auto;min-height:0;line-height:1.25;margin:0 0 4px;
+ font-size:clamp(1.15rem,4cqi,1.55rem);overflow-wrap:anywhere;white-space:normal;
+}
+.sw25-item-scroll :is(.sheet-header,.sw25item>.header) h1.charname input {
+ width:100%;min-height:1.8em;height:auto;font:inherit;line-height:inherit;
+}
+.sw25-item-scroll .sheet-header .header-fields :is(.grid,.resource) {min-width:0;overflow-wrap:anywhere;}
+/* Grid-based item templates (race, spell, feat, weapon, consumable, etc.). */
+.sw25-item-scroll .window-content>form>.sw25item {
+ flex:1 1 0;height:100%;min-height:0;min-width:0;
+ grid-template-rows:auto minmax(0,1fr);
+}
+.sw25-item-scroll .sw25item>.main {
+ display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
+}
+.sw25-item-scroll .sw25item>.header {
+ gap:4px;align-items:start;
+ grid-template-areas:"img title toggle" "img subtitle activate";
+ grid-template-rows:auto auto;
+ grid-template-columns:minmax(3rem,5rem) minmax(0,1fr) minmax(3rem,auto);
+ padding:5px;overflow-wrap:anywhere;
+}
+.sw25-item-scroll .sw25item>.header>* {min-width:0;max-width:100%;}
+.sw25-item-scroll .sw25item>.header .profile-img {width:100%;height:auto;max-height:5rem;margin:0;}
+.sw25-item-scroll .sw25item>.header .togglearea {grid-area:toggle;position:static;justify-self:end;align-self:start;padding:2px;}
+.sw25-item-scroll .sw25item>.header .header__activate {max-width:8rem;overflow-wrap:anywhere;}
+.sw25-item-scroll .sw25item>.header .header__subtitle {overflow:visible;min-width:0;}
+.sw25-item-scroll .sw25item>.header .header__subtitle--overview {
+ overflow-wrap:anywhere;white-space:normal;
+}
+.sw25-item-scroll .sheet-header .nobreak {white-space:normal;}
+/* Class sidebar no longer consumes most of a narrow Item window. */
+@container (max-width:420px) {
+ .sw25-item-scroll .sw25item>.header {
+  grid-template-areas:"img title toggle" "img subtitle subtitle" "activate activate activate";
+  grid-template-columns:minmax(2.5rem,3.5rem) minmax(0,1fr) auto;
+  grid-template-rows:auto auto auto;
+ }
+ .sw25-item-scroll .sw25item>.header .header__activate {
+  display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:100%;
+ }
+ .sw25-item-scroll .sheet-body>.tab.description>.grid.grid-4col {grid-template-columns:minmax(0,1fr);}
+ .sw25-item-scroll .sheet-body>.tab.description>.grid.grid-4col>.main {grid-column:1/-1;min-width:0;}
+ .sw25-item-scroll .sheet-body>.tab.description>.grid.grid-4col>.sidebar {grid-column:1/-1;min-width:0;}
+}
+
+/* Single-panel Birth & Background Items use the same bounded body without a
+   tab bar; the informative header and rules prose remain distinct. */
+.sw25-item-scroll .sw-background>.main>.sheet-body {
+ padding: .65rem;overflow-wrap:anywhere;
+}
+.sw25-item-scroll .sw-background .sheet-body>.editor {
+ height:auto!important;min-height:4rem;max-width:100%;min-width:0;overflow:visible;
+}
+.sw25-item-scroll .sw-background .sheet-body>.editor .editor-content {
+ height:auto;max-height:none;overflow:visible;overflow-wrap:anywhere;line-height:1.45;
+}
+.sw25-item-scroll .sw-background .editor-content img {max-width:100%;height:auto;}
+.sw25-item-scroll .sw-background .editor-content :is(pre,code) {white-space:pre-wrap;overflow-wrap:anywhere;}
+.sw25-item-scroll .sw-background .editor-content table {max-width:100%;table-layout:fixed;overflow-wrap:anywhere;}

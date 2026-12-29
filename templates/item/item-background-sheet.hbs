@@ -1,0 +1,25 @@
+<form class="{{cssClass}}" autocomplete="off">
+  <section class="sw25item sw-race sw-background">
+    <header class="header">
+      <section class="header__img"><img class="profile-img" src="{{item.img}}" data-edit="img" title="{{item.name}}"/></section>
+      <section class="header__title"><h1 class="charname">{{item.name}}</h1></section>
+      <section class="header__subtitle">Birth &amp; Background · {{system.raceName}}</section>
+    </header>
+    <main class="main">
+      <section class="sheet-body">
+        {{#if backgroundError}}<p>{{backgroundError}}</p>{{else}}
+        <h4>{{system.source}}</h4><p>Roll: {{system.roll}} · {{system.status}}</p>
+        <div class="sw-race-dice">
+          <label class="sw-race-die"><b>Technique</b><span>{{bg.base.skill}}</span></label>
+          <label class="sw-race-die"><b>Body</b><span>{{bg.base.body}}</span></label>
+          <label class="sw-race-die"><b>Mind</b><span>{{bg.base.mind}}</span></label>
+        </div>
+        <h4>Starting classes</h4><ul>{{#each classChoices}}<li>{{this}}</li>{{/each}}</ul>
+        <p><strong>Unspent starting XP:</strong> {{bg.unspentXp}}</p>
+        <p>Drag onto a matching new character to apply. Existing characters and reference backgrounds will record the name only after confirmation.</p>
+        {{/if}}
+        {{editor system.description target="system.description" rollData=rollData button=true owner=owner editable=editable}}
+      </section>
+    </main>
+  </section>
+</form>

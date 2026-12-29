@@ -2,6 +2,7 @@ import { registerChangeFate } from "./rules/change-fate.mjs";
 import { applyItemEffectCopies, currentEffectClock } from "./rules/item-effect-transfer.mjs";
 import { registerLiveTargets } from "./helpers/target-chips.mjs";
 import { applyDamageToTokenIds } from "./rules/apply-damage.mjs";
+import { registerRecoveryCards,handleRecoverySocket } from "./rules/recovery-flow.mjs";
 import { registerSpellCards, applyStatusToTokenIds, handleSpellWorkflowSocket } from "./rules/spell-flow.mjs";
 import { registerConditions } from "./rules/conditions.mjs";
 import { registerPowerTableUI } from "./rules/power-table-ui.mjs";
@@ -260,6 +261,7 @@ Hooks.once("init", function () {
   registerRaceHooks();
   registerLiveTargets();
   registerSpellCards();
+  registerRecoveryCards();
   registerChangeFate();
   registerConditions();
   registerAttackFlow();
@@ -1023,6 +1025,7 @@ Hooks.once("ready", async function () {
     if (activeGMs.length > 1 && game.user.id !== activeGMs[0]) return;
 
     if (["techniqueApply","techniqueAspectApply","techniqueAspectRandom","techniqueAspectCancel"].includes(data.method)) { handleTechniqueSocket(data); return; }
+    if (data.method === "recoveryWorkflowApply") { handleRecoverySocket(data); return; }
     if (data.method === "spellWorkflowApply") { handleSpellWorkflowSocket(data); return; }
     if (data.method == "applyFinal") { applyFinalRemote(Array.isArray(data.list) ? data.list.slice(0, 50) : []); return; }
     if (data.method == "applyStatus") { applyStatusToTokenIds(data.targetTokens, data.status); return; }

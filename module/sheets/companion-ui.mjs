@@ -1,6 +1,6 @@
 /** Existing Actor references and explicit native v14 token placement.
  * No socket/GM proxy, actor cloning, scene activation, automatic MP or rule automation. */
-import {COMPANION_FLAG,companionLinks,companionGroups,addCompanionLink,removeCompanionLink,resolveCompanion,canManageCompanions,companionPreview,isCompanionGroup,worldActorId} from "../rules/companion-links.mjs";
+import {COMPANION_FLAG,companionLinks,companionGroups,addCompanionLink,removeCompanionLink,resolveCompanion,canManageCompanions,companionPreview,isCompanionGroup,worldActorId,companionCandidates} from "../rules/companion-links.mjs";
 const SYS="sw25-ce",REQUEST_FLAG="companionPlacementRequest";
 const defaults=()=>({game:globalThis.game,canvas:globalThis.canvas,config:globalThis.CONFIG,notify:globalThis.ui?.notifications,Chat:globalThis.ChatMessage});
 const warn=(env,msg)=>{env.notify?.warn?.(msg);return {ok:false,reason:msg};};
@@ -17,8 +17,13 @@ export async function handleCompanionDrop(sheet,event,data,env=defaults()){
   if(!manageAllowed(sheet,env))return warn(env,"Switch to Edit mode on a character you own to link companions.");
   if(!validGroup(sheet,group))return warn(env,"That companion category is not available.");
   if(data?.type!=="Actor"||!worldActorId(data.uuid))return warn(env,"Drop an existing Actor from the Actors directory (not an Item, compendium or placed token).");
-  const actor=resolveCompanion(data.uuid,env.game?.actors,env.game?.user);
-  if(!actor)return warn(env,"Actor unavailable. You need permission to view its sheet.");
+  return linkCompanion(sheet,group,data.uuid,env);
+}
+export async function linkCompanion(sheet,group,uuid,env=defaults()){
+  if(!manageAllowed(sheet,env))return warn(env,"Switch to Edit mode on a character you own to link companions.");
+  if(!validGroup(sheet,group))return warn(env,"That companion category is not available.");
+  const actor=resolveCompanion(uuid,env.game?.actors,env.game?.user,env.game?.users);
+  if(!actor)return warn(env,"Choose an existing world NPC or monster owned by a non-GM player. Players must also own the actor themselves.");
   if(actor.id===sheet.actor.id||actor.uuid===sheet.actor.uuid)return warn(env,"A character cannot link itself as a companion.");
   const plan=addCompanionLink(companionLinks(sheet.actor),group,actor.uuid);
   if(!plan.ok)return warn(env,plan.reason);
@@ -36,7 +41,7 @@ export async function unlinkCompanion(sheet,group,uuid,env=defaults()){
   sheet.render?.(false);
   return {ok:true,changed:true};
 }
-const linkedTarget=(sheet,group,uuid,env,user=env.game?.user)=>companionLinks(sheet.actor).some(l=>l.group===group&&l.uuid===uuid)?resolveCompanion(uuid,env.game?.actors,user):null;
+const linkedTarget=(sheet,group,uuid,env,user=env.game?.user)=>companionLinks(sheet.actor).some(l=>l.group===group&&l.uuid===uuid)?resolveCompanion(uuid,env.game?.actors,user,env.game?.users):null;
 export async function openCompanion(sheet,group,uuid,env=defaults()){
   const target=linkedTarget(sheet,group,uuid,env);
   if(!target)return warn(env,"The linked actor is unavailable. It may have been deleted or its permissions changed.");
@@ -189,7 +194,7 @@ function action(doc,label,fn,{title="",disabled=false}={}){
 }
 function card(doc,sheet,link,env,edit){
   const row=element(doc,"div","sw-companion-row");
-  const target=resolveCompanion(link.uuid,env.game?.actors,env.game?.user);
+  const target=resolveCompanion(link.uuid,env.game?.actors,env.game?.user,env.game?.users);
   const preview=target?companionPreview(target,env.game?.user,{plainText:h=>publicLoreText(h,doc)}):null;
   if(preview){
     const img=element(doc,"img","sw-companion-img");img.alt="";if(preview.img)img.src=preview.img;
@@ -223,30 +228,52 @@ function card(doc,sheet,link,env,edit){
   }
   return row;
 }
-/** In both layouts the section is in the existing Techniques host, with class
+/** In both layouts the section is in an unconditional Magic tab host, with class
  * groups derived from owned classes. Play mode keeps Open/Summon, Edit adds drop/remove. */
 export function renderCompanionSection(sheet,html,env=defaults()){
   const root=html?.[0]??html,actor=sheet.actor;
   if(actor?.type!=="character"||actor.system?.toFellow||!root?.querySelector)return;
-  const host=root.querySelector(".sw-compact-techniques")??root.querySelector('.tab[data-tab="classes"]');
+  const host=root.querySelector(".sw-companion-host")??root.querySelector(".sw-compact-techniques")??root.querySelector('.tab[data-tab="classes"]');
   if(!host)return;
   host.querySelector(".sw-companions")?.remove();
   const edit=manageAllowed(sheet,env),groups=companionGroups(actor.items,companionLinks(actor),{editing:edit});
   if(!groups.length)return;
   const doc=root.ownerDocument,section=element(doc,"section","panel sw-companions");
   section.append(element(doc,"h3","ribbon","Companions & summons"));
-  section.append(element(doc,"p","hint","References to existing world actors. Use the normal class rules, costs and GM approval; Summon only places a token."));
+  section.append(element(doc,"p","hint","Links to player-owned world NPCs and monsters. Use the normal class rules, costs and GM approval; Summon only places a token."));
   for(const gr of groups){
     const g=element(doc,"section","sw-companion-group");
     g.append(element(doc,"h4",null,gr.title+" · "+gr.purpose));
     if(gr.id!=="other"&&!gr.learned)g.append(element(doc,"small","hint","Class not learned now; existing links preserved."));
     for(const link of gr.links)g.append(card(doc,sheet,link,env,edit));
     if(edit){
-      const drop=element(doc,"div","sw-companion-drop","+ Drop an Actor from your Actors directory here");
+      const drop=element(doc,"div","sw-companion-drop","+ Drop a player-owned world NPC or monster here");
       drop.dataset.swCompanionDrop=gr.id;drop.title="Link to this existing actor (does not duplicate, grant or summon)";
       drop.addEventListener("dragover",ev=>{ev.preventDefault();drop.classList.add("over");});
       drop.addEventListener("dragleave",()=>drop.classList.remove("over"));
-      g.append(drop);
+      const picker=element(doc,"details","sw-companion-picker");
+      picker.append(element(doc,"summary",null,"+ Select a world actor"));
+      const search=element(doc,"input","sw-companion-search");
+      search.type="search";search.placeholder="Search owned NPCs and monsters…";search.setAttribute("aria-label","Search eligible companions");
+      const results=element(doc,"div","sw-companion-results");
+      const list=()=>{
+        results.replaceChildren();
+        const query=search.value.trim().toLocaleLowerCase();
+        const selected=new Set(companionLinks(actor).filter(l=>l.group===gr.id).map(l=>l.uuid));
+        const matches=companionCandidates(env.game?.actors,env.game?.user,env.game?.users)
+          .filter(a=>!selected.has(a.uuid)&&(!query||String(a.name).toLocaleLowerCase().includes(query)));
+        for(const a of matches){
+          const b=action(doc,a.name,()=>linkCompanion(sheet,gr.id,a.uuid,env),{title:"Link this existing "+a.type});
+          const img=element(doc,"img",null);img.alt="";if(a.img)img.src=a.img;b.prepend(img);
+          b.append(element(doc,"small",null,a.type==="npc"?"NPC":"Monster"));results.append(b);
+        }
+        if(!matches.length)results.append(element(doc,"p","hint","No unlinked eligible world actors. Ask the GM to assign normal Owner permission."));
+      };
+      picker.addEventListener("toggle",()=>{if(picker.open)list();});
+      search.addEventListener("input",ev=>{ev.stopPropagation();list();});
+      search.addEventListener("change",ev=>ev.stopPropagation());
+      search.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ev.stopPropagation();}});
+      picker.append(search,results);g.append(picker,drop);
     }else if(!gr.links.length)g.append(element(doc,"p","hint","No actors linked. Enter Edit mode to link one."));
     section.append(g);
   }

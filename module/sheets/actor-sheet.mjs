@@ -1,3 +1,7 @@
+import { handleBackgroundDrop } from "../rules/background.mjs";
+
+import { fairyContractModel, fairyEligibility, fairyTamerLevel } from "../rules/fairy-contract.mjs";
+import { bindFairyContractUI } from "./fairy-contract-ui.mjs";
 import { handleCompanionDrop } from "./companion-ui.mjs";
 import { dispatchItemEffects, applyItemEffectCopies, itemEffectTemplates, currentEffectClock, sourceForItem } from "../rules/item-effect-transfer.mjs";
 import { nonCombatFeats } from "../rules/noncombat.mjs";
@@ -756,7 +760,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     } else mtshow = true;
 
     let frshow = true;
-    if (fairy.length == 0) {
+    if (fairy.length == 0 && !fairyTamerLevel(this.actor)) {
       frshow = false;
     } else frshow = true;
 
@@ -854,6 +858,8 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     context.magitech = magitech;
     context.mtshow = mtshow;
     context.fairy = fairy;
+    context.fairyContract = fairyContractModel(this.actor,{worldTime:game.time?.worldTime??null});
+    context.fairyRows = fairy.map(item => ({item, row:spellRowData(item), gate:fairyEligibility(this.actor,item)}));
     context.frshow = frshow;
     context.druid = druid;
     context.drshow = drshow;
@@ -865,6 +871,8 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     context.otherSpells = otherSpells;
     // ce.21 F1: race item (text notes) and creation dice (players roll them; never auto-rolled).
     const raceItem = this.actor.items.find((i) => i.type === "race");
+    const backgroundItem=this.actor.items.find(i=>i.type==="background");
+    context.backgroundInfo=backgroundItem?{id:backgroundItem.id,name:backgroundItem.system.title||backgroundItem.name,img:backgroundItem.img,source:backgroundItem.system.source,referenceOnly:backgroundItem.flags?.["sw25-ce"]?.backgroundReferenceOnly===true}:null;
     context.deathCheck = deathCheckState(this.actor);
     context.raceInfo = raceItem ? { id: raceItem.id, name: raceItem.name, img: raceItem.img, languages: raceItem.system.languages ?? "", restricted: raceItem.system.restricted ?? "",
       portraits: RACE.racePortraits(raceItem.system), appearance: String(raceItem.system.appearance ?? "").trim(), description: String(raceItem.system.description ?? "").trim() } : null;   // enriched in getData
@@ -1131,15 +1139,8 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     // Drag action item to table
     html.find(`.actiontable`).on("drop", this._onActionTableDrag.bind(this));
 
-    // Fairy contract check
-    html.find(".fairy-contract").on("click", async (ev) => {
-      const target = ev.currentTarget;
-      const dataPath = target.dataset.path;
-      const currentState = foundry.utils.getProperty(this.actor, dataPath) || false;
-
-      await this.actor.update({ [dataPath]: !currentState });
-      target.classList.toggle("checked", !currentState);
-    });
+    // The active contract changes only through an explicit sunrise renewal.
+    bindFairyContractUI(this, html);
 
     const dropArea = html.find(".bookmark-drop-area");
     if (dropArea.length > 0) {
@@ -3218,12 +3219,14 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
   }
 
   async _onDropItem(event, data) {
+    const incoming = await Item.implementation.fromDropData(data);
+    if (incoming?.type === "background") return handleBackgroundDrop(this.actor, incoming);
     const ce7 = await handleCe7Drop(this, event, data);
     if (ce7 !== null) return ce7;
     const isBookmarkDrop = event.target.closest(".bookmark-drop-area");
     if (!isBookmarkDrop) {
       // Same name/type/price/card already owned -> add to its quantity (Shift = separate item).
-      const src = await Item.implementation.fromDropData(data);
+      const src = incoming;
       const plan = src && this.actor.isOwner && stackPlan(this.actor.items, src.toObject(), { shiftKey: event.shiftKey, sameActor: src.parent?.id === this.actor.id });
       if (plan) return this.actor.items.get(plan.id)?.update(plan.update);
       return super._onDropItem(event, data);

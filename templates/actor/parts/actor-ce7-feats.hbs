@@ -1,35 +1,61 @@
-<div class="panel ce7-feats ce7-feats-merged"><span class="ribbon">{{localize "SW25.V2.Feats.Title"}}</span>
-  <p class="ce7-feat-hint"><i class="fas fa-circle-info"></i> {{localize "SW25.V2.Feats.Hint"}}</p>
-  <h4 class="ce7-feat-h">{{localize "SW25.V2.Feats.Chosen"}}</h4>
-  <div class="ce7-feat-slots">
-    {{#each ce7feats.slots as |s|}}
-    <div class="ce7-feat-slot {{#if s.locked}}locked{{/if}} {{#if s.item}}filled ce7-drag{{/if}}" data-sw-drop="feat" data-level="{{s.level}}" {{#if s.item}}data-item-id="{{s.item.id}}" draggable="true"{{/if}} data-tooltip="{{#if s.locked}}{{s.lockTip}}{{else}}{{#if s.item}}{{localize 'SW25.V2.Feats.SlotTip'}}{{else}}{{localize 'SW25.V2.Feats.EmptyTip'}}{{/if}}{{/if}}">
-      <span class="lv">{{localize "SW25.V2.Feats.Slot" level=s.level}}</span>
-      {{#if s.item}}
-        <img src="{{s.item.img}}" alt=""/>
-        <a class="ce7-feat-show nm">{{s.item.name}}</a>
-        <a class="rollable ce7-roll" data-roll-type="item" draggable="false" data-tooltip="Roll / post card"><i class="fas fa-dice-d6"></i></a><span class="sw-acts"></span>
-        <a class="ce7-feat-clear" data-tooltip="{{localize 'SW25.V2.Feats.Remove'}}"><i class="fas fa-xmark"></i></a>
-      {{else}}{{#if s.locked}}<span class="ph"><i class="fas fa-lock"></i> {{localize "SW25.V2.Feats.LockedShort"}}</span>{{else}}<span class="ph"><i class="fas fa-plus"></i> {{localize "SW25.V2.Feats.ClickToChoose"}}</span>{{/if}}{{/if}}
-    </div>
+{{!-- Combat feat ledger in both PC sheets. General slots, class choice and automatic grants are independent. --}}
+{{#*inline "ledgerRow"}}
+<div class="sw-ledger-row {{#if r.id}}ce7-drag{{/if}} {{#if r.future}}future{{/if}} {{#if r.locked}}sw-inactive{{/if}}" data-ledger-row data-status="{{#if r.future}}future{{else}}{{#if r.review}}review{{else}}earned{{/if}}{{/if}}" data-source="{{r.sourceClass}}" data-future="{{#if r.future}}1{{else}}0{{/if}}" {{#if r.id}}data-item-id="{{r.id}}" {{#if @root.featLedger.editing}}draggable="true"{{/if}}{{/if}} {{#if r.chosen}}data-sw-drop="feat" data-level="{{r.level}}"{{/if}}>
+  <details class="sw-ledger-name"><summary>{{#if r.img}}<img src="{{r.img}}" alt="" loading="lazy"/>{{else}}<i class="fas fa-khanda"></i>{{/if}} <b>{{r.name}}</b></summary>
+    <div class="sw-ledger-detail">{{#if r.detail}}<p>{{r.detail}}</p>{{/if}}{{#if r.requirement}}<p><b>Requirements:</b> {{r.requirement}}</p>{{/if}}{{#if r.application}}<p><b>Application:</b> {{r.application}}</p>{{/if}}{{#if r.risk}}<p><b>Risk:</b> {{r.risk}}</p>{{/if}}{{#if r.source}}<small>{{r.source}}</small>{{/if}}{{#if r.upgrade}}<p>Next eligible rank: {{r.upgrade}} · Automatically replaces on a new odd Adventurer level.</p>{{/if}}{{#if r.lockReason}}<p>{{r.lockReason}}</p>{{/if}}</div>
+  </details>
+  <span class="sw-ledger-learned">{{r.learnedAt}}</span><span class="sw-ledger-timing">{{#if r.timing}}<small>{{r.timing}}</small>{{else}}—{{/if}}</span>
+  <span class="sw-ledger-status {{#if r.review}}review{{/if}} {{#if r.pending}}pending{{/if}}">{{#if r.activeRound}}Active round{{else}}{{#if r.pending}}Pending{{else}}{{#if r.used}}Used / risk{{else}}{{r.status}}{{/if}}{{/if}}{{/if}}</span>
+  <div class="sw-ledger-actions">
+    {{#if r.id}}
+      {{#if r.hasDeclare}}<button type="button" data-ledger-action="declare" class="sw-ledger-declare{{#if r.pending}} pending{{/if}}" title="Declare this feat or cancel before its action" {{#if (or r.locked r.activeRound)}}disabled{{/if}}>{{r.declareLabel}}</button>{{#if r.manualPending}}<button type="button" data-ledger-action="mark-used">Mark used</button>{{/if}}{{/if}}
+      <button type="button" data-ledger-action="post" title="Post the description only, no declaration or roll">Post</button>
+      {{#if @root.featLedger.editing}}<button type="button" data-ledger-action="open" title="Open existing feat"><i class="fas fa-pen-to-square"></i></button>
+      {{#if r.chosen}}<button type="button" data-ledger-action="clear" title="Clear assigned slot"><i class="fas fa-xmark"></i></button>{{/if}}
+      {{#if r.unassigned}}<button type="button" data-ledger-action="assign" title="Assign to an available general slot">Assign</button>{{/if}}{{/if}}
+    {{else}}{{#if r.empty}}{{#if @root.featLedger.editing}}{{#if r.bonus}}<button type="button" data-ledger-action="bonus">Choose</button>{{else}}<button type="button" data-ledger-action="pick" data-level="{{r.level}}">Choose</button>{{/if}}{{/if}}{{else}}<small>{{#if r.future}}Not yet available{{else}}Review grants{{/if}}</small>{{/if}}{{/if}}
+  </div>
+</div>
+{{/inline}}
+{{#*inline "ledgerHeader"}}<div class="sw-ledger-row sw-ledger-heading"><span>Feat / expand details</span><span>Learned at</span><span>Timing</span><span>Status</span><span>Actions</span></div>{{/inline}}
+<div class="panel ce7-feats ce7-feats-merged sw-feat-ledger">
+  <h2>Combat Feats</h2>{{#if featLedger.hasDeclaration}}<button type="button" data-ledger-action="reset">Reset declarations (outside combat)</button>{{/if}}
+  <div class="sw-ledger-metrics">
+    <div><small>Chosen slots</small><strong>{{featLedger.chosenFilled}} / {{featLedger.chosenTotal}}</strong><span>Filled</span></div>
+    <div><small>Class bonus slots</small><strong>{{featLedger.bonusFilled}} / {{featLedger.bonusTotal}}</strong><span>Battle Dancer</span></div>
+    <div><small>Automatic grants</small><strong>{{featLedger.autoPresent}} / {{featLedger.autoEarned}}</strong><span>Earned and present</span></div>
+    <div><small>Grant audit</small><strong>{{#if featLedger.complete}}Complete{{else}}Review{{/if}}</strong><span>{{#if featLedger.complete}}All known classes checked{{else}}{{featLedger.autoMissing}} missing · {{featLedger.duplicates}} duplicate · {{featLedger.unreviewed}} custom{{#if featLedger.raceReview}} · racial review{{/if}}{{/if}}</span></div>
+  </div>
+  <div class="sw-ledger-filters">
+    <input type="search" data-ledger-search placeholder="Search feats, classes or sources…" aria-label="Search feats"/>
+    <select data-ledger-source aria-label="Filter class"><option value="">All classes</option>{{#each featLedger.classes}}<option>{{this}}</option>{{/each}}</select>
+    <select data-ledger-status aria-label="Filter status"><option value="">All statuses</option><option value="earned">Earned / learned</option><option value="review">Needs review</option><option value="future">Upcoming</option></select>
+    <label><input type="checkbox" data-ledger-future checked/> Show upcoming</label>
+  </div>
+  <details class="sw-ledger-section" open><summary>Chosen Feats <small>One choice per odd Adventurer Level · {{featLedger.chosenFilled}} of {{featLedger.chosenTotal}}</small></summary>
+    {{> ledgerHeader}}
+    {{#each featLedger.slots as |r|}}{{> ledgerRow r=r}}{{else}}<p class="sw-ledger-note">No general learning slot unlocked.</p>{{/each}}
+    {{#if featLedger.next}}<p class="sw-ledger-note"><b>Next general slots:</b> Adventurer Lv. {{featLedger.next}}</p>{{/if}}
+  </details>
+  <details class="sw-ledger-section" open><summary>Class Bonus Feats <small>Separate from general slots</small></summary>
+    {{#if featLedger.bonusRows.length}}<p class="sw-ledger-note">Battle Dancer · bonus active feat at class Lv. 1 · class-restricted</p>{{> ledgerHeader}}{{#each featLedger.bonusRows as |r|}}{{> ledgerRow r=r}}{{/each}}{{else}}<p class="sw-ledger-note">No class bonus slot unlocked.</p>{{/if}}
+  </details>
+  <details class="sw-ledger-section" open><summary>Automatically Acquired Feats <small>All classes · no learning slots consumed</small></summary>
+    {{> ledgerHeader}}
+    {{#each featLedger.autos as |g|}}
+      <p class="sw-ledger-note">{{g.name}} Lv. {{g.level}} · {{#if g.known}}reviewed{{else}}custom progression — GM review{{/if}}{{#unless g.rows.length}} · no automatic combat feat grants{{/unless}}</p>
+      {{#each g.rows as |r|}}{{> ledgerRow r=r}}{{/each}}
     {{/each}}
-  </div>
-  <div class="ce7-feat-list unassigned" data-sw-drop="unassigned" data-tooltip="{{localize 'SW25.V2.Feats.UnassignedTip'}}"><h4>{{localize "SW25.V2.Feats.Unassigned"}}</h4>
-    {{#each ce7feats.unassigned as |it|}}<div class="item ce7-row ce7-drag" draggable="true" data-item-id="{{it.id}}"><i class="fas fa-grip-vertical grip"></i><img src="{{it.img}}" alt=""/><a class="ce7-feat-show" data-tooltip="{{localize 'SW25.V2.Feats.ShowTip'}}">{{it.name}}</a><a class="rollable ce7-roll" data-roll-type="item" draggable="false" data-tooltip="Roll / post card"><i class="fas fa-dice-d6"></i></a><span class="sw-acts"></span><a class="ce7-feat-assign" data-tooltip="{{localize 'SW25.V2.Feats.AssignTip'}}"><i class="fas fa-arrow-up"></i> {{localize "SW25.V2.Feats.Assign"}}</a></div>{{/each}}
-    {{#unless ce7feats.unassigned.length}}<div class="ce7-drop-row">{{localize "SW25.V2.Feats.UnassignedEmpty"}}</div>{{/unless}}
-  </div>
-  <div class="grid2">
-    <div class="ce7-feat-list" data-sw-drop="auto" data-tooltip="{{localize 'SW25.V2.Feats.AutoTip'}}"><h4>{{localize "SW25.V2.Feats.Auto"}}</h4>
-      {{#each ce7feats.auto as |it|}}<div class="item ce7-row ce7-drag" draggable="true" data-item-id="{{it.id}}"><img src="{{it.img}}" alt=""/><a class="ce7-feat-show" data-tooltip="{{localize 'SW25.V2.Feats.ShowTip'}}">{{it.name}}</a><a class="rollable ce7-roll" data-roll-type="item" draggable="false" data-tooltip="Roll / post card"><i class="fas fa-dice-d6"></i></a><span class="sw-acts"></span><a class="ce7-feat-clear" data-tooltip="{{localize 'SW25.V2.Feats.Remove'}}"><i class="fas fa-xmark"></i></a></div>{{/each}}
-      <div class="ce7-drop-row"><i class="fas fa-plus"></i> {{localize "SW25.V2.Feats.DropFeat"}}</div>
-    </div>
-    <div class="ce7-feat-list" data-sw-drop="racial"><h4>{{localize "SW25.V2.Feats.Racial"}}{{#if @root.raceInfo}} <a class="sw-racial-of" data-tooltip="{{localize 'SW25.V2.RaceOnBio'}}">· {{@root.raceInfo.name}} <i class="fas fa-arrow-right"></i></a>{{/if}}</h4>
-      {{#each ce7feats.racial as |it|}}<div class="item ce7-row ce7-drag{{#if it.inactive}} sw-inactive{{/if}}" draggable="true" data-item-id="{{it.id}}"><i class="fas fa-grip-vertical grip"></i><img src="{{it.img}}" alt=""/><a class="ce7-feat-show" data-tooltip="{{localize 'SW25.V2.Feats.ShowTip'}}">{{it.name}}</a>{{#if it.raceLevel}}<span class="sw-race-lvpill" data-tooltip="{{#if it.inactive}}{{localize 'SW25.RaceItem.Inactive' level=it.raceLevel}}{{/if}}">{{localize "SW25.RaceItem.Applies" level=it.raceLevel}}</span>{{/if}}<a class="rollable ce7-roll" data-roll-type="item" draggable="false" data-tooltip="Roll / post card"><i class="fas fa-dice-d6"></i></a><span class="sw-acts"></span><a class="item-edit" data-tooltip="Open"><i class="fas fa-pen-to-square"></i></a></div>{{/each}}
-    </div>
-  </div>
-  {{!-- ce.25: one Feats panel (Classes tab). Non-combat feats and the full feat item list moved here. --}}
-  <h4 class="ce7-feat-h">{{localize "SW25.V2.NonCombatFeats"}}</h4>
-  {{> "systems/sw25-ce/templates/actor/parts/actor-noncombatfeats.hbs"}}
+    {{#if featLedger.manual.length}}<p class="sw-ledger-note">Manual / legacy grants — preserved for review</p>{{#each featLedger.manual as |r|}}{{> ledgerRow r=r}}{{/each}}{{/if}}
+  </details>
+  <div class="sw-ledger-audit"><span>{{#if featLedger.complete}}Known class progression checked.{{else}}Missing or ambiguous grants are flagged.{{/if}} {{#if featLedger.raceReview}}Racial review: {{featLedger.raceName}}; missing eligible links: {{featLedger.raceMissing}}.{{else}}Racial progression checked.{{/if}}</span><button type="button" data-ledger-action="review">Review grants</button></div>
+  <details class="sw-ledger-section" open><summary>Racial Abilities <small>{{featLedger.raceName}} · starting and upgrades</small></summary>
+    {{> ledgerHeader}}{{#each featLedger.raceRows as |r|}}{{> ledgerRow r=r}}{{else}}<p class="sw-ledger-note">No racial ability cards found.</p>{{/each}}
+  </details>
+  <details class="sw-ledger-section" data-sw-drop="unassigned"><summary>Unassigned Feats <small>{{featLedger.unassigned.length}}</small></summary>{{> ledgerHeader}}
+    {{#each featLedger.unassigned as |r|}}{{> ledgerRow r=r}}{{else}}<p class="sw-ledger-note">All owned combat feats are assigned.</p>{{/each}}
+  </details>
+  <details class="sw-ledger-section"><summary>{{localize "SW25.V2.NonCombatFeats"}}</summary>{{> "systems/sw25-ce/templates/actor/parts/actor-noncombatfeats.hbs"}}</details>
   <details class="ce7-feat-all" data-sw25-adv="featitems" {{#if @root.sw25Adv.featitems}}open{{/if}}>
     <summary>{{localize "SW25.V2.Feats.AllItems"}} ({{@root.combatabilities.length}})</summary>
     {{> "systems/sw25-ce/templates/actor/parts/actor-combatabilities.hbs"}}

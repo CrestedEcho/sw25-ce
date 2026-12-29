@@ -44,7 +44,11 @@ test("shared spell row: effect and macro buttons are conditional, use the existi
 test("both lists get the buttons: All Spells and every school list use the shared row", () => {
   const parts = fs.readdirSync(new URL("../templates/actor/parts/", import.meta.url)).filter((f) => /^actor-spells(-.+)?\.hbs$/.test(f));
   assert.ok(parts.length >= 11, parts.join());
-  for (const f of parts) assert.match(read(`templates/actor/parts/${f}`), /actor-spell-item\.hbs" item=item/, f);
+  for (const f of parts) {
+    const t=read(`templates/actor/parts/${f}`);
+    if(f==="actor-spells-fairy.hbs"){assert.match(t,/row\.hasEffects.*applyeffect/);assert.match(t,/row\.hasMacro.*execitemmacro/);assert.match(t,/sw25-spell-name/);assert.match(t,/sw25-spell-cast/);assert.match(t,/gate\.required/);}
+    else assert.match(t, /actor-spell-item\.hbs" item=item/, f);
+  }
   const css = read("css/sw25.css");
   assert.match(css, /--sw25-sr-cols:40px minmax\(120px,1fr\) 64px 96px 96px 96px 190px/);
   assert.match(css, /\.theme-dark \.sw25-sr-effect/);

@@ -45,9 +45,9 @@ test("F4: Use button on active abilities; spends the listed MP / HP", () => {
 test("F4: feat-slot, auto and racial rows carry a roll link and an action holder; racial rows drag and click", async () => {
   const fs = await import("node:fs");
   const t = fs.readFileSync(new URL("../templates/actor/parts/actor-ce7-feats.hbs", import.meta.url), "utf8");
-  assert.equal((t.match(/class="rollable ce7-roll" data-roll-type="item"/g) ?? []).length, 4);
-  assert.equal((t.match(/class="sw-acts"/g) ?? []).length, 4);
-  assert.match(t, /ce7feats\.racial as \|it\|}}<div class="item ce7-row ce7-drag[^"]*" draggable="true"/);
+  assert.match(t,/data-ledger-action="post"/); assert.match(t,/data-ledger-action="declare"/);
+  assert.match(t,/sw-ledger-actions/); assert.match(t,/ce7-drag/); assert.match(t,/draggable="true"/);
+  assert.match(t,/featLedger.raceRows/);
 });
 
 test("F5: rules editor renders for any item type (feat, race ability, armor)", async () => {

@@ -12,7 +12,7 @@
       <span class="skc-ab">{{r.abilityLabel}} {{numberFormat r.abilityMod decimals=0 sign=true}}</span>
       <span class="skc-time">{{#each r.times as |t|}}{{#unless @first}} / {{/unless}}{{localize (concat "SW25.V2.SkillChecks.Time." t.code)}}{{/each}}</span>
       <input class="skc-mod" data-check="{{r.id}}" type="text" value="{{#if r.sitMod}}{{r.sitMod}}{{/if}}" placeholder="±" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.SkillChecks.SitMod'}}"/>
-      <span class="skc-rolls">{{#each r.times as |t|}}<a class="cc-roll skc-roll" data-check="{{r.id}}" data-combat="{{#if t.combat}}1{{else}}0{{/if}}" data-tooltip="{{#if t.combat}}{{localize 'SW25.V2.AdvRolls.CombatTip'}}{{else}}{{localize 'SW25.V2.SkillChecks.ClickRoll'}}{{/if}}">{{> skcD6}}{{#if t.combat}}<small>{{localize "SW25.V2.AdvRolls.Combat"}}</small> {{/if}}{{r.value}}<span class="cc-tip" role="tooltip"><span class="sum">{{r.calc}} = 2d6 {{numberFormat r.value decimals=0 sign=true}}</span></span></a>{{/each}}</span>
+      <span class="skc-rolls">{{#each r.times as |t|}}<a class="cc-roll skc-roll" data-check="{{r.id}}" data-combat="{{#if t.combat}}1{{else}}0{{/if}}" data-tooltip="{{#if t.combat}}{{localize 'SW25.V2.AdvRolls.CombatTip'}}{{else}}{{localize 'SW25.V2.SkillChecks.ClickRoll'}}{{/if}}">{{> skcD6}}{{#if t.combat}}<small>{{localize "SW25.V2.AdvRolls.Combat"}}</small> {{/if}}<span class="{{r.effectClass}}">{{r.value}}</span><span class="cc-tip" role="tooltip"><span class="sum">{{r.calc}} = 2d6 {{numberFormat r.value decimals=0 sign=true}}</span></span></a>{{/each}}</span>
       {{> skcRef r=r}}
     </li>
     {{/each}}
@@ -36,7 +36,7 @@
         <span class="skc-time">{{#if r.time}}{{localize (concat "SW25.V2.SkillChecks.Time." r.time)}}{{/if}}</span>
         <span class="skc-ab">{{#if r.abilityLabel}}{{r.abilityLabel}} {{numberFormat r.abilityMod decimals=0 sign=true}}{{else}}—{{/if}}</span>
         <input class="skc-mod" data-check="{{r.id}}" type="text" value="{{#if r.sitMod}}{{r.sitMod}}{{/if}}" placeholder="±" data-dtype="Number" data-tooltip="{{localize 'SW25.V2.SkillChecks.SitMod'}}"/>
-        <a class="cc-roll skc-roll" data-check="{{r.id}}">{{> skcD6}}{{r.value}}<span class="cc-tip" role="tooltip"><span class="sum">{{r.calc}}{{#if r.className}} = 2d6 {{numberFormat r.value decimals=0 sign=true}}{{/if}}</span><br><span class="sub">{{#if r.flat}}{{localize "SW25.V2.SkillChecks.FlatTip"}}{{else}}{{localize "SW25.V2.SkillChecks.ClickRoll"}}{{/if}}</span></span></a>
+        <a class="cc-roll skc-roll" data-check="{{r.id}}">{{> skcD6}}<span class="{{r.effectClass}}">{{r.value}}</span><span class="cc-tip" role="tooltip"><span class="sum">{{r.calc}}{{#if r.className}} = 2d6 {{numberFormat r.value decimals=0 sign=true}}{{/if}}</span><br><span class="sub">{{#if r.flat}}{{localize "SW25.V2.SkillChecks.FlatTip"}}{{else}}{{localize "SW25.V2.SkillChecks.ClickRoll"}}{{/if}}</span></span></a>
         {{> skcRef r=r}}
       </li>
       {{/each}}

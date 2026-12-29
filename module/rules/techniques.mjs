@@ -99,8 +99,10 @@ export const MODIFIER_KEYS = {
   "system.attributes.efdodgemod":"Evasion", "system.attributes.efdmod":"Physical damage",
   "system.attributes.efmppmod":"Magic defense", "system.attributes.efdreduce":"Damage reduction",
   "system.effect.vitres":"Fortitude", "system.effect.mndres":"Willpower", "system.effect.init":"Initiative",
-  "system.effect.mknow":"Monster knowledge", "system.effect.allck":"All checks",
-  "system.effect.allsk":"Skill checks", "system.effect.allsc":"Skill checks", "system.effect.allac":"Action checks",
+  "system.effect.mknow":"Monster knowledge", "system.effect.allck":"All named check rolls (legacy)",
+  "system.effect.allsk":"Class / Adventurer standard rolls (legacy)", "system.effect.allsc":"Skill checks (incl. resistance)", "system.effect.allac":"Action checks (excl. resistance)",
+  "system.effect.package.fine":"Technique package", "system.effect.package.move":"Movement package",
+  "system.effect.package.obse":"Observation package", "system.effect.package.know":"Knowledge package", "system.eflootmod":"Loot roll",
   "system.attributes.move.efmovemod":"Movement", "system.hp.efhpmod":"Maximum HP",
   "system.mp.efmpmod":"Maximum MP", "system.effect.efcvalue":"Critical value",
   "system.effect.efspellcvalue":"Spell critical value", "system.cr":"Critical Ray (first physical Power roll)", "system.effect.allmgp":"Magic Power", "system.attributes.efmckall":"Spellcasting checks",
@@ -272,7 +274,7 @@ export function resolutionPlan({actor={},item,options={},check=null,hpRoll=null,
     if(!["major","minor","prep"].includes(options.action)) return fail("Choose a Major, Minor or Preparation Action.");
     if(options.action==="minor"&&!opt.canMinor) return fail("This Evocation cannot use a Minor Action.");
     if(options.action==="prep"&&!opt.canPrep)return fail("This Evocation does not have Preparation timing.");
-    if(!expectedCheck&&["minor","prep"].includes(options.action))lines.push("Success value 0 (no check).");
+    if(!expectedCheck&&["minor","prep"].includes(options.action))lines.push("Evoked automatically · No Evocation check required.");
     if(options.action==="prep")warnings.push("Confirm the preparation phase and its one-Evocation limit (Epic Treasury pp. 178–179).");
     for(const [color,count] of Object.entries(opt.cards)) move(cardSelector(color,rank),-count);
     if(combat?.id){if(options.action==="prep")state.rounds.alchemyPrep=combat.id;else state.rounds.alchemy=turnKey(combat);}

@@ -17,7 +17,7 @@ import { startPowerChain, continuePowerChain, summarizePowerChain } from "../hel
 import { powerTableFor, parsePowerCommand } from "./power-command.mjs";
 import { resolveTargetTokens } from "../helpers/target-chips.mjs";
 import { targetDefense, weakBonus, applyHitsToActor, postApplyResults } from "./apply-damage.mjs";
-import { annotateAttackCard, afterWeaponDamage } from "./combat-ui.mjs";
+import { annotateAttackCard, afterWeaponDamage, consumeFeatAction } from "./combat-ui.mjs";
 import { sbParts, isMultiPart, defaultPart, partIndex as clampPart, partSelectHTML, partPicksFrom, pickFor, partsFromChoice, canSeePartHp, ALL_PARTS } from "./part-pick.mjs";
 
 const SYS = "sw25-ce";
@@ -147,15 +147,28 @@ async function postCheckRoll(card, kind, chk, { actor, who, outs = [], note = ""
 }
 
 export async function onAccuracy(msg) {
-  const f = msg.getFlag(SYS, "attack"); const actor = game.actors.get(f.actorId);
+  let f = msg.getFlag(SYS, "attack"); const actor = game.actors.get(f.actorId);
   if (!actor?.isOwner || !msg.isOwner) return ui.notifications.warn("Only the attacker rolls Accuracy.");
   // Ammunition is spent on the first Accuracy roll of a card only (rerolls are free, as before).
   const first = !f.accRolled && !f.state.accRoll && !linkedFor(msg.id).lastAccuracy;
+  // Declaration toggles are finalized at the first actual Accuracy roll, not when a description/card is posted.
+  // Preserve all existing card choices and dual-wield penalties while refreshing weapon math once.
+  let actionWeapon=null;
+  if(first&&actor.type==="character"&&f.itemId){
+    const live=await pcAttackData(actor,f.itemId);if(!live)return;
+    actionWeapon=live.item;
+    const acc=f.dualActive?dualAccuracy(live.state,f.dual.penalty,f.state.dualPhase,f.lockedTarget).acc:live.state.acc;
+    f={...f,state:{...f.state,acc,damageLabel:live.state.damageLabel,powerReference:live.state.powerReference},damage:live.damage};
+    await msg.update({content:attackCardHTML(f.state),[`flags.${SYS}.attack`]:f});
+  }
   if (f.resuse && first && !(await spendAmmo(actor, f.resuse))) return;
   const check=f.hiddenNpc?(actor.isOwner?npcAttackData(actor,f.partIndex)?.state.acc:null):f.state.acc;
   if(!check)return ui.notifications.warn("Accuracy unavailable.");
   const out = await postCheckRoll(msg, "accuracy", check, { actor, who: actor.name, note: "Waiting for Evasion…" });
-  if (first) await msg.setFlag(SYS, "attack.accRolled", true);
+  if (first&&out){
+    await msg.setFlag(SYS, "attack.accRolled", true);
+    if(actionWeapon)await consumeFeatAction(actor,{kind:"attack",className:actionWeapon.system.checkskill,category:actionWeapon.system.category,usage:actionWeapon.system.usage});
+  }
   return out;
 }
 /** Ammunition / resource used by the weapon (same rule as the old Accuracy roll). False = not enough. */
@@ -243,7 +256,7 @@ async function onDualSecond(msg){
     const evasions=linkedFor(msg.id).evasionsFor(acc.id);
     if(!evasions.length || evasions.some(e=>contest(acc.flag.roll,e.flag.roll)?.result==="hit"))return ui.notifications.warn("Finish resolving the first attack before the second one (Evasion and damage if hit).");
   }
-  if(!dmg)await afterWeaponDamage(actor,actor.items.get(f.itemId)); // a miss consumes single-attack declarations too
+  if(!dmg)await afterWeaponDamage(actor,actor.items.get(f.itemId),{consumeDeclarations:false}); // declarations already consumed at Accuracy
   const plan=dualWieldPlan(actor,f.itemId);
   if(!plan||plan.nextItemId!==f.dual.nextItemId)return ui.notifications.warn("The original second weapon must still be equipped.");
   let target=f.lockedTarget;
@@ -260,14 +273,15 @@ async function onDualSecond(msg){
 export async function onDamage(msg) {
   const f = msg.getFlag(SYS, "attack"); const actor = game.actors.get(f.actorId);
   if (!actor?.isOwner) return ui.notifications.warn("Only the attacker rolls damage.");
-  const live=f.hiddenNpc?(actor.isOwner?npcAttackData(actor,f.partIndex):null):f;
+  let live=f.hiddenNpc?(actor.isOwner?npcAttackData(actor,f.partIndex):null):f;
+  if(!f.accRolled&&actor.type==="character"&&f.itemId){const fresh=await pcAttackData(actor,f.itemId);if(fresh)live={...f,damage:fresh.damage};}
   if (!live?.damage) return ui.notifications.warn("This attack has no damage.");
   if (!msg.isOwner) return ui.notifications.warn("Only the attacker rolls damage.");
   // One damage result per posted attack, including an unfinished critical chain.
   const existing = game.messages.contents.find(m=>m.getFlag?.(SYS,"dmgcard")?.cardId===msg.id);
   if (existing) return ui.notifications.warn("Damage has already been rolled for this attack. Continue its existing damage card.");
-  await postDamageCard(actor, {...f,...live}, { cardId: msg.id });
-  if (f.itemId) await afterWeaponDamage(actor, actor.items.get(f.itemId) ?? null);
+  const damageMsg=await postDamageCard(actor, {...f,...live}, { cardId: msg.id });
+  if (damageMsg&&f.itemId) await afterWeaponDamage(actor, actor.items.get(f.itemId) ?? null,{consumeDeclarations:!f.accRolled});
 }
 
 /** Render a resumable Power chain from its persisted snapshot and card metadata. */

@@ -2,9 +2,11 @@
  * Inputs use native SW25 CE source objects: {type,name,system,flags}; no item writes.
  * Effect fields must already contain applied modifiers when supplied; this does not simulate arbitrary Active Effects.
  */
+import {activeAutoGrant,activeBonusGrant,isBonusFeat,featFlags,featSlug} from "./feat-progression.mjs";
 import * as RE from "./engine.mjs";
 import { abNum as n, abilityMod, abilityTotal } from "./ability-num.mjs";
 import { bestClass, classGivesCheck, weaponLimit } from "./class-pick.mjs";
+import { nativeCheckNameChanges } from "./check-modifiers.mjs";
 import { schoolSkillName } from "./school-class.mjs";
 
 export const XP_TABLES = Object.freeze({
@@ -54,11 +56,20 @@ export function weaponFeatRules(item) {
     {key:"attack.powerRoll",mode:"add",value:1,predicate:[declaration,"attack.melee"],label:"Lethal Strike I"},
     {key:"check.evasion",mode:"add",value:-2,predicate:[declaration,"duration:1round"],label:"Lethal Strike I"}
   ];
+  if (["aimed-attack-ii","aimed-attack-iii"].includes(key)) wanted=[{key:"attack.accuracy",mode:"add",value:key.endsWith("-iii")?3:2,predicate:[declaration],label:item.name}];
+  if (["lethal-strike-ii","lethal-strike-iii"].includes(key)) {
+    wanted=[{key:"attack.powerRoll",mode:"add",value:1,predicate:[declaration,"attack.melee",...(key.endsWith("-iii")?["weapon.checkskillAny:Fencer|Battle Dancer"]:[])],label:item.name}];
+    if(key==="lethal-strike-ii")wanted.push({key:"check.evasion",mode:"add",value:-1,predicate:[declaration,"duration:1round"],label:item.name+" risk"});
+  }
+  if (["power-strike-ii","power-strike-iii"].includes(key)){
+    const iii=key.endsWith("-iii");
+    wanted=[{key:"attack.extraDamage",mode:"add",value:iii?20:12,predicate:[declaration,"attack.melee",iii?"weapon.checkskill:Fighter":"weapon.checkskillAny:Fighter|Grappler|Battle Dancer",...(iii?["weapon.stance:2H"]:[])],label:item.name},{key:"check.evasion",mode:"add",value:-2,predicate:[declaration,"duration:1round"],label:item.name+" risk"}];
+  }
   if (!wanted.length) return raw;
   const added=wanted.filter(r=>!existing.some(x=>x.key===r.key || (r.key==="check.evasion"&&x.key==="evasion.bonus")));
   return [...existing,...added];
 }
-export function collectCharacterRules(system, items, {declared=[],lingering=[],counters={}}={}) {
+export function collectCharacterRules(system, items, {declared=[],lingering=[],counters={},declarationState=null}={}) {
   const {advLevel:adv, magicLevel:mg} = classTotals(items);
   const data = {advlevel:adv,mglevel:mg,counters,abilities:{}};
   for (const k of RE.ABILITIES) {
@@ -66,9 +77,20 @@ export function collectCharacterRules(system, items, {declared=[],lingering=[],c
     data.abilities[k] = {value,mod}; data[k]=value; data[`${k}mod`]=mod;
   }
   const sources = [];
+  const seenAuto=new Set();
   for (const item of items ?? []) {
     if (item.type === "combatability" && !featPrerequisiteStatus(item, items).eligible) continue;
-    const rules=weaponFeatRules(item);
+    if(item.type==="combatability"&&isBonusFeat(item)&&!activeBonusGrant(item,items))continue;
+    let rules=weaponFeatRules(item);
+    if(item.type==="combatability"&&item.system?.featSource==="auto"){
+      const key=featSlug(item);if(seenAuto.has(key))continue;seenAuto.add(key);
+    }
+    // The Battle Dancer bonus feat can never enhance an attack using another class.
+    if(isBonusFeat(item)){
+      const cls=[...items].find(c=>(c.id??c._id)===featFlags(item).featBonusClass);
+      const scope=cls?.name??"Battle Dancer";
+      rules=RE.normalizeRules(rules).map(r=>String(r.key).startsWith("attack.")||String(r.key).startsWith("weapon.")?{...r,predicate:[...[].concat(r.predicate??[]),`weapon.checkskill:${scope}`]}:r);
+    }
     const ruleItem=rules===item.system?.rules?item:{type:item.type,system:{...item.system,rules},flags:item.flags};
     const lv=RE.ruleSourceLevel(ruleItem,{adv,actorType:"character"});
     if (lv == null) continue;
@@ -76,7 +98,7 @@ export function collectCharacterRules(system, items, {declared=[],lingering=[],c
     sources.push({id:item.id ?? item._id,name:item.name,type:item.type,level:lv,rules,choices,selectors:{...choices}});
   }
   const {active,notes}=RE.collectRules(sources,{data});
-  const ctx={armors:equipped(items).filter(i=>i.type==="armor").map(i=>({category:i.system.category,reqstr:i.system.reqstr})),declared,lingering};
+  const ctx={armors:equipped(items).filter(i=>i.type==="armor").map(i=>({category:i.system.category,reqstr:i.system.reqstr})),declared,lingering,declarationState,items};
   return {active,notes,ctx};
 }
 export function baseAbilities(system={}) {
@@ -142,7 +164,7 @@ export function previewCharacter(system={},items=[],{managedRacialChecks}={}) {
   const check=(name,key)=> {
     const item=[...(items??[])].find(i=>i.type==="check" && (String(i.name).toLowerCase()===name || (i.system?.checkskill==="adv" && i.system?.checkabi===key)));
     const racial=key==="mnd"?racialWillpowerBonus(sd,items,{managed:managedRacialChecks??!item}):0;
-    return totals.advLevel+n(sd.abilities[key]?.mod)+n(item?.system?.checkmod)+n(item?.system?.checkfixmod)+n(sd.effect?.allsc)+n(sd.effect?.allck)+n(sd.effect?.[key==="vit"?"vitres":"mndres"])+racial;
+    return totals.advLevel+n(sd.abilities[key]?.mod)+n(item?.system?.checkmod)+n(item?.system?.checkfixmod)+n(sd.effect?.allsc)+n(sd.effect?.allck)+n(sd.effect?.[key==="vit"?"vitres":"mndres"])+nativeCheckNameChanges(sd,item?.name??name).reduce((a,c)=>a+c.value,0)+racial;
   };
   const movement=Math.max(0,n(sd.attributes.move.normal));
   return {abilities:sd.abilities,...totals,xpRemaining:n(a.totalexp)-totals.xpSpent,
@@ -178,6 +200,9 @@ export function featPrerequisiteStatus(feat, items=[], {advLevel:preparedAdvLeve
   const s=feat?.system??{}, flags=feat?.flags?.["sw25-ce"]??{};
   const advLevel=preparedAdvLevel==null?classTotals(items).advLevel:n(preparedAdvLevel), classes=cls(items);
   const raceLevel=n(flags.raceLevel);
+  if(feat?.type==="combatability"&&!flags.fromRace&&s.featSource==="auto"&&!flags.homebrew&&!activeAutoGrant(feat,items))
+    return {eligible:false,reason:"Automatic feat not currently earned by any eligible class.",review:false};
+  if(isBonusFeat(feat)&&!activeBonusGrant(feat,items))return {eligible:false,reason:"Requires Battle Dancer level 1.",review:false};
   if (raceLevel>Math.max(1,advLevel)) return {eligible:false,reason:`Requires Adventurer Level ${raceLevel}.`,review:false};
   if(feat?.type==="combatability" && s.featSource==="slot" && n(s.featLevel)>advLevel)
     return {eligible:false,reason:`Requires Adventurer Level ${n(s.featLevel)} (feat slot).`,review:false};
@@ -215,8 +240,8 @@ export function featPrerequisiteStatus(feat, items=[], {advLevel:preparedAdvLeve
 export function validateFeats(items=[]) {
   const issues=[], totals=classTotals(items), seen=new Set(), slots=new Set();
   const allFeats=[...items].filter(i=>i.type==="combatability");
-  const feats=allFeats.filter(i=>["slot","auto"].includes(i.system?.featSource));
-  for(const f of allFeats.filter(i=>!["slot","auto"].includes(i.system?.featSource)))
+  const feats=allFeats.filter(i=>["slot","auto","bonus"].includes(i.system?.featSource));
+  for(const f of allFeats.filter(i=>!["slot","auto","bonus"].includes(i.system?.featSource)))
     issues.push(issue(`feat-unslotted-${slug(f)}`,`${f.name} is not in an active feat slot or class/race grant; its automated effects do not apply.`,"warn"));
   for(const f of feats) {
     const k=slug(f), s=f.system ?? {}, l=n(s.featLevel);

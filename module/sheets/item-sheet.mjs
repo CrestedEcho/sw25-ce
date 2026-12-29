@@ -1,3 +1,4 @@
+import { backgroundDefinition } from "../rules/background.mjs";
 import * as RACE from "../rules/race.mjs";
 import {
   onManageActiveEffect,
@@ -16,7 +17,8 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
   /** @override */
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["sw25", "sheet", "item"],
+      classes: ["sw25", "sheet", "item", "sw25-item-scroll"],
+      scrollY: [".sheet-body"],
       width: 620,
       height: 480,
       tabs: [
@@ -97,6 +99,7 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
     }
 
     if (itemData.type == "race") Object.assign(context, RACE.raceSheetData(itemData.system));
+    if (itemData.type === "background") { try { const bg=backgroundDefinition(this.item); context.bg=bg; context.classChoices=bg.classOptions.map(o=>o.map(c=>c.name+" Lv. 1").join(" + ")||"None"); } catch(e) { context.backgroundError=e.message; } }
 
     if (itemData.type == "check") {
       this._prepareCheckData(context);

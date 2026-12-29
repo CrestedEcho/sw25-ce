@@ -12,7 +12,7 @@ test("imported Targeting Sight is automatic Minor, not rolled despite native fal
  assert.equal(r.roll,null); assert.equal(r.cast.total,0);assert.equal(r.cast.fumble,false);
  const major=await resolveSpellCheck(selectedSpellActivation(a,"major"),4,async()=>({total:6,dice:[{total:2}]}));
  assert.equal(major.cast.fumble,true);
- const w=castWindowHTML({info:spellInfo(it)});assert.match(w,/Minor Action · No check \(SV 0\)/);assert.match(w,/Major Action · Casting check/);
+ const w=castWindowHTML({info:spellInfo(it)});assert.match(w,/Minor Action · No casting check/);assert.match(w,/Major Action · Casting check/);
  const h=castCardHTML(spellInfo(it),{cast:r.cast,mode:selectedSpellActivation(a)}).html;
  assert.match(h,/Automatic activation/);assert.doesNotMatch(h,/Casting roll/);assert.match(h,/Resolve the listed effect manually/);
  assert.match(rowData(it).sub,/Minor Action/); assert.equal(compactItemRow(it).timing,"Minor / Major");

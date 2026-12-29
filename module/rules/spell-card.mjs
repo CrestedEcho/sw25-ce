@@ -134,7 +134,7 @@ function tagsHTML(info, mode = null) {
 export function castCardHTML(info, { cast = null, damage = null, mode = null, pay = null, actorName = "", costNote = "" } = {}) {
   const sub = [actorName, costNote].filter(Boolean).join(" · ");
   const rows = [];
-  if (cast) rows.push(rollRow(cast.automatic ? "Automatic activation" : "Casting roll", cast.formula, cast.total, cast.note));
+  if (cast) rows.push(rollRow(cast.automatic ? "Automatic activation" : "Casting roll", cast.automatic?"No casting check required":cast.formula, cast.automatic?"":cast.total, cast.automatic?"":cast.note));
   const btns = [];
   if (damage && !damage.fumble && !cast?.fumble && !info.deferredBullet) {
     const kind = info.heal ? "Healing" : "Damage";
@@ -175,7 +175,7 @@ export function castWindowHTML(ctx) {
   let h = `<div class="sw25-castwin"><div class="sw25-cw-title">${info.img ? `<img src="${esc(info.img)}" width="32" height="32">` : ""}<div><b>Cast ${esc(info.name)}</b><div class="sw25-cw-hint">Listed cost ${esc(info.mpText || `${base} MP`)} · ${esc(info.target)} · ${esc(info.range)}</div></div></div>`;
   if (info.activation) {
     const modes=info.activation.modes;
-    h += `<label class="sw25-cw-row"><div><b>Activation</b><div class="sw25-cw-hint">${info.activation.review ? "Confirm special timing and whether a check is required." : "Choose how this spell is cast."}</div></div><select name="activation">${modes.map(m=>`<option value="${esc(m.id)}">${esc(m.label)} · ${m.check ? "Casting check" : "No check (SV 0)"}</option>`).join("")}</select></label>`;
+    h += `<label class="sw25-cw-row"><div><b>Activation</b><div class="sw25-cw-hint">${info.activation.review ? "Confirm special timing and whether a check is required." : "Choose how this spell is cast."}</div></div><select name="activation">${modes.map(m=>`<option value="${esc(m.id)}">${esc(m.label)} · ${m.check ? "Casting check" : "No casting check"}</option>`).join("")}</select></label>`;
     if(info.activation.preparation) h += `<div class="sw25-cw-hint">Preparation: ${esc(info.activation.preparation)}</div>`;
   }
   if (targets) h += step("targets", "Number of targets", `${targets.source ?? "Metamagic: Targets"}: ×${base} MP per target`, Math.max(1, nTargets), 1, "Cast on more than one target. Each target costs the full MP again.");

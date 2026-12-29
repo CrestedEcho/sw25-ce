@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## CE Testing 15 (testing channel only)
+
+- Shortened spell chat cards and moved casting results into a linked, actionable message. Optional resistance can be declined without a roll; automatic activation uses plain no-check text. Removing and correcting a target effect keeps its original casting/resistance rolls and cannot extend the effect duration or repeat damage.
+- Recovery items have compact readable descriptions, a Power Table reference and one recipient-aware healing/restoration workflow; a consumed last item retains its roll snapshot.
+- Manual effects can target individual adventurer/skill checks and named packages with distinct scopes and transparent roll breakdowns.
+- Combat feat ledger separates adventurer learning slots, the class-specific Battle Dancer bonus, automatic grants and racial abilities, with upcoming unlocks, an audit and repair controls. Declare is separate from reference Post and respects feat eligibility, action scope, limits and duration. Conditional feats without verified automatic mechanics remain manually adjudicated.
+- Class and item sheets scroll within their window rather than over the header; positive and negative ability bonus pills have high contrast in both themes.
+- Summoning Arts uses class artwork styling; companion linking remains available in Edit mode. Only eligible owned world NPCs/monsters can be linked, and permissions are checked again before placement.
+- Native Birth & Background items are compatible with the new testing compendium: apply matching birth stats, starting class choices and total XP to a new character; existing characters and legacy references record a background only after confirmation.
+- Fairy Tamer daily contract tracker has legal three/four/six-element patterns, rank caps, verified gem grade and holder capacity, readable element tooltips, manual sunrise renewal and pre-payment eligibility. Existing spells remain visible for free reference. To test higher-rank focused contracts, add a matching typed spell from the compendium (Iris rank 6; Sylva ranks 11–13).
+- Use matching CE Testing Compendium 0.3.9-testing.8 and Character Creator 0.2.0-testing.2. The latter consumes the native background catalog and preserves character-creation XP accounting. Legacy source Warlock has no native class, so it remains reference-only. Live Foundry multiplayer QC is still required; stable and campaign worlds are untouched.
+
 ## CE Testing 14 (testing channel only)
 
 - Resolve canonical deity rank and labels from the matching optional CE Gods compendium, without silently importing regional or legacy reference gods into Priest choices.

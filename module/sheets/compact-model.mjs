@@ -1,3 +1,4 @@
+import { recoveryKind,recoveryPowerPt,recoveryDescription } from "../rules/recovery-info.mjs";
 import { declareSlugsFor } from "../rules/ability-use.mjs";
 import { isDeclared } from "../rules/combat-state.mjs";
 import { featureAvailability, itemTiming } from "./sheet-feedback.mjs";
@@ -30,7 +31,7 @@ export function techniqueSummary(item) {
 export function compactItemRow(item,weaponCards=[],extra={}) {
   const id=idOf(item),s=item?.system??{},type=item?.type;
   if(!id||!allowed.has(type)) return null;
-  const weapon=weaponCards.find(w=>w.id===id);
+  const weapon=weaponCards.find(w=>w.id===id), recovery=recoveryKind(item);
   let route="open",button="Open",summary="",value="",group="other",label=itemTiming(item).label;
   if(type==="weapon"&&weapon) {
     route="weapon";button="Post";group="weapons";label="Attack";
@@ -40,12 +41,12 @@ export function compactItemRow(item,weaponCards=[],extra={}) {
   else if(TECHNIQUE_KINDS.has(type)) {route="technique";button="Use";group="magic";summary=techniqueSummary(item);}
   else if(type==="combatability"||type==="raceability"||type==="otherfeature"||type==="action"){
     route="item"; button=s.clickitem==="all"||!s.clickitem?"Post":"Roll";group="features";label=itemTiming(item).label;summary=[s.overview,s.time].filter(Boolean).join(" · ");
-  } else if(type==="consumable"){route="consumable";button="Use";group="consumables";value=s.quantity!=null?"×"+s.quantity:"";summary="Use consumes an available item; Post is reference only.";}
+  } else if(type==="consumable"){route="consumable";button="Use";group="consumables";value=s.quantity!=null?"×"+s.quantity:"";summary=recovery?`Recover ${recovery.toUpperCase()} · Use spends one item.`:"Use consumes an available item; Post is reference only.";}
   else if(type==="check"){route="item";button=s.clickitem==="all"?"Post":"Roll";value=sign(s.checkbase);summary="Custom check";}
   else if(type==="resource"){value=s.quantity!=null?String(s.quantity):"";summary="Resource";}
   else if(type==="skill"){value="Lv "+(s.skilllevel??"—");summary="Class";}
   else if(type==="item"&&(s.usedice||s.usepower||s.useeffect)){route="item";button=s.clickitem==="all"?"Post":"Roll";group="consumables";summary="Item action";}
-  let powerPt=weapon?.powerPt??null, spellPower=null, hasSpellPower=false;
+  let powerPt=recovery?recoveryPowerPt(item):weapon?.powerPt??null, spellPower=null, hasSpellPower=false;
   if(type==="spell") {
     spellPower=s.power&&typeof s.power==="object"?s.power:item.flags?.["sw25-ce"]?.data?.power??(s.usepower?s.power:null);
     hasSpellPower=spellPower!=null&&spellPower!=="";
@@ -54,7 +55,7 @@ export function compactItemRow(item,weaponCards=[],extra={}) {
     if(meta.powerResult){spellPower=s.power&&typeof s.power==="object"?s.power:meta.powerRate??s.power;hasSpellPower=spellPower!=null&&spellPower!=="";}
   }
   const lock=featureAvailability(item,extra.items??[],extra.advLevel),slugs=group==="features"?declareSlugsFor(item):[];
-  return {key:"item:"+id,id,hasDeclare:slugs.length>0,declared:slugs.length>0&&isDeclared(extra.declare,slugs),locked:!lock.eligible,lockReason:lock.reason,timingTip:itemTiming(item).tip,checkHint:group==="magic"?itemTiming(item).checkHint:"",name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:s.description??"",equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable",powerPt,spellPower,hasSpellPower,spellPt:hasSpellPower?s.powertable:null};
+  return {key:"item:"+id,id,hasDeclare:slugs.length>0,declared:slugs.length>0&&isDeclared(extra.declare,slugs),locked:!lock.eligible,lockReason:lock.reason,timingTip:itemTiming(item).tip,checkHint:group==="magic"?itemTiming(item).checkHint:"",name:item.name??"Item",img:item.img??"",type,route,button,summary,value,group,timing:label,detail:recoveryDescription(item),equipped:weapon?.equipped??null,hasCast:type==="spell",consumable:type==="consumable",powerPt,spellPower,hasSpellPower,spellPt:hasSpellPower?s.powertable:null};
 }
 export function compactModel(items,weaponCards,skillChecks,stored,extra={}) {
   const itemRows=Array.from(items??[]).map(i=>compactItemRow(i,weaponCards,{items,advLevel:extra.advLevel,declare:extra.declare})).filter(Boolean);

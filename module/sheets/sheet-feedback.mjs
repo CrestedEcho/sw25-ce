@@ -17,7 +17,7 @@ export function featureAvailability(item, items=[], advLevel=null) {
   if (raceLevelOf(item)>Math.max(1,adv)) return {eligible:false,reason:`Unlocks at Adventurer Lv. ${raceLevelOf(item)}`};
   if(item?.type==="combatability"&&!raceLinked) {
     if(s.featSource==="slot"&&n(s.featLevel)>adv)return {eligible:false,reason:`Feat slot unlocks at Adventurer Lv. ${s.featLevel}`};
-    if(!["slot","auto"].includes(s.featSource))return {eligible:false,reason:"Assign to an active feat slot first"};
+    if(!["slot","auto","bonus"].includes(s.featSource))return {eligible:false,reason:"Assign to an active feat slot first"};
     const req=CR.featPrerequisiteStatus?.(item,items,{advLevel:adv});
     if(req?.eligible===false)return {eligible:false,reason:req.reason||"Prerequisites not met"};
   }
@@ -29,7 +29,7 @@ export function itemTiming(item) {
     const a=spellActivation(item);
     const short=m=>({major:"Major",minor:"Minor",preparation:m.label==="Combat Preparation"?"Prep":m.label})[m.id]??m.label;
     return {label:[...new Set(a.modes.filter(m=>m.id!=="special-auto").map(short))].join(" / "),checkHint:a.modes.every(m=>m.check)?"Cast roll":a.modes.every(m=>!m.check)?"No roll":"Roll by timing",
-      tip:a.modes.map(m=>m.label+" — "+(m.check?"Casting check required":"No casting check; SV 0")).join("; ")+(a.preparation?"; preparation time: "+a.preparation:"")};
+      tip:a.modes.map(m=>m.label+" — "+(m.check?"Casting check required":"No casting check required")).join("; ")+(a.preparation?"; preparation time: "+a.preparation:"")};
   }
   const native=nativeActivationLabel(item);
   const missing=/review timing|timing unspecified/i.test(native)||native==="—";

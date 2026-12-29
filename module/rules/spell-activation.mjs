@@ -70,7 +70,7 @@ export async function resolveSpellCheck(mode, checkBase, roll) {
   const cb=Number(checkBase)||0;
   if(mode?.check===false) return {
     roll:null,
-    cast:{total:0,fumble:false,automatic:true,formula:"No Spellcasting check",note:"Success Value 0; respect normal resistance and eligibility."}
+    cast:{total:0,fumble:false,automatic:true,formula:"No Spellcasting check",note:"Cast automatically · No casting check required."}
   };
   const result=await roll(`2d6 + ${cb}`);
   const d=result.dice?.[0]?.total??null;

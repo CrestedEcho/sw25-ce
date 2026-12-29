@@ -1,3 +1,12 @@
+import { recoveryKind } from "../rules/recovery-info.mjs";
+import {featLedger} from "../sheets/feat-ledger.mjs";
+import {syncAutomaticFeats,syncBonusFeat,replaceFeatRanks,repairRaceLinks} from "../rules/feat-sync.mjs";
+import {classTotals} from "../rules/character-rules.mjs";
+import {isCanonicalGrant,isBonusFeat,BONUS_FEATS,featLabel} from "../rules/feat-progression.mjs";
+import {setDeclare,markFeatUsed} from "../rules/combat-ui.mjs";
+import {declareSlugsFor} from "../rules/ability-use.mjs";
+import {resetDeclarationTurn} from "../rules/feat-declaration.mjs";
+import {isDeclared} from "../rules/combat-state.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { raceOf, raceLevelOf, raceCardActive, isRaceStartingItem } from "../rules/race.mjs";
 import { toggleBeltSlot, usesOf, consumePlan, hasFormula, slotsArray, isConsumable, isLimited, sanitizeBelt, beltPickList, assignBeltSlot, stackLabel } from "./belt-logic.mjs";
@@ -169,15 +178,16 @@ export function prepareCe7Context(sheet, context) {
     if (it) used.add(it.id);
     return { level, locked: idx >= unlocked, lockTip: game.i18n.format("SW25.V2.Feats.Locked", { level }), item: it ? { ...mini(it), app: it.system.app || "", risk: it.system.risk || "" } : null };
   });
+  context.featLedger=featLedger(actor.items,{advLevel:adv,declare:actor.getFlag(SYS,"declare"),editing:!!actor.system.isEdit,actorRace:actor.system.race});
   context.ce7feats = {
     slots: fslots,
-    auto: feats.filter((f) => f.system.featSource === "auto").map(mini),
+    auto: feats.filter((f) => ["auto","bonus"].includes(f.system.featSource)).map(mini),
     // ce.21 F1: racial cards (incl. any a race added); enhanced ones show their level and stay inactive until it.
     racial: actor.items.filter((i) => i.type === "raceability" || (raceOf(i) && !isRaceStartingItem(i))).map((i) => {
       const lv = raceLevelOf(i);
       return { ...mini(i), raceLevel: lv > 1 ? lv : 0, inactive: !raceCardActive(i, adv) };
     }),
-    unassigned: feats.filter((f) => !used.has(f.id) && f.system.featSource !== "auto" && !raceOf(f)).map(mini),
+    unassigned: feats.filter((f) => !used.has(f.id) && !["auto","bonus"].includes(f.system.featSource) && !raceOf(f)).map(mini),
   };
 
   // Consumables belt
@@ -230,6 +240,7 @@ export async function toggleBelt(actor, itemId, on) {
  *  roll code when it has one), then consume one use. Last use deletes the item and clears its belt slot. */
 export async function useConsumable(actor, it) {
   if (!it) return;
+  if(recoveryKind(it)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(actor,it,{spend:true});}
   // Non-consumables only post their card / roll. Consumables: see consumePlan (stacks refill uses, delete on the last one).
   const plan = consumePlan(it);
   if (!plan.ok) return ui.notifications.warn(game.i18n.format("SW25.V2.Belt.Empty", { item: it.name }));
@@ -350,11 +361,15 @@ export async function handleCe7Drop(sheet, event, data) {
     case "belt": return dropOnBelt(actor, target, data);
     case "unassigned": {
       if (src.type !== "combatability") return warnType(game.i18n.localize("SW25.V2.Feats.Title")), true;
+      if(isCanonicalGrant(src)||isBonusFeat(src))return ui.notifications.warn("Automatic and class bonus feats are managed through their ledger."),true;
       return own(clearPatch());
     }
     case "feat": case "auto": {
       if (src.type !== "combatability") return warnType(game.i18n.localize("SW25.V2.Feats.Title")), true;
       if (kind === "feat") {
+        if(!actor.system.isEdit&&target.closest(".sw-feat-ledger"))return ui.notifications.warn("Switch to Edit mode to assign feats."),true;
+        if(isCanonicalGrant(src)||isBonusFeat(src))return ui.notifications.warn("Automatic/class bonus feats do not occupy general learning slots."),true;
+        if(!ownedBy(src,actor)&&[...actor.items].some(i=>i.type==="combatability"&&i.name===src.name))return ui.notifications.warn("Already owned: assign the existing feat instead."),true;
         if (target.classList.contains("locked")) return ui.notifications.warn(target.dataset.tooltip), true;
         const level = Number(target.dataset.level);
         const prev = actor.items.find((i) => i.type === "combatability" && i.id !== src.id && i.system.featSource === "slot" && Number(i.system.featLevel) === level);
@@ -433,6 +448,44 @@ export function bindCe7Listeners(sheet, html) {
     ev.preventDefault(); ev.stopPropagation();
     actor.items.get(ev.currentTarget.closest("[data-item-id]").dataset.itemId)?.update({ "system.equip": true });
   });
+  // Ledger controls: explicit reference Post, real Declare, manual acquisition review.
+  const ledger=root.querySelector(".sw-feat-ledger");
+  if(ledger){
+    const filters=sheet._featLedgerFilter??={query:"",source:"",status:"",future:true};
+    const q=ledger.querySelector("[data-ledger-search]"),source=ledger.querySelector("[data-ledger-source]"),status=ledger.querySelector("[data-ledger-status]"),future=ledger.querySelector("[data-ledger-future]");
+    q.value=filters.query;source.value=filters.source;status.value=filters.status;future.checked=filters.future;
+    const apply=()=>ledger.querySelectorAll("[data-ledger-row]").forEach(r=>{r.hidden=(!filters.future&&r.dataset.future==="1")||(filters.source&&r.dataset.source!==filters.source)||(filters.status&&r.dataset.status!==filters.status)||(!r.textContent.toLowerCase().includes(filters.query.toLowerCase()));});
+    q.addEventListener("input",()=>{filters.query=q.value;apply();});source.addEventListener("change",()=>{filters.source=source.value;apply();});status.addEventListener("change",()=>{filters.status=status.value;apply();});future.addEventListener("change",()=>{filters.future=future.checked;apply();});apply();
+    on("[data-ledger-action]","click",async ev=>{
+      ev.preventDefault();ev.stopPropagation();const b=ev.currentTarget,act=b.dataset.ledgerAction;
+      if(b.disabled||!actor.isOwner)return;b.disabled=true;
+      const row=b.closest("[data-item-id]"),it=actor.items.get(row?.dataset.itemId);
+      try{
+        if(act==="post"&&it)return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:featCardHtml(it,game.i18n.localize("SW25.V2.Feats.Requirements"))});
+        if(act==="open"&&it)return it.sheet.render(true);
+        if(act==="mark-used"&&it)return markFeatUsed(actor,it);
+        if(act==="reset"){if(game.combat?.started)return ui.notifications.warn("Declarations reset automatically on your next turn.");return actor.setFlag(SYS,"declare",resetDeclarationTurn(actor.getFlag(SYS,"declare")));}
+        if(act==="declare"&&it){const slugs=declareSlugsFor(it);return setDeclare(actor,slugs,!isDeclared(actor.getFlag(SYS,"declare"),slugs),{item:it});}
+        if(act==="review"){
+          const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Review automatic grants"},content:"<p>Restore earned missing class feats and missing racial links, and move any existing canonical automatically earned feat out of a general slot. Existing item IDs are preserved; no duplicates or fees are created.</p>"});
+          if(!confirmed)return;
+          const result=await guarded(actor,async()=>({feat:await syncAutomaticFeats(actor,{repair:true}),race:await repairRaceLinks(actor)}));
+          if(!result)return ui.notifications.warn("Grant repair did not finish; inspect the log.");
+          const errors=[...(result?.feat?.unresolved??[]),...(result?.race?.missing??[])];
+          ui.notifications.info(errors.length?"Reviewed grants; unresolved: "+errors.join(", "):"Reviewed grants and racial links.");
+          return;
+        }
+        if(act==="pick"&&actor.system.isEdit)return openFeatPicker(actor,Number(b.dataset.level));
+        if(act==="clear"&&actor.system.isEdit&&it&&!isCanonicalGrant(it)&&!isBonusFeat(it))return it.update(clearPatch(),{sw25Slot:true});
+        if(act==="assign"&&actor.system.isEdit&&it)return it.update({"system.equip":true});
+        if(act==="bonus"&&actor.system.isEdit){
+          const options=BONUS_FEATS.map(x=>`<option value="${x}">${featLabel(x)}</option>`).join("");
+          const pick=await foundry.applications.api.DialogV2.prompt({window:{title:"Battle Dancer bonus active feat"},content:`<label>Choose a feat usable through Battle Dancer <select name="feat">${options}</select></label>`,ok:{label:"Choose",callback:(_e,b)=>b.form.elements.feat.value},rejectClose:false});
+          if(pick){const r=await syncBonusFeat(actor,{pick});if(!r.ok)ui.notifications.warn(r.reason);}
+        }
+      }finally{b.disabled=false;sheet.render(false);}
+    });
+  }
   // Belt
   bindBeltListeners(sheet, root);
 }
@@ -613,8 +666,11 @@ export function registerCe7Hooks() {
     if (!mine(userId) || !isPC(item.parent)) return;
     const actor = item.parent;
     if (options?.sw25Slot || !valid(actor, item)) return;
-    if (item.type === "skill") return guarded(actor, () => syncAutoFeats(actor, item));
+    if (item.type === "skill") return guarded(actor,async()=>{const prior=classTotals([...actor.items].filter(i=>i.id!==item.id)).advLevel;await syncAutoFeats(actor,item);await replaceFeatRanks(actor,prior,classTotals(actor.items).advLevel);});
     // ce.17: new gear is never auto-slotted/equipped (players decide; see rules/no-autoequip.mjs).
+  });
+  Hooks.on("preUpdateItem",(item,changes,options,userId)=>{
+    if(mine(userId)&&isPC(item.parent)&&item.type==="skill"&&!options?.sw25Slot&&foundry.utils.hasProperty(changes,"system.skilllevel"))options.sw25PriorAdv=classTotals(item.parent.items).advLevel;
   });
   Hooks.on("updateItem", async (item, changes, options, userId) => {
     if (!mine(userId) || !isPC(item.parent)) return;
@@ -623,7 +679,7 @@ export function registerCe7Hooks() {
     if (item.type === "skill") {
       if (foundry.utils.hasProperty(changes, "system.skilllevel") || foundry.utils.hasProperty(changes, "system.autoFeats")
         || foundry.utils.hasProperty(changes, `flags.${SYS}.choices`) || foundry.utils.hasProperty(changes, `flags.${SYS}.-=choices`)
-        || foundry.utils.hasProperty(changes, `flags.${SYS}.grantOverrides`)) return guarded(actor, () => syncAutoFeats(actor, item));
+        || foundry.utils.hasProperty(changes, `flags.${SYS}.grantOverrides`)) return guarded(actor,async()=>{await syncAutoFeats(actor,item);if(Number.isFinite(options?.sw25PriorAdv))await replaceFeatRanks(actor,options.sw25PriorAdv,classTotals(actor.items).advLevel);});
       return;
     }
     if (!foundry.utils.hasProperty(changes, "system.equip")) return;

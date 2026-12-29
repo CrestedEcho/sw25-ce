@@ -13,3 +13,12 @@
   </div>
 </div>
 {{/if}}
+<div class="panel">
+  <span class="ribbon">Birth &amp; Background</span>
+  {{#if backgroundInfo}}
+  <div class="item ce7-row sw-raceinfo" data-item-id="{{backgroundInfo.id}}">
+    <img src="{{backgroundInfo.img}}" alt=""/><span class="sw-raceinfo-text"><b>{{backgroundInfo.name}}</b><br><small>{{backgroundInfo.source}}{{#if backgroundInfo.referenceOnly}} · Reference only{{/if}}</small></span>
+    <a class="item-edit" data-tooltip="{{localize 'SW25.V2.Open'}}"><i class="fas fa-book-open"></i></a>
+  </div>
+  {{else}}<p class="hint">Drop a matching Birth &amp; Background item from the compendium to fill a new character’s starting values. Existing characters are never reset.</p>{{/if}}
+</div>

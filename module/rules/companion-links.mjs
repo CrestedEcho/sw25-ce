@@ -32,7 +32,7 @@ export function companionGroups(items=[],links=[],{editing=false}={}){
   const saved=normalizeCompanionLinks(links);
   return COMPANION_GROUPS.map(g=>{
     const learned=g.classes.some(c=>classes.includes(c)), linked=saved.filter(i=>i.group===g.id);
-    return {...g,learned,links:linked,visible:learned||linked.length>0||(g.id==="other"&&editing)};
+    return {...g,learned,links:linked,visible:learned||linked.length>0||g.id==="other"};
   }).filter(g=>g.visible);
 }
 export function addCompanionLink(links,group,uuid){
@@ -48,10 +48,20 @@ export function canViewCompanion(actor,user){
 export function canManageCompanions(actor,user,{editing=false,editable=false}={}){
   return actor?.type==="character"&&!!(actor.testUserPermission?.(user,"OWNER")&&editing&&editable);
 }
+/** Companions must belong to a real party player, not merely be GM-only or observable.
+ * A GM may manage links for players, but never bypasses that target requirement. */
+export function eligibleCompanion(actor,user,users){
+  if(!actor||!user||!["npc","monster"].includes(actor.type)||!actor.testUserPermission?.(user,"OWNER"))return false;
+  return Array.from(users?.values?.()??users??[]).some(u=>u&& !u.isGM && actor.testUserPermission?.(u,"OWNER")===true);
+}
+export function companionCandidates(actors,user,users){
+  return Array.from(actors?.values?.()??actors??[]).filter(a=>resolveCompanion(a?.uuid,actors,user,users))
+    .sort((a,b)=>String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id)));
+}
 /** Only directory Actor documents; no compendium imports, synthetic tokens or new Actors. */
-export function resolveCompanion(uuid,actors,user){
+export function resolveCompanion(uuid,actors,user,users){
   const id=worldActorId(uuid),doc=id?actors?.get?.(id):null;
-  if(!doc||doc.uuid!==uuid||doc.documentName!=="Actor"||doc.isToken||doc.pack||!canViewCompanion(doc,user))return null;
+  if(!doc||doc.uuid!==uuid||doc.documentName!=="Actor"||doc.isToken||doc.pack||!eligibleCompanion(doc,user,users))return null;
   return doc;
 }
 const n=v=>v===undefined||v===null||v===""||!Number.isFinite(Number(v))?null:Number(v);

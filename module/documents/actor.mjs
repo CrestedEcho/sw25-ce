@@ -9,6 +9,7 @@ import { prepareStatBlock } from "../rules/statblock.mjs";
 import { applyTechniqueStats } from "../rules/technique-effects.mjs";
 import { classTotals, chooseEvasionClass, baseVitals, baseDefense, baseAbilities, baseEvasion, collectCharacterRules, validateEquipment } from "../rules/character-rules.mjs";
 import { schoolSkillName, SCHOOLS as MAGIC_SCHOOL_CODES } from "../rules/school-class.mjs";
+import { fairyLimits, selectedElements } from "../rules/fairy-contract.mjs";
 import { additiveRollSources } from "../rules/roll-sources.mjs";
 import { pcWeaponBattle, modifierSteps } from "../rules/weapon-battle.mjs";
 import { syncStatBlockTokenBars, statBlockBarUpdate } from "../rules/token-bars.mjs";
@@ -367,41 +368,7 @@ export class SW25Actor extends Actor {
           systemData.frbase = item.system.skillbase.invoke;
           let skillLevel = item.system.skilllevel ? item.system.skilllevel : 0;
 
-          let fairyCount = 0;
-          if(systemData.attributes.fairy?.earth){
-            fairyCount++;
-          }
-          if(systemData.attributes.fairy?.water){
-            fairyCount++;
-          }
-          if(systemData.attributes.fairy?.fire){
-            fairyCount++;
-          }
-          if(systemData.attributes.fairy?.wind){
-            fairyCount++;
-          }
-          if(systemData.attributes.fairy?.light){
-            fairyCount++;
-          }
-          if(systemData.attributes.fairy?.dark){
-            fairyCount++;
-          }
-
-          const fairyRank = [0,1,2,4,5,6,8,9,10,12,13,14,15,15,15,15];
-          const fairyAllRank = [0,0,0,2,3,4,4,5,6,6,7,8,8,9,10,10];
-          const fairyExRank = [0,0,0,1,1,1,2,2,2,3,3,3,4,4,4,5];
-
-          let fairyUseRank = "";
-          if(fairyCount < 4) {
-            fairyUseRank = fairyRank[skillLevel];
-          } else if (fairyCount == 4){
-            fairyUseRank = skillLevel;
-          } else if (fairyCount == 5){
-            fairyUseRank = fairyAllRank[skillLevel];
-          } else {
-            fairyUseRank = `${fairyAllRank[skillLevel]}/${fairyExRank[skillLevel]}`;
-          }
-          systemData.frRank = fairyUseRank;
+          systemData.frRank = fairyLimits(skillLevel, selectedElements(systemData.attributes.fairy).length).label;
         }
       }
     });
@@ -1360,7 +1327,7 @@ export function sw25CollectRules(actor, systemData) {
   const sd = systemData;
   const decl = CS.declState(actor.flags?.["sw25-ce"]?.declare);
   const {active, notes, ctx} = collectCharacterRules(sd, actor.items, {
-    declared:decl.active, lingering:decl.lingering, counters:{...(actor.flags?.["sw25-ce"]?.counters ?? {})}
+    declared:decl.active, lingering:decl.lingering, declarationState:actor.flags?.["sw25-ce"]?.declare, counters:{...(actor.flags?.["sw25-ce"]?.counters ?? {})}
   });
   const eng = { active, notes, ctx, checkMods: RE.checkMods(active, ctx), flags: RE.ruleFlags(active, ctx), counters: RE.counterDefs(active), report: {} };
   Object.defineProperty(sd, "_rules", { value: eng, enumerable: false, configurable: true, writable: true });
@@ -1388,7 +1355,7 @@ function sw25ApplyFinalTargets(actor, sd) {
   if (sd.itemid) {
     const w = actor.items.get(sd.itemid);
     if (w) {
-      const ex = RE.weaponExtras(eng.active, { checkskill: w.system.checkskill, category: w.system.category }, eng.ctx);
+      const ex = RE.weaponExtras(eng.active, { checkskill: w.system.checkskill, category: w.system.category, usage:w.system.usage, stance:w.system.usage }, eng.ctx);
       if (ex.extraDamage.value) sd.itempowerbase = Number(sd.itempowerbase || 0) + ex.extraDamage.value;
       if (ex.accuracy.value && sd.itemhitbase != null) sd.itemhitbase = Number(sd.itemhitbase) + ex.accuracy.value;
       eng.report.weapon = ex;
@@ -1433,7 +1400,7 @@ function sw25WeaponBattles(actor, sd) {
 
     if (eng) {
       try {
-        const ex = RE.weaponExtras(eng.active, { checkskill: w.system.checkskill, category: w.system.category }, eng.ctx);
+        const ex = RE.weaponExtras(eng.active, { checkskill: w.system.checkskill, category: w.system.category, usage:w.system.usage, stance:w.system.usage }, eng.ctx);
         extraAcc = Number(ex.accuracy?.value) || 0; extraDmg = Number(ex.extraDamage?.value) || 0;
         extraPowerRoll=Number(ex.powerRoll?.value)||0;
         accParts=modifierSteps(ex.accuracy?.steps);dmgParts=modifierSteps(ex.extraDamage?.steps);powerRollParts=modifierSteps(ex.powerRoll?.steps);

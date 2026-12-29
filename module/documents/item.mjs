@@ -1,3 +1,4 @@
+import { recoveryKind } from "../rules/recovery-info.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { whyOf, withWhy } from "../rules/mod-why.mjs";
 import { defaultCheckFor, checkClassList, classMatches, defaultWeaponClass } from "../rules/class-pick.mjs";
@@ -21,6 +22,7 @@ export function revealWeakness(targets, total) {
 }
 import { mpCost, hpCost } from "../helpers/mpcost.mjs";
 import { baseMpCost, clampMpCost } from "../rules/spell-mp.mjs";
+import { nativeCheckNameChanges } from "../rules/check-modifiers.mjs";
 import { schoolSkillName } from "../rules/school-class.mjs";
 import { resistLabel } from "../rules/resist-label.mjs";
 
@@ -351,8 +353,8 @@ export class SW25Item extends Item {
     let abimod = 0;
     if (["dex", "agi", "str", "vit", "int", "mnd"].includes(checkabi)) abimod = abilityMod(actorData, checkabi);
 
-    if (!actorData.effect) systemData.efckmod = 0;
-    else {
+    systemData.efckmod=0;systemData.efallckmod=0;systemData.efallscmod=0;systemData.efallacmod=0;
+    if (actorData.effect) {
       switch (itemData.name) {
         case effectVitResPC:
           if (actorData.effect.vitres)
@@ -385,6 +387,7 @@ export class SW25Item extends Item {
       else systemData.efallscmod = 0;
       if (
         actorData.effect.allac &&
+        itemData.name !== effectVitResPC && itemData.name !== effectMndResPC &&
         itemData.name != game.i18n.localize("SW25.Config.ResVit") &&
         itemData.name != game.i18n.localize("SW25.Config.ResMnd") &&
         itemData.name != game.i18n.localize("SW25.Config.Death")
@@ -412,9 +415,7 @@ export class SW25Item extends Item {
           ? Number(actorData.effect.package?.know)
           : 0;
       }
-      systemData.efckmod += Number(
-        actorData.effect.checkinputmod?.[itemData.name] ?? 0
-      );
+      systemData.efckmod += nativeCheckNameChanges(actorData,itemData.name).reduce((sum,c)=>sum+c.value,0);
     }
 
     systemData.checkbase =
@@ -2062,6 +2063,7 @@ export class SW25Item extends Item {
    * @private
    */
   async roll() {
+    if(recoveryKind(this)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(this.actor,this);}
     if (this.actor?.type === "character") {
       const { isTechnique } = await import("../rules/techniques.mjs");
       if (isTechnique(this)) { const { postTechnique } = await import("../rules/technique-ui.mjs"); return postTechnique(this.actor,this); }
@@ -2189,6 +2191,7 @@ export class SW25Item extends Item {
   }
 
   async rollExec(targetTokens) {
+    if(recoveryKind(this)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(this.actor,this);}
     const item = this;
     const actor = this.actor || null;
     // Initialize chat data.

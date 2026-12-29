@@ -623,8 +623,8 @@ function hookSheet(app,html) {
   const actor=app.actor,root=html?.[0]??html;
   if(actor?.type!=="character"||!root?.querySelectorAll)return;
   const classes=root.querySelector(".sw-compact-techniques")??root.querySelector(".tab.classes")??root.querySelector('[data-tab="classes"]');
-  if(!classes)return;
   renderCompanionSection(app,root);
+  if(!classes)return;
   for(const li of classes.querySelectorAll("li.item[data-item-id]")){
     const item=actor.items.get(li.dataset.itemId);
     if(!T.isTechnique(item))continue;

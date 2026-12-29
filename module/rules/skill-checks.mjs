@@ -6,6 +6,7 @@
  * only when the chosen class's data grants that check, and the chat card always names the class used. */
 
 import { checkReference } from "../data/check-reference.mjs";
+import { matchingCheckChanges } from "./check-modifiers.mjs";
 import { explainedRollParts } from "./roll-sources.mjs";
 
 export const PACKAGE_ABILITY = { technique: "dex", movement: "agi", observation: "int", knowledge: "int" };
@@ -118,15 +119,17 @@ export function ruleModApplies(m, id, classId) {
 }
 
 /** Non-roll modifier parts for one check. */
-export function modParts({ id, label, pkg, saved = {}, globalMod = 0, effects = {}, ruleMods = [], classId = null, labels = {} }) {
+export function modParts({ id, label, pkg, saved = {}, globalMod = 0, effects = {}, ruleMods = [], classId = null, labels = {}, scope="skill", usesStandardValue=true }) {
   const parts = [];
   const push = (value, text, kind) => { const v = num(value); if (v) parts.push({ value: v, label: text, kind }); };
   const effect = (value,text,key) => parts.push(...explainedRollParts(value,text,effects.sources?.[`system.effect.${key}`]));
   effect(effects.allck, labels.allck ?? "All checks (effect)", "allck");
-  effect(effects.allsc, labels.allsc ?? "Skill checks (effect)", "allsc");
+  effect(effects.allsc, labels.allsc ?? "Skill checks incl. resistance (effect)", "allsc");
+  effect(effects.allac, labels.allac ?? "Action checks (effect)", "allac");
+  if(usesStandardValue)effect(effects.allsk, labels.allsk ?? "Class / Adventurer standard value (effect)", "allsk");
   const pe = PACKAGE_EFFECT[pkg]; if (pe) effect(effects.package?.[pe], labels[`pkg.${pe}`] ?? `${checkLabel(pkg)} package (effect)`, `package.${pe}`);
-  const nameKey=effects.byName?.[label]!=null?label:id;
-  effect(effects.byName?.[nameKey], labels.named ?? "Check effect", `checkinputmod.${nameKey}`);
+  for(const c of matchingCheckChanges(effects.byName,{id,label,scope,legacyLabel:checkLabel(id)}))
+    parts.push(...explainedRollParts(c.value,labels.named??"Named check effect",effects.sources?.[c.key]));
   if (id === "monster-knowledge") effect(effects.mknow, labels.mknow ?? "Monster Knowledge (effect)", "mknow");
   for (const m of ruleMods) if (ruleModApplies(m, id, classId)) push(m.value, m.source ? `${m.label} (${m.source})` : m.label, "rule");
   push(globalMod, labels.global ?? "All checks ±", "player");
@@ -179,9 +182,11 @@ export function buildSkillChecks({ catalog = [], classes = [], advLevel = 0, abi
     if (cls) base.push({ value: num(cls.level), label: `${cls.name} Lv ${num(cls.level)}`, kind: "class", always: true });
     else if (sel === ADV) base.push({ value: num(advLevel), label: `${labels.adv ?? "Adventurer"} Lv ${num(advLevel)}`, kind: "class", always: true });
     if (sel !== NONE) base.push({ value: amod, label: ABBR[abil] ?? abil, kind: "ability", always: true });
-    const mods = modParts({ id: c.id, label, pkg, saved: s, globalMod, effects, ruleMods, classId: cls?.id ?? null, labels });
+    const mods = modParts({ id: c.id, label, pkg, saved: s, globalMod, effects, ruleMods, classId: cls?.id ?? null, labels, usesStandardValue:sel!==NONE });
     const parts = [...base, ...mods];
     const value = parts.reduce((t, p) => t + num(p.value), 0);
+    const effectParts=mods.filter(p=>p.kind==="effect"), effectTotal=effectParts.reduce((sum,p)=>sum+p.value,0);
+    const effectClass=effectParts.length?"sw-stat-adjusted"+(effectTotal>0?" sw-stat-plus":effectTotal<0?" sw-stat-minus":""):"";
     rows.push({
       id: c.id, label, reference:checkReference(c.id,{homebrew:!!c.homebrew}), group: c.group, homebrew: !!c.homebrew, selected: sel, grants: !!grant,
       override, overrideSaved: !!s.override, canOverride: !!cls, byOverride: override && !dataGrant,
@@ -194,7 +199,7 @@ export function buildSkillChecks({ catalog = [], classes = [], advLevel = 0, abi
       ],
       className: cls?.name ?? (sel === ADV ? (labels.adv ?? "Adventurer") : null), classLevel: cls ? num(cls.level) : sel === ADV ? num(advLevel) : 0,
       ability: sel === NONE ? null : abil, abilityLabel: sel === NONE ? null : (ABBR[abil] ?? abil), abilityMod: sel === NONE ? 0 : amod,
-      sitMod: num(s.mod), mods, parts, value, valueText: signed(value), modTotal: mods.reduce((t, p) => t + p.value, 0),
+      sitMod: num(s.mod), mods, parts, value, effectClass, effectTotal, valueText: signed(value), modTotal: mods.reduce((t, p) => t + p.value, 0),
       formula: rollFormula(parts), calc: calcText(parts),
     });
   }
@@ -214,10 +219,12 @@ export function buildAdventurerChecks({ advLevel = 0, abilities = {}, saved = {}
       { value: num(advLevel), label: `${labels.adv ?? "Adventurer"} Lv ${num(advLevel)}`, kind: "class", always: true },
       { value: amod, label: ABBR[c.ability] ?? c.ability, kind: "ability", always: true },
     ];
-    const parts = [...base, ...modParts({ id: c.id, label, pkg: "other", saved: s, globalMod, effects, ruleMods, classId: null, labels })];
+    const parts = [...base, ...modParts({ id: c.id, label, pkg: "other", saved: s, globalMod, effects, ruleMods, classId: null, labels, scope:"adv" })];
     const value = parts.reduce((t, p) => t + num(p.value), 0);
+    const effectParts=parts.filter(p=>p.kind==="effect"),effectTotal=effectParts.reduce((sum,p)=>sum+p.value,0);
+    const effectClass=effectParts.length?"sw-stat-adjusted"+(effectTotal>0?" sw-stat-plus":effectTotal<0?" sw-stat-minus":""):"";
     return { id: key, checkId: c.id, label, reference:checkReference(key), ability: c.ability, abilityLabel: ABBR[c.ability] ?? c.ability, abilityMod: amod, sitMod: num(s.mod),
-      times: c.times.map((t, i) => ({ code: t, combat: i > 0 })), parts, value, valueText: signed(value), formula: rollFormula(parts), calc: calcText(parts) };
+      times: c.times.map((t, i) => ({ code: t, combat: i > 0 })), parts, value, effectClass, effectTotal, valueText: signed(value), formula: rollFormula(parts), calc: calcText(parts) };
   });
 }
 

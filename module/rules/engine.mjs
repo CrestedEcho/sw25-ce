@@ -1,3 +1,4 @@
+import {eligibleDeclarations} from "./feat-declaration.mjs";
 /* sw25-ce rule-element engine. PURE: no Foundry globals, so it is unit-testable in Node.
  *
  * Rule  = { key, mode: add|multiply|override|upgrade|downgrade, value, level_min, level_max,
@@ -174,12 +175,14 @@ export function testPredicate(pred = [], ctx = {}) {
       if (!ctx.weapon) { res.ok = false; continue; }
       const ranged = RANGED.includes(String(ctx.weapon.category ?? "").toLowerCase()) || ctx.weapon.ranged === true;
       if ((t === "attack.melee") === ranged) res.ok = false;
+    } else if ((m = t.match(/^weapon\.checkskillAny:(.+)$/))) {
+      if (!ctx.weapon || !m[1].split("|").some(x=>x.toLowerCase()===String(ctx.weapon.checkskill??"").toLowerCase()))res.ok=false;
     } else if ((m = t.match(/^weapon\.(\w+):(.+)$/))) {
       if (!ctx.weapon) { res.ok = false; continue; }
       let want = m[2];
       if (want.startsWith("@")) want = choiceValue(ctx.source?.choices, want.slice(1));
       if (want == null) { res.situational = true; res.notes.push(`${t}: no choice made`); continue; }
-      if (String(ctx.weapon[m[1]] ?? "").toLowerCase() !== String(want).toLowerCase()) res.ok = false;
+      if (m[1]==="stance"? !String(ctx.weapon.stance??ctx.weapon.usage??"").toLowerCase().startsWith(String(want).toLowerCase()):String(ctx.weapon[m[1]] ?? "").toLowerCase() !== String(want).toLowerCase()) res.ok = false;
     } else if (t === "armor.metal") armorTests.push(isMetal);
     else if (t === "armor.nonMetal") armorTests.push(isNonMetal);
     else if ((m = t.match(/^armor\.minStr>=(\d+)$/))) { const n = Number(m[1]); armorTests.push((a) => (Number(a?.reqstr) || 0) >= n); }
@@ -187,7 +190,7 @@ export function testPredicate(pred = [], ctx = {}) {
     else if ((m = t.match(/^choice\.([\w-]+)[:=](.+)$/))) {
       if (String(ctx.source?.choices?.[m[1]] ?? "") !== m[2]) res.ok = false;
     } else if ((m = t.match(/^declared:(.+)$/))) {
-      const on = (ctx.declared ?? []).includes(m[1]) || (lasting && (ctx.lingering ?? []).includes(m[1]));
+      const on = lasting&&Array.isArray(ctx.declarationState?.pending)?(ctx.lingering??[]).includes(m[1]):(ctx.declared ?? []).includes(m[1]) || (lasting && (ctx.lingering ?? []).includes(m[1]));
       if (!on) { res.situational = true; res.notes.push(`declared: ${m[1]}`); }
     } else if (t === "duration:1round") { /* handled with declared: (lingering until the actor's next turn) */ }
     else { res.situational = true; res.notes.push(t); }
@@ -273,7 +276,9 @@ export function rulesFor(active, target, ctx = {}) {
     const p = testPredicate(r.predicate, { ...ctx, source: r.source });
     if (!p.ok) continue;
     if (p.situational) { situational.push({ ...r, notes: p.notes }); continue; }
-    out.push({ ...r, _mods: p.mods });
+    const predicates=[].concat(r.predicate??[]),d=predicates.find(t=>String(t).startsWith("declared:"));
+    const count=d&&predicates.includes("duration:1round")?Math.max(1,Number(ctx.declarationState?.riskCounts?.[String(d).slice(9)])||0):1;
+    out.push({ ...r, value:count>1&&r.mode==="add"?Number(r.value)*count:r.value,_mods: p.mods });
   }
   return { rules: out, situational };
 }
@@ -301,6 +306,10 @@ export function applyActorTargets(system, active, overrides = {}, ctx = {}, targ
 
 /** Per-weapon extras (weapon.extraDamage / weapon.accuracy) for one weapon. */
 export function weaponExtras(active, weapon, ctx = {}) {
+  if(Array.isArray(ctx.declarationState?.pending)){
+    const applicable=eligibleDeclarations(ctx.declarationState,{kind:"attack",className:weapon.checkskill,category:weapon.category,usage:weapon.usage},ctx.items??[]);
+    ctx={...ctx,declared:[...applicable.flatMap(p=>p.slugs),...(ctx.declarationState.round??[]).flatMap(p=>p.slugs)]};
+  }
   const out = {};
   for (const t of ["weapon.extraDamage", "weapon.accuracy", "weapon.powerRoll"]) {
     const { rules, situational } = rulesFor(active.filter((r) => r.kind === "weapon"), t, { ...ctx, weapon });
@@ -396,7 +405,9 @@ export function checkMods(active, ctx = {}) {
   return active.filter((r) => r.kind === "check").map((r) => {
     const p = testPredicate(r.predicate, { ...ctx, source: r.source });
     const checks = r.keyChecks ? (p.checks ? p.checks.filter((c) => r.keyChecks.includes("all") || r.keyChecks.includes(c)) : r.keyChecks) : (p.checks ?? []);
-    return { label: r.label || r.key, source: r.source.name, sourceId: r.source.id, sourceType: r.source.type, value: Number(r.value) || 0, checks, active: p.ok && !p.situational };
+    const preds=[].concat(r.predicate??[]),decl=preds.find(t=>String(t).startsWith("declared:"));
+    const count=decl&&preds.includes("duration:1round")?Math.max(1,Number(ctx.declarationState?.riskCounts?.[String(decl).slice(9)])||0):1;
+    return { label: r.label || r.key, source: r.source.name, sourceId: r.source.id, sourceType: r.source.type, value: (Number(r.value) || 0)*count, checks, active: p.ok && !p.situational };
   });
 }
 
@@ -416,14 +427,19 @@ export function toLegacy(active, ctx = null) {
       if (!applicable.ok || applicable.situational) continue;
     }
     const pred = [].concat(r.predicate ?? []);
-    const attackOnly = pred.includes("attack.usesThisClass");
+    const scoped=pred.find(t=>String(t).startsWith("weapon.checkskill:"));
+    const declaration=pred.find(t=>String(t).startsWith("declared:"));
+    const pending=declaration&&ctx?.declarationState?.pending?.find(p=>p.slugs.includes(String(declaration).slice(9)));
+    const scope=pending?.classes?.length?pending.classes:null;
+    const attackOnly = pred.includes("attack.usesThisClass")||!!scoped;
+    const name=scoped?String(scoped).split(":").slice(1).join(":"):r.source.name;
     const n = Number(r.value);
     if (!Number.isFinite(n)) continue;
     if (r.target === "critMod") {
-      out.classes.push({ name: r.source.name, critMod: n, minStrMult: 1, attackOnly });
+      out.classes.push({ name, critMod: n, minStrMult: 1, attackOnly,...(scope?{scope}:{}) });
       if (!attackOnly) out.critMod += n;
     } else if (r.target === "minStrMult" && n > 0) {
-      out.classes.push({ name: r.source.name, critMod: 0, minStrMult: n, attackOnly });
+      out.classes.push({ name, critMod: 0, minStrMult: n, attackOnly });
       if (!attackOnly) out.minStrMult *= n;
     } else if (r.target === "castPenalty") {
       const cp = (out.castPenalty[r.source.name] ??= { metal: 0, nonmetal: 0, nonmetalMinStr: 0 });
@@ -572,7 +588,7 @@ export function ruleSourceLevel(item, { adv = 0, actorType = "character" } = {})
   // ce.21 F1: a card a race added (e.g. an enhanced Lv6 ability) counts only from its adventurer level; race feats count as granted.
   const raceLv = Number(item.flags?.["sw25-ce"]?.raceLevel) || 0;
   if (raceLv > Math.max(1, Number(adv) || 0)) return null;
-  if (item.type === "combatability" && actorType === "character" && !raceLv && !["slot", "auto"].includes(item.system.featSource)) return null;
+  if (item.type === "combatability" && actorType === "character" && !raceLv && !["slot", "auto", "bonus"].includes(item.system.featSource)) return null;
   // A previously selected feat must not grant passive bonuses before its slot is unlocked.
   if (item.type === "combatability" && actorType === "character" && item.system.featSource === "slot" && Number(item.system.featLevel) > Math.max(1, Number(adv) || 0)) return null;
   return level;

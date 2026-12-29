@@ -24,7 +24,7 @@
   </nav>
 
   {{!-- Sheet Body --}}
-  <section class="sheet-body" style="height: 65%;">
+  <section class="sheet-body">
 
     {{!-- Description Tab --}}
     <div class="tab description" data-group="primary" data-tab="description">
@@ -33,7 +33,7 @@
           <div class="flexcol">
             <span><b>{{localize "SW25.Check"}}{{localize "SW25.Basenumber"}}</b></span>
             <div class="flexrow">
-              <label for="{{item._id}}system.skillmod" style="text-align: right;">{{localize "SW25.Modifier"}}</span>
+              <label for="{{item._id}}system.skillmod" style="text-align: right;">{{localize "SW25.Modifier"}}</label>
               <input id="{{item._id}}system.skillmod" class="resource-label" style="text-align: center;" type="text" name="system.skillmod" value="{{system.skillmod}}" data-dtype="Number"/>
             </div>
             <hr>

@@ -1,5 +1,6 @@
 /** Named components for spell, technique and resistance checks. Display the
  * prepared item standard value, never recompute it into a different roll. */
+import { nativeCheckNameChanges } from "./check-modifiers.mjs";
 import { abilityMod } from "./ability-num.mjs";
 import { partsTo, pcEvasion, monsterCheck } from "./attack-card.mjs";
 import { sbResistFor } from "./sb-resist.mjs";
@@ -13,10 +14,11 @@ function namedEffects(actor,key,total,label) {
   const effects=Array.from(actor.allApplicableEffects?.()??actor.effects??[]).filter(e=>!e.disabled&&!e.isSuppressed&&!e.duration?.expired);
   const entries=[];
   for(const e of effects){
+    const normalized=typeof globalThis.sw25EffectChanges==="function";
     const changes=Array.from(globalThis.sw25EffectChanges?.(e)??e.system?.changes??e.changes??[]);
     for(const c of changes.filter(c=>c.key===key)) {
       if(![undefined,2].includes(c.mode)||!["add","subtract",undefined].includes(c.type))return [{label,value:n(total)}];
-      entries.push({label:e.name??label,value:(c.type==="subtract"?-1:1)*n(c.value)});
+      entries.push({label:e.name??label,value:(c.type==="subtract"&&!normalized?-1:1)*n(c.value)});
     }
   }
   const sum=entries.reduce((a,x)=>a+x.value,0);
@@ -32,7 +34,7 @@ function itemParts(actor,item,power=false){
   const add=(key,label)=>result.push(...namedEffects(actor,"system.attributes."+key,attrs[key],label));
   const school=SCHOOL[s.type];
   if(!power&&(s.applycheck==="-"||s.applycheck===false)){
-    result.push(...namedEffects(actor,"system.effect.allsc",sd.effect?.allsc,"All-check effects"),...namedEffects(actor,"system.effect.allac",sd.effect?.allac,"Action-check effects"));
+    result.push(...namedEffects(actor,"system.effect.allsc",sd.effect?.allsc,"Skill-check effects (incl. resistance)"),...namedEffects(actor,"system.effect.allac",sd.effect?.allac,"Action-check effects (excl. resistance)"));
   }
   if(item.type==="spell"){
     result.push(...namedEffects(actor,"system.effect.allmgp",sd.effect?.allmgp,"All Magic Power effects"));
@@ -62,7 +64,7 @@ export function resistanceCheck(actor,kind="Willpower",part=null){
   const item=Array.from(actor?.items??[]).find(i=>i.type==="check"&&(String(i.name).toLowerCase()===kind.toLowerCase()||(i.system?.checkskill==="adv"&&i.system?.checkabi===abi)));
   if(!item||!Number.isFinite(Number(item.system?.checkbase)))return null;
   const s=item.system;
-  const parts=partsTo(s.checkbase,[{label:"Adventurer level",value:n(sd.attributes?.advlevel?.value)},{label:ABIL[abi]+" bonus",value:abilityMod(sd,abi)},{label:"Manual check modifier",value:n(s.checkmod)+n(s.checkfixmod)},...namedEffects(actor,"system.effect."+abi+"res",sd.effect?.[abi+"res"],kind+" effects"),...namedEffects(actor,"system.effect.allsc",sd.effect?.allsc,"All-check effects"),...namedEffects(actor,"system.effect.allck",sd.effect?.allck,"Skill-check effects")],"Remaining prepared modifiers");
+  const parts=partsTo(s.checkbase,[{label:"Adventurer level",value:n(sd.attributes?.advlevel?.value)},{label:ABIL[abi]+" bonus",value:abilityMod(sd,abi)},{label:"Manual check modifier",value:n(s.checkmod)+n(s.checkfixmod)},...namedEffects(actor,"system.effect."+abi+"res",sd.effect?.[abi+"res"],kind+" effects"),...namedEffects(actor,"system.effect.allsc",sd.effect?.allsc,"Skill-check effects (incl. resistance)"),...namedEffects(actor,"system.effect.allck",sd.effect?.allck,"Named check effects (legacy)"),...nativeCheckNameChanges(sd,item.name).flatMap(c=>namedEffects(actor,c.key,c.value,"Named check effects"))],"Remaining prepared modifiers");
   const base=n(s.checkbase);
   return {label:kind,mod:base,formula:`2d6${base>=0?"+":""}${base}`,parts};
 }

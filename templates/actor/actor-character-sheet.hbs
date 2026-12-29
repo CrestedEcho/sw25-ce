@@ -311,6 +311,7 @@
     </div>
 
     <div class="tab magic" data-group="primary" data-tab="magic">
+      <div class="sw-companion-host"></div>
       
       {{#if scshow}}
       <div class="panel school item">
@@ -379,14 +380,15 @@
       {{/if}}
       {{#if frshow}}
       <div class="panel school item">
-        <div class="school-head">
-          <span class="ribbon spelllist-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/fairy.svg)"></span> {{localize "SW25.Item.Spell.Fairy"}}</span>
+        <div class="school-head sw-magic-class-head sw-fairy-school-head" style="--sw-magic-class-color:#395947">
+          <span class="spelllist-label sw-magic-class-crest"><img src="/systems/sw25-ce/assets/icons/fairy.svg" alt=""><span><strong>Fairy Magic</strong><small>Fairy Tamer · daily elemental contracts</small></span></span><span class="sw-fairy-level">Lv. {{fairyContract.level}}</span>
           <span class="rollable chip" data-sw-stat="magic.power.fr" data-roll="2d6+{{system.attributes.frcast}}" data-label="{{localize "SW25.Item.Spell.Fairy"}}" data-pt="" data-spell="on" data-apply="-" data-checktype="" data-tooltip="{{localize 'SW25.V2.Tip.MagicPower'}}"><i class="fa-solid fa-dice"></i> {{localize "SW25.Attributes.Magicpower"}} {{sw25MagicPower system "fr"}}</span>
-          <span class="fairy-checkbox"><label class="fairy-contract f-earth {{#if system.attributes.fairy.earth}}checked{{/if}}" data-path="system.attributes.fairy.earth">{{localize "SW25.Item.Spell.FairyContract.Earth"}}</label><label class="fairy-contract f-water {{#if system.attributes.fairy.water}}checked{{/if}}" data-path="system.attributes.fairy.water">{{localize "SW25.Item.Spell.FairyContract.Water"}}</label><label class="fairy-contract f-fire {{#if system.attributes.fairy.fire}}checked{{/if}}" data-path="system.attributes.fairy.fire">{{localize "SW25.Item.Spell.FairyContract.Fire"}}</label><label class="fairy-contract f-wind {{#if system.attributes.fairy.wind}}checked{{/if}}" data-path="system.attributes.fairy.wind">{{localize "SW25.Item.Spell.FairyContract.Wind"}}</label><label class="fairy-contract f-light {{#if system.attributes.fairy.light}}checked{{/if}}" data-path="system.attributes.fairy.light">{{localize "SW25.Item.Spell.FairyContract.Light"}}</label><label class="fairy-contract f-dark {{#if system.attributes.fairy.dark}}checked{{/if}}" data-path="system.attributes.fairy.dark">{{localize "SW25.Item.Spell.FairyContract.Dark"}}</label></span><span class="fairy-rank">{{localize "SW25.Item.Spell.FairyContract.Rank"}}: {{system.frRank}}</span>
+
           <span class="spacer"></span>
           <select name="system.frskill">{{selectOptions skills selected=system.frskill valueAttr="name" labelAttr="name" blank=(sw25SchoolBlank system "fr")}}</select>
           <label class="mod" data-tooltip="{{localize 'SW25.V2.Tip.SchoolMod'}}"><i class="fa-solid fa-angles-up"></i><input type="text" name="system.attributes.frmod" value="{{system.attributes.frmod}}" data-dtype="Number"/></label>
         </div>
+        {{> "systems/sw25-ce/templates/actor/parts/actor-fairy-contract.hbs" contract=fairyContract}}
         <div class="spelllist-description">{{> "systems/sw25-ce/templates/actor/parts/actor-spells-fairy.hbs"}}</div>
       </div>
       {{/if}}
@@ -404,9 +406,9 @@
       </div>
       {{/if}}
       {{#if dmshow}}
-      <div class="panel school item">
-        <div class="school-head">
-          <span class="ribbon spelllist-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/spiritualism.svg)"></span> {{localize "SW25.Item.Spell.Daemon"}}</span>
+      <div class="panel school item sw-summoning-school">
+        <div class="school-head sw-magic-class-head">
+          <span class="spelllist-label sw-magic-class-crest"><img src="/systems/sw25-ce/assets/icons/spiritualism.svg" alt=""><span><strong>Summoning Arts</strong><small>Daemonologist · Daemons &amp; contracts</small></span></span>
           <span class="rollable chip" data-sw-stat="magic.power.dm" data-roll="2d6+{{system.attributes.dmcast}}" data-label="{{localize "SW25.Item.Spell.Daemon"}}" data-pt="" data-spell="on" data-apply="-" data-checktype="" data-tooltip="{{localize 'SW25.V2.Tip.MagicPower'}}"><i class="fa-solid fa-dice"></i> {{localize "SW25.Attributes.Magicpower"}} {{sw25MagicPower system "dm"}}</span>
           
           <span class="spacer"></span>

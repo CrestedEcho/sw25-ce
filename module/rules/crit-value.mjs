@@ -11,5 +11,5 @@ export function weaponCritValue(cvalue, efcmod = 0, classMod = 0) {
 /** Scoped class/declared-feat modifiers on the attack class actually used by the weapon. */
 export function weaponClassCritMod(rules, checkskill) {
   const name = String(checkskill ?? "");
-  return (rules?.classes ?? []).reduce((sum, entry)=>sum + (!entry.attackOnly || (name && name === entry.name) ? Number(entry.critMod)||0 : 0),0);
+  return (rules?.classes ?? []).reduce((sum, entry)=>sum + ((!entry.scope||entry.scope.includes(name.toLowerCase().replace(/\s+/g,"-")))&&(!entry.attackOnly || (name && name === entry.name)) ? Number(entry.critMod)||0 : 0),0);
 }

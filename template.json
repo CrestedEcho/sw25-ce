@@ -35,6 +35,10 @@
         "mknow": 0,
         "allck": 0,
         "allsk": 0,
+        "allsc": 0,
+        "allac": 0,
+        "checkinputmod": {},
+        "package": {"fine": 0, "move": 0, "obse": 0, "know": 0},
         "allmgp": 0,
         "hit": 0,
         "dmg": 0,
@@ -169,6 +173,7 @@
         "efmpmt": 0,
         "frpower": 0,
         "frskill": "",
+        "fairy": {"earth": false, "water": false, "fire": false, "wind": false, "light": false, "dark": false},
         "frmod": 0,
         "effrmod": 0,
         "effrckmod": 0,
@@ -617,6 +622,7 @@
         "efmpmt": 0,
         "frpower": 0,
         "frskill": "",
+        "fairy": {"earth": false, "water": false, "fire": false, "wind": false, "light": false, "dark": false},
         "frmod": 0,
         "effrmod": 0,
         "effrckmod": 0,
@@ -765,6 +771,7 @@
       "combatability",
       "skill",
       "race",
+      "background",
       "raceability",
       "language",
       "monsterability",
@@ -1296,6 +1303,26 @@
         "male": "",
         "female": ""
       }
+    },
+    "background": {
+      "templates": [
+        "base"
+      ],
+      "title": "",
+      "raceName": "",
+      "raceKeys": [],
+      "birthId": "",
+      "table": "",
+      "roll": "",
+      "source": "",
+      "status": "",
+      "base": {
+        "skill": "",
+        "body": "",
+        "mind": ""
+      },
+      "unspentXp": 0,
+      "classOptions": []
     }
   }
 }

@@ -1,0 +1,33 @@
+<section class="sw-fairy-contract-panel" aria-label="Fairy Contract">
+  <div class="sw-fairy-contract-title"><h3>Fairy Contract</h3><span class="sw-fairy-source" title="Magus Arts, pp. 135–137">Daily selection · 6:00 a.m.</span></div>
+  <div class="sw-fairy-patterns" aria-label="Choose contract pattern">
+    {{#each contract.options}}
+    <button type="button" class="sw-fairy-pattern{{#if selected}} selected{{/if}}" data-pattern="{{count}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#unless ../contract.editable}}disabled{{/unless}} data-tooltip="{{#if disabled}}{{note}}{{else}}{{caption}} · {{rankText}}{{/if}}">
+      <span class="sw-fairy-pattern-title">{{title}}{{#if active}}<small>Active</small>{{/if}}</span>
+      <strong>{{rankText}}</strong><span>{{caption}}</span>
+    </button>
+    {{/each}}
+  </div>
+  <div class="sw-fairy-gems" aria-label="Gem loadout and draft elements">
+    {{#each contract.elements}}
+    <div class="sw-fairy-gem{{#if draft}} selected{{/if}}" style="--gem-color:{{color}}">
+      <button type="button" class="sw-fairy-element-toggle" data-element="{{key}}" aria-label="{{name}} contract; {{#if draft}}selected{{else}}not selected{{/if}} in draft" aria-pressed="{{#if draft}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} data-tooltip="{{name}} Fairy Tamer’s Gem · {{examples}}">
+        <span class="sw-fairy-gem-icon" aria-hidden="true"></span><span><strong>{{name}}</strong><small>{{#if active}}Active{{else}}Not contracted{{/if}}{{#if draft}} · Draft ✓{{/if}}</small></span>
+      </button>
+      <div class="sw-fairy-gem-status{{#if ready}} ready{{else}} review{{/if}}" data-tooltip="{{#if ready}}Manually confirmed owned and equipped; see inventory grade and selected holder.{{else}}{{reason}}{{/if}}">{{#if ready}}✓ Gem confirmed{{else}}⚠ {{#if draft}}{{reason}}{{else}}No confirmed gem{{/if}}{{/if}}</div>
+      <label><span>Purchased tier</span><select class="sw-fairy-gem-grade" data-element="{{key}}" aria-label="{{name}} gem purchased level tier" {{#unless ../contract.editable}}disabled{{/unless}}><option value="0">Not assigned</option>{{#each gemOptions}}<option value="{{max}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      <label><span>Equipped holder</span><select class="sw-fairy-holder" data-element="{{key}}" aria-label="{{name}} gem equipped holder" {{#unless ../contract.editable}}disabled{{/unless}}><option value="">Not assigned</option>{{#each holderOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{name}} · {{capacity}}</option>{{/each}}</select></label>
+      <button type="button" class="sw-fairy-gem-confirm" data-element="{{key}}" aria-label="{{#if confirmed}}Remove{{else}}Confirm{{/if}} {{name}} gem equipment verification" aria-pressed="{{#if confirmed}}true{{else}}false{{/if}}" {{#unless ../contract.editable}}disabled{{/unless}}>{{#if confirmed}}Confirmed · Edit{{else}}Confirm equipped{{/if}}</button>
+    </div>
+    {{/each}}
+  </div>
+  <div class="sw-fairy-summary">
+    <div><strong>Active: {{contract.activeLabel}} · {{contract.ready}} / {{contract.total}} suitable gems</strong>
+    <small>Basic magic up to level {{contract.limits.basic}} · Typed up to rank {{contract.limits.typed}} · Special up to rank {{contract.limits.special}} · Gem tier {{contract.gemTier.label}}</small>
+    <small>Draft: {{contract.draftCount}} / {{contract.pattern}} selected · {{contract.draftReady}} / {{contract.draftCount}} gem checks passed{{#if contract.dirty}} · Not active until renewed{{/if}}</small>
+    <small class="{{#if contract.renewalDue}}sw-fairy-warning{{/if}}">{{contract.inventory.gemCount}} owned Fairy Tamer’s Gems · {{contract.renewNote}}</small>
+    {{#if contract.note}}<small class="sw-fairy-warning">{{contract.note}}</small>{{/if}}</div>
+    <button type="button" class="sw-fairy-renew" {{#unless contract.canRenew}}disabled{{/unless}} data-tooltip="Activate the draft at sunrise (6:00 a.m.) or a GM-approved correction. No automatic resource refill.">Renew contract</button>
+  </div>
+  <p class="sw-fairy-footnote">Gem grade and holder must be verified manually where inventory records are generic. One distinct gem per element. Gem Case holds 4 gems; Ornate Jewelry holds 6 (Fairy Tamer Lv. 3, 200G + 20 reputation before gems). Source: Magus Arts pp. 135–137; Epic Treasury p. 118.</p>
+</section>

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
-import {resistanceMode,resistanceOutcome,linkedResistance} from "../module/rules/resistance-flow.mjs";
+import {resistanceMode,resistanceOutcome,linkedResistance,decideResistance,resistanceHistory} from "../module/rules/resistance-flow.mjs";
 import {checkPartsFor,resistanceCheck} from "../module/rules/roll-breakdown.mjs";
 import {changeFateAvailable,hasChangeFate,markChangeFateUsed} from "../module/rules/change-fate.mjs";
 import * as T from "../module/rules/techniques.mjs";
@@ -56,13 +56,13 @@ const hook=registerHooks({resolve(specifier,context,next){
  if(specifier.endsWith("/sw25.mjs")&&context.parentURL?.includes("/module/"))return {url:"data:text/javascript,export const rpt={};",shortCircuit:true};
  return next(specifier,context);
 }});
-const {castSpellFlow,resolveCasting,rollSpellPower,applySpell,chooseSpellPowerMode,setSpellTargets,postSpellDescription,handleSpellWorkflowSocket}=await import("../module/rules/spell-flow.mjs");
+const {castSpellFlow,resolveCasting,rollSpellPower,applySpell,chooseSpellPowerMode,setSpellTargets,postSpellDescription,handleSpellWorkflowSocket,removeSpellEffect,renderWorkflow}=await import("../module/rules/spell-flow.mjs");
 const {postTechnique,resolveCard,resolveTechniquePower,requestApply}=await import("../module/rules/technique-ui.mjs");
 function harness(item,rolls=[]){
  let seq=0,rollCount=0;const messages=new Col(),effects=new Col(),notices=[];
  const owner={id:"u",isGM:true},users=new Col([[owner.id,owner]]);users.activeGM=owner;
  const actor={id:"a",uuid:"Actor.a",documentName:"Actor",name:"Caster",type:"character",isOwner:true,system:{race:"Human",mp:{value:20,max:20},hp:{value:20,max:20}},flags:{},items:new Col([[item.id,item]]),effects,testUserPermission:()=>true,
-   async update(d){patch(this,d);},async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);},async updateEmbeddedDocuments(_type,docs){for(const d of docs)patch(this.items.get(d._id),d);},async createEmbeddedDocuments(_type,docs){for(const d of docs)effects.set("e"+(++seq),d);}};
+   async update(d){patch(this,d);},getFlag(s,k){return this.flags?.[s]?.[k];},async setFlag(s,k,v){set(this,`flags.${s}.${k}`,v);},async updateEmbeddedDocuments(_type,docs){for(const d of docs)patch(this.items.get(d._id),d);},async createEmbeddedDocuments(_type,docs){for(const d of docs)effects.set("e"+(++seq),d);}};
  const target={id:"b",uuid:"Actor.b",documentName:"Actor",name:"Target",type:"character",isOwner:true,system:{hp:{value:30,max:30}},testUserPermission:()=>true,async update(d){patch(this,d);}};
  const token={id:"t",actor:target},target2={...target,id:"b2",uuid:"Actor.b2",name:"Second",system:{hp:{value:30,max:30}}},token2={id:"t2",actor:target2},tokens=new Col([[token.id,token],[token2.id,token2]]);
  globalThis.game={user:owner,users,messages,time:{worldTime:42},settings:{get:()=>"publicroll"},combat:null};
@@ -196,4 +196,52 @@ test("player-owned familiar can cast privately with GM and publish resistance, r
  let request;game.socket={emit:(_channel,data)=>{request=data;}};await applySpell(m);assert.equal(request.userId,owner.id);assert.equal(h.target.system.hp.value,30);
  game.user=gm;h.target.isOwner=true;await handleSpellWorkflowSocket(request);assert.ok(h.target.system.hp.value<30);const hp=h.target.system.hp.value;
  await handleSpellWorkflowSocket(request);assert.equal(h.target.system.hp.value,hp);assert.equal(h.actor.system.sb.parts[0].mpValue,15);
+});
+
+test("fresh actionable casting result: optional choice reversible, exact effect removal and reapplication without duplicate costs",async()=>{
+ const i=mk("Optional ward",{castingTime:"Major Action",target:"1 character",resist:"Optional",status:{label:"Ward",rounds:1,changes:[{key:"accuracy",value:1}]}});
+ const h=harness(i,[[3,4]]),m=await castSpellFlow(h.actor,i);
+ const targetEffects=new Col();
+ h.target.effects=targetEffects;
+ let n=0,creates=0,removes=0;
+ h.target.createEmbeddedDocuments=async(_kind,docs)=>{creates++;for(const d of docs){const id="effect"+(++n);targetEffects.set(id,{...d,id});}};
+ h.target.deleteEmbeddedDocuments=async(_kind,ids)=>{removes++;for(const id of ids)targetEffects.delete(id);};
+ await resolveCasting(m);
+ const action=h.messages.get(card(m).actionMessageId);assert.ok(action);assert.equal(action.flags[SYS].spellWorkflowLink.sourceId,m.id);assert.match(action.content,/sw25-spell-workflow/);assert.equal(h.rollCount(),1);
+ const box={innerHTML:"",insertAdjacentHTML(_where,v){this.innerHTML+=v;},querySelector(){return null;}};
+ await renderWorkflow(m,{querySelector:()=>box});assert.match(box.innerHTML,/continue on the casting result card/);assert.doesNotMatch(box.innerHTML,/Cast posted|Roll Casting/);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};await setSpellTargets(m,[t]);
+ const decide=choice=>decideResistance(m,card(m),t,resistanceMode("Optional"),card(m).cast,choice);
+ await decide("refuse");assert.equal(h.rollCount(),1);assert.equal(linkedResistance(m,card(m),t).choice,"refuse");
+ await decide("accept");assert.equal(linkedResistance(m,card(m),t).choice,"accept");
+ await Promise.all([applySpell(m,{targetKey:"t:actor"}),applySpell(m,{targetKey:"t:actor"})]);assert.equal(creates,1);
+ assert.equal(card(m).applications["t:actor"].effectApplied,true);assert.equal(card(m).stage,"applied");
+ await decide("refuse");assert.equal(linkedResistance(m,card(m),t).choice,"accept","applied effect must be removed first");
+ // A different spell/effect must never be removed by this card.
+ targetEffects.set("unrelated",{id:"unrelated",flags:{[SYS]:{spellWorkflowEffect:{messageId:"other",targetKey:"t:actor"}}}});
+ await removeSpellEffect(m,"t:actor");await removeSpellEffect(m,"t:actor");assert.equal(removes,1);assert.equal(targetEffects.size,1);assert.ok(targetEffects.has("unrelated"));
+ await decide("refuse");assert.equal(linkedResistance(m,card(m),t).choice,"refuse");
+ await decide("accept");await applySpell(m,{targetKey:"t:actor"});assert.equal(creates,2);
+ assert.equal(resistanceHistory(m,card(m),t).length,4);assert.equal(card(m).applications["t:actor"].audit.length,3);assert.equal(h.actor.system.mp.value,18);assert.equal(h.rollCount(),1);
+ game.time.worldTime+=10;await removeSpellEffect(m,"t:actor");await applySpell(m,{targetKey:"t:actor"});assert.equal(creates,2,"same cast may not refresh duration after time advances");
+});
+test("required resistance reuses the first actual roll; decisions cannot reclassify completed Power",async()=>{
+ const i=mk("Bolt",{castingTime:"Major Action",target:"1 character",resist:"Half",power:{rate:10,table:[1,2,3,4,5,6,7,8,9,10]},powerCrit:10});
+ const h=harness(i,[[3,4],[5,4],[4,3]]);h.target.items=[{name:"Willpower",type:"check",system:{checkbase:8}}];
+ const m=await castSpellFlow(h.actor,i);await resolveCasting(m);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};await setSpellTargets(m,[t]);
+ const decide=choice=>decideResistance(m,card(m),t,resistanceMode("Half"),card(m).cast,choice);
+ await decide("resist");assert.equal(h.rollCount(),2);assert.equal(linkedResistance(m,card(m),t).roll.total,17);
+ await decide("accept");await decide("resist");assert.equal(h.rollCount(),2);assert.equal(linkedResistance(m,card(m),t).roll.total,17);
+ await rollSpellPower(m,0,"t:actor");assert.equal(h.rollCount(),3);
+ await decide("accept");assert.equal(linkedResistance(m,card(m),t).choice,"resist");assert.equal(card(m).lockedOutcomes["t:actor"],"half");
+ await applySpell(m,{targetKey:"t:actor"});const hp=h.target.system.hp.value;await applySpell(m,{targetKey:"t:actor"});assert.equal(h.target.system.hp.value,hp);
+ assert.equal(card(m).applications["t:actor"].damageDone,true);
+});
+test("Flashlight manual effect: mark applied/remove without creating fictitious ActiveEffect",async()=>{
+ const i=mk("Flashlight",{castingTime:"Major Action",target:"Magisphere",resist:"Optional",power:0,usepower:false});
+ const h=harness(i,[[3,4]]),m=await castSpellFlow(h.actor,i);await resolveCasting(m);
+ const t={tokenId:"t",actorUuid:h.target.uuid,name:h.target.name,part:null};await setSpellTargets(m,[t]);await decideResistance(m,card(m),t,resistanceMode("Optional"),card(m).cast,"accept");
+ await applySpell(m,{targetKey:"t:actor"});assert.equal(card(m).applications["t:actor"].manual,true);assert.equal(card(m).applications["t:actor"].effectApplied,true);
+ await removeSpellEffect(m,"t:actor");assert.equal(card(m).applications["t:actor"].removed,true);assert.equal(h.target.system.hp.value,30);assert.equal(h.rollCount(),1);
 });

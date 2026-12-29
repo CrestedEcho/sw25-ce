@@ -40,39 +40,58 @@ export function tokenForTarget(card,t){
   const token=canvas.tokens.get(t.tokenId);
   return token?.actor&&(token.actor.uuid??`Actor.${token.actor.id}`)===t.actorUuid?token:null;
 }
-export function linkedResistance(message,card,t){
+export function resistanceHistory(message,card,t){
   const matches=Array.from(game.messages?.contents??[]).filter(m=>{
     const d=m.flags?.[SYS]?.targetResistance;
     if(d?.cardId!==(card.resistancePromptId??message.id)||d.target!==targetKey(t)||d.actorUuid!==t.actorUuid||d.sceneId!==card.sceneId)return false;
     const token=tokenForTarget(card,t),user=game.users.get(authorId(m));
     return !!(token&&user&&(user.isGM||token.actor.testUserPermission?.(user,"OWNER")));
-  }).sort((a,b)=>(a.timestamp??0)-(b.timestamp??0)||String(a.id).localeCompare(String(b.id)));
-  return matches[0]?.flags?.[SYS]?.targetResistance??null;
+  }).sort((a,b)=>(a.timestamp??0)-(b.timestamp??0)||0);
+  return matches.map(m=>({...m.flags[SYS].targetResistance,decisionId:m.id,author:authorId(m),time:m.timestamp??0}));
+}
+export function linkedResistance(message,card,t){
+  const history=resistanceHistory(message,card,t);
+  if(!card.revisable)return history[0]??null;
+  const newest=history.at(-1),firstRoll=history.find(d=>d.roll)?.roll;
+  return newest?{...newest,roll:newest.choice==="resist"?firstRoll??null:null}:null;
+}
+export const resistanceLocked=(card,t)=>!!card.decisionLockedKeys?.includes(targetKey(t));
+export function resistanceExplanation(mode){
+  if(mode.optional)return "Optional · target may decline without rolling (automatic resistance).";
+  if(mode.required)return mode.check+" · "+(mode.kind==="halving"?"Success halves damage and negates accompanying effects.":mode.kind==="shortening"?"Success shortens the effect.":"Success negates the effect.");
+  return mode.manual?"Unknown resistance: review manually.":"No resistance roll.";
 }
 export function outcomeForTarget(message,card,t,raw,cast){
-  return resistanceOutcome(resistanceMode(raw),cast,linkedResistance(message,card,t));
+  return card.lockedOutcomes?.[targetKey(t)]??resistanceOutcome(resistanceMode(raw),cast,linkedResistance(message,card,t));
 }
 function visibleTo(message){return message?.isContentVisible!==false&&!message?.blind;}
-async function decide(message,card,t,mode,cast,choice){
+export async function decideResistance(message,card,t,mode,cast,choice){
+  // Re-read the live source/prompt. Stale controls must not change a completed roll.
+  const fresh=message.flags?.[SYS]?.publicResistance??message.flags?.[SYS]?.spellWorkflow??message.flags?.[SYS]?.techniqueCard;
+  if(fresh){card=fresh;const live=card.targets?.find(x=>targetKey(x)===targetKey(t)&&x.actorUuid===t.actorUuid);if(!live)return;t=live;cast=card.cast??cast;const raw=card.raw??card.info?.resistanceRaw??card.info?.resist;if(raw!=null)mode=resistanceMode(raw);}
   const key=(card.resistancePromptId??message.id)+":"+targetKey(t),token=tokenForTarget(card,t);
-  if(!token?.actor?.isOwner||!visibleTo(message)||locks.has(key)||linkedResistance(message,card,t))return;
-  if(!["accept","resist","refuse"].includes(choice))return;
+  const prior=linkedResistance(message,card,t),history=resistanceHistory(message,card,t);
+  if(!token?.actor?.isOwner||!visibleTo(message)||locks.has(key)||(!card.revisable&&prior)||resistanceLocked(card,t)||prior?.choice===choice)return;
+  if(!["accept","resist","refuse"].includes(choice)||choice==="refuse"&&!mode.optional||choice==="resist"&&!mode.required||choice==="accept"&&!mode.required&&!mode.optional)return;
   locks.add(key);
   try{
     const actor=token.actor;
     let r=null,roll=null,chk=null;
     if(choice==="resist"&&!cast?.automatic){
+      roll=card.revisable?history.find(d=>d.roll)?.roll??null:null;
+      if(!roll){
       chk=resistanceCheck(actor,mode.check,t.part);
       if(!chk)return ui.notifications.warn(`No ${mode.check} check on ${actor.name}.`);
       r=await new Roll(chk.formula).evaluate();
       const dice=r.dice?.[0]?.results?.filter(d=>d.active!==false).map(d=>d.result)??[];
       roll={dice,natural:dice.reduce((a,b)=>a+b,0),total:r.total};
+      }
     }
-    const decision={cardId:card.resistancePromptId??message.id,sceneId:card.sceneId,target:targetKey(t),actorUuid:t.actorUuid,choice,roll};
+    const decision={cardId:card.resistancePromptId??message.id,sceneId:card.sceneId,target:targetKey(t),actorUuid:t.actorUuid,choice,roll,...(card.revisable?{revisionOf:prior?.decisionId??null}: {})};
     const outcome=resistanceOutcome(mode,cast,decision);
     if(!outcome)return;
     const label={full:"Full effect",half:"Half damage",temporary:"Temporary effect",skip:"Negated",manual:"Manual"}[outcome];
-    const content=`<div class="sw25-spellcard"><b>${esc(t.name)} · ${esc(mode.check)}: ${esc(label)}</b><div>${choice==="accept"?"Accepted voluntarily":choice==="refuse"?"Declined optional effect":cast?.automatic?"Automatic resistance (Success Value 0)":`${esc(roll?.total)} against ${esc(cast?.total)}`}</div>${roll?breakdownHTML({...roll,parts:chk.parts}):""}</div>`;
+    const content=`<div class="sw25-spellcard"><b>${esc(t.name)} · ${esc(mode.check)}: ${esc(label)}</b><div>${choice==="accept"?"Accepted voluntarily":choice==="refuse"?"Declined · automatic resistance (no roll)":cast?.automatic?"Resisted automatically (no roll)":`${esc(roll?.total)} against ${esc(cast?.total)}`}</div>${r?breakdownHTML({...roll,parts:chk.parts}):roll?"<small>Original resistance roll reused.</small>":""}</div>`;
     // Preserve the source card audience; use the real dice for animations.
     const data={speaker:ChatMessage.getSpeaker({actor}),content,flags:{[SYS]:{targetResistance:decision}},whisper:Array.from(message.whisper??[]).map(u=>u.id??u)};
     if(r){data.rolls=[r];data.sound=globalThis.CONFIG?.sounds?.dice??"sounds/dice.wav";}
@@ -84,20 +103,21 @@ async function decide(message,card,t,mode,cast,choice){
 // Card authors choose and freeze target tokens before anyone rolls. To preserve
 // per-target outcomes after reload, changing target sets is blocked once a linked
 // decision exists. Per-target parts are picked here before any resistance roll.
-export function renderResistancePanel(box,message,card,{raw,cast,canEdit=false,updateTargets,max=50}={}){
+export function renderResistancePanel(box,message,card,{raw,cast,canEdit=false,updateTargets,max=50,actions=null}={}){
   const mode=resistanceMode(raw);
   if(!box||!visibleTo(message))return;
-  const targets=card.targets??[], frozen=targets.some(t=>linkedResistance(message,card,t));
+  const targets=card.targets??[], frozen=targets.some(t=>linkedResistance(message,card,t))||card.targetFrozen;
   const labels={full:"Full effect",half:"Half damage",temporary:"Temporary",skip:"Negated",manual:"Manual adjudication"};
-  box.innerHTML=`<h4>Targets &amp; resistance</h4><small>${mode.required?mode.check+" · "+(mode.kind==="halving"?"Half":mode.kind==="shortening"?"Temporary":"Negates"):mode.optional?"Optional · each target accepts or declines":mode.manual?"Unknown resistance: review manually":"No resistance roll"}</small>${canEdit&&!frozen?'<button type="button" data-sw-res-targets>Set selected / targeted tokens</button>':""}`;
+  box.innerHTML=`<small>${esc(resistanceExplanation(mode))}</small>${canEdit&&!frozen?'<button type="button" data-sw-res-targets>Set selected / targeted tokens</button>':""}`;
   if(!targets.length){box.insertAdjacentHTML("beforeend","<p>No targets locked. Select eligible tokens on the map and set targets.</p>");}
   for(const [i,t] of targets.entries()){
-    const token=tokenForTarget(card,t), parts=sbParts(token?.actor), d=linkedResistance(message,card,t), outcome=resistanceOutcome(mode,cast,d);
+    const token=tokenForTarget(card,t), parts=sbParts(token?.actor), d=linkedResistance(message,card,t), outcome=card.lockedOutcomes?.[targetKey(t)]??resistanceOutcome(mode,cast,d);
     const row=document.createElement("div");row.className="sw-tech-target";
     const unused=parts.map((_,j)=>j).filter(j=>!targets.some((x,k)=>k!==i&&x.tokenId===t.tokenId&&x.part===j));
     row.innerHTML=`<b>${esc(t.name)}</b>${!token?" · unavailable":""}${parts.length>1?frozen||!canEdit?` · ${esc(parts[t.part]?.name??"Part")}`:`<label>Part <select data-sw-res-part>${unused.map(j=>`<option value="${j}"${j===t.part?" selected":""}>${esc(parts[j]?.name??"Part "+(j+1))}</option>`).join("")}</select></label>`:""}<small>${outcome?esc(labels[outcome]):"Awaiting target decision"}${d?.roll?` · ${esc(d.roll.total)} vs ${esc(cast?.total)}`:""}</small>`;
-    if(!outcome&&token?.actor?.isOwner&&cast){
-      row.insertAdjacentHTML("beforeend",`<button type="button" data-sw-res-choice="accept">Accept effect</button>${mode.optional?'<button type="button" data-sw-res-choice="refuse">Decline effect</button>':`<button type="button" data-sw-res-choice="resist">${cast.automatic?"Resist (automatic)":esc("Roll "+mode.check)}</button>`}`);
+    if((!outcome||card.revisable)&&token?.actor?.isOwner&&cast&&(mode.required||mode.optional)){
+      const locked=resistanceLocked(card,t),disable=locked?' disabled title="Remove the applied effect first, or retain the resolved damage result."':"";
+      row.insertAdjacentHTML("beforeend",`<button type="button" data-sw-res-choice="accept"${disable}>Accept effect</button>${mode.optional?`<button type="button" data-sw-res-choice="refuse"${disable}>Resist (no roll)</button>`:`<button type="button" data-sw-res-choice="resist"${disable}>${cast.automatic?"Resist (automatic)":card.revisable&&resistanceHistory(message,card,t).some(x=>x.roll)?"Resist (reuse roll)":esc("Roll "+mode.check)}</button>`}`);
     }
     if(canEdit&&!frozen){
       if(parts.length>1&&unused.some(j=>j!==t.part)&&targets.length<max)row.insertAdjacentHTML("beforeend",'<button type="button" data-sw-res-add-part>Add another part</button>');
@@ -106,7 +126,8 @@ export function renderResistancePanel(box,message,card,{raw,cast,canEdit=false,u
       row.querySelector("[data-sw-res-remove]")?.addEventListener("click",()=>updateTargets(targets.filter((_,j)=>j!==i)));
     }
     row.querySelector("[data-sw-res-part]")?.addEventListener("change",e=>updateTargets(targets.map((x,j)=>i===j?{...x,part:Number(e.target.value)}:x)));
-    row.querySelectorAll("[data-sw-res-choice]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await decide(message,card,t,mode,cast,b.dataset.swResChoice);}finally{b.disabled=false;}}));
+    row.querySelectorAll("[data-sw-res-choice]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await decideResistance(message,card,t,mode,cast,b.dataset.swResChoice);}finally{b.disabled=false;}}));
+    actions?.(row,t,outcome,token);
     box.append(row);
   }
   box.querySelector("[data-sw-res-targets]")?.addEventListener("click",()=>{const list=selectedResistanceTargets({max});if(list)updateTargets(list);});

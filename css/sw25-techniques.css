@@ -95,3 +95,37 @@
  .sw25v2 .sw-companion-actions {grid-column:2;justify-content:flex-start;max-width:none;}
  .sw25v2 .sw-companion-row.unavailable {grid-template-columns:minmax(0,1fr) auto;}
 }
+
+/* Magic class crests match the existing resource banner hierarchy without
+ * collapsing the school controls or modifying the spell table. */
+.sw25v2.sw25v2-pc .sw-magic-class-head {
+  --sw-magic-class-color:#73444a;
+  border:1px solid var(--cp-border,#ad9771);
+  border-bottom:2px solid #b79a68;
+  border-radius:5px;
+  background:linear-gradient(115deg,#2b2020,color-mix(in srgb,var(--sw-magic-class-color) 50%,#20201d));
+  padding:6px 8px;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-crest {
+  display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 180px;cursor:pointer;
+  color:#fff6e9!important;overflow-wrap:anywhere;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-crest img {
+  width:36px;height:36px;flex:none;object-fit:contain;border:1px solid #c4aa76;border-radius:4px;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-crest strong {
+  display:block;font:700 15px Georgia,serif;color:#fff6e9!important;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-crest small {
+  display:block;font-size:11px;line-height:1.2;color:#fff6e9!important;
+}
+.sw25v2.sw25v2-pc .sw-magic-class-head :is(.chip,.mod,select) {
+  background:var(--cp-cell,#f8eedc);color:var(--ui-heading,#612820);border-radius:4px;
+}
+.sw25v2 .sw-companion-picker {margin-top:6px;padding:5px;border:1px solid var(--cp-border,var(--line));border-radius:4px;}
+.sw25v2 .sw-companion-picker>summary {font-size:12px;color:var(--ui-heading,var(--ink));cursor:pointer;font-weight:600;}
+.sw25v2 .sw-companion-picker .sw-companion-search {width:100%;margin:5px 0;}
+.sw25v2 .sw-companion-results {display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;}
+.sw25v2 .sw-companion-results .sw-companion-btn {display:flex;align-items:center;gap:6px;text-align:left;overflow-wrap:anywhere;}
+.sw25v2 .sw-companion-results img {width:25px;height:25px;object-fit:cover;flex:none;}
+.sw25v2 .sw-companion-results small {margin-left:auto;flex:none;}

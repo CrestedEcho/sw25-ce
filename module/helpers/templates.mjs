@@ -62,6 +62,7 @@ export const preloadHandlebarsTemplates = async function () {
     "systems/sw25-ce/templates/actor/parts/actor-spells-priest.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-spells-magitech.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-spells-fairy.hbs",
+    "systems/sw25-ce/templates/actor/parts/actor-fairy-contract.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-spells-druid.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-spells-daemon.hbs",
     "systems/sw25-ce/templates/actor/parts/actor-spells-abyssal.hbs",

@@ -2,6 +2,8 @@
  * sw25-ce combat rule UI (hooks only): feat declarations, turn/round resets.
  * Pure state logic lives in combat-state.mjs.
  */
+import {declarationSpec,declarationModes,declarationRecord,queueDeclaration,cancelDeclaration,eligibleDeclarations,commitDeclarations,resetDeclarationTurn} from "./feat-declaration.mjs";
+import {featureAvailability} from "../sheets/sheet-feedback.mjs";
 import * as CS from "./combat-state.mjs";
 import * as AU from "./ability-use.mjs";
 import { isTechnique } from "./techniques.mjs";
@@ -12,13 +14,49 @@ const SYS = CS.SYS;
 const loc = (k, fb, data) => { const i = globalThis.game?.i18n; const t = i?.has?.(k) ? (data ? i.format(k, data) : i.localize(k)) : fb; return data ? String(t).replace(/\{(\w+)\}/g, (m, x) => data[x] ?? m) : t; };
 const esc = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
 
-export async function setDeclare(actor, slugs, on) {
-  const next = CS.toggleDeclare(actor.getFlag(SYS, "declare"), slugs, on);
-  return actor.setFlag(SYS, "declare", next);
+export async function setDeclare(actor, slugs, on,{item=null}={}) {
+  if(!actor?.isOwner)return;
+  item??=[...actor.items].find(i=>AU.declareSlugsFor(i).some(x=>slugs.includes(x)));
+  if(!item)return;
+  if(item.type!=="combatability")return actor.setFlag(SYS,"declare",CS.toggleDeclare(actor.getFlag(SYS,"declare"),slugs,on));
+  if(!on){const r=cancelDeclaration(actor.getFlag(SYS,"declare"),slugs);if(!r.ok)return ui.notifications.warn(r.reason);return actor.setFlag(SYS,"declare",r.state);}
+  const availability=featureAvailability(item,actor.items,actor.system?.attributes?.advlevel?.value);
+  if(!availability.eligible)return ui.notifications.warn(availability.reason);
+  const state=declarationRecord(actor.getFlag(SYS,"declare")),modes=declarationModes(actor.items);
+  let mode=state.mode??modes.at(-1).id;
+  if(!state.mode&&modes.length>2){
+    const result=await foundry.applications.api.DialogV2.prompt({window:{title:"Declaration limit for this turn"},content:`<label>Choose one non-stacking feat benefit <select name="mode">${modes.map(m=>`<option value="${m.id}">${m.label}</option>`).join("")}</select></label>`,ok:{label:"Choose",callback:(_e,b)=>b.form.elements.mode.value},rejectClose:false});
+    if(!result)return;mode=result;
+  }
+  const spec=declarationSpec(item),result=queueDeclaration(actor.getFlag(SYS,"declare"),spec,{mode,items:actor.items});
+  if(!result.ok)return ui.notifications.warn(result.reason);
+  if(spec.kind==="manual")ui.notifications.info("Declared for manual adjudication. Mark used after the applicable action; no unsupported numeric automation added.");
+  return actor.setFlag(SYS,"declare",result.state);
+}
+export async function consumeFeatAction(actor,action,{records=null}={}){
+ if(!actor?.isOwner)return;
+ try{
+   const state=actor.getFlag?.(SYS,"declare")??actor.flags?.[SYS]?.declare;
+   if(!state?.pending?.length)return [];
+   const eligible=records??eligibleDeclarations(state,action,actor.items??[]);
+   if(eligible.length)await actor.setFlag(SYS,"declare",commitDeclarations(state,eligible));
+   return eligible;
+ }catch(e){
+   // The action already resolved. Never turn a successful roll into an error card
+   // because declaration bookkeeping failed; reconcile the state manually.
+   console.warn("sw25 | declaration bookkeeping after resolved action",e);
+   globalThis.ui?.notifications?.warn("Action resolved, but feat declaration tracking could not update. Review the declaration ledger manually before another action.");
+   return [];
+ }
+}
+export async function markFeatUsed(actor,item){
+ if(!actor?.isOwner)return;
+ const state=declarationRecord(actor.getFlag(SYS,"declare")),r=state.pending.find(p=>p.id===item.id);
+ if(r)await actor.setFlag(SYS,"declare",commitDeclarations(state,[r]));
 }
 
 /** Call after a weapon damage roll: attack-scoped declarations end (risk lingers to next turn). */
-export async function afterWeaponDamage(actor, item = null) {
+export async function afterWeaponDamage(actor, item = null, {consumeDeclarations=true}={}) {
   if (!actor?.isOwner) return;
   // counters spent by the first melee attack of the turn (Dodge)
   const w = item ?? (actor.system?.itemid ? actor.items.get(actor.system.itemid) : null);
@@ -26,9 +64,7 @@ export async function afterWeaponDamage(actor, item = null) {
   const cur0 = actor.getFlag(SYS, "counters") ?? {};
   if (spend.some((n) => cur0[n]) && w && !RANGED.includes(String(w.system.category ?? "").toLowerCase()))
     await actor.setFlag(SYS, "counters", CS.resetCounters(cur0, actor.system._rules.counters, { names: spend }));
-  const cur = CS.declState(actor.getFlag(SYS, "declare"));
-  if (!cur.active.length) return;
-  await actor.setFlag(SYS, "declare", CS.consumeAttack(cur));
+  if(consumeDeclarations&&w)await consumeFeatAction(actor,{kind:"attack",className:w.system.checkskill,category:w.system.category,usage:w.system.usage});
 }
 
 const RANGED = ["bow", "crossbow", "gun", "throw", "thrown"];
@@ -156,7 +192,7 @@ function declareChips(actor, root) {
     const item = actor.items.get(li.dataset.itemId);
     if (!item || !AU.ABILITY_TYPES.includes(item.type)) continue;
     const slugs = AU.declareSlugsFor(item);
-    if (!slugs.length || li.querySelector(".sw-declare")) continue;
+    if (!slugs.length || li.querySelector(".sw-declare") || li.classList.contains("sw-inactive") || !featureAvailability(item,actor.items,actor.system?.attributes?.advlevel?.value).eligible) continue;
     const on = CS.isDeclared(actor.getFlag(SYS, "declare"), slugs);
     const ling = !on && CS.declState(actor.getFlag(SYS, "declare")).lingering.some((s) => slugs.includes(s));
     const title = on ? "Declared for the next attack (click to cancel)" : ling ? "Used this round: risk lasts until your next turn" : "Declare for the next attack";
@@ -164,7 +200,7 @@ function declareChips(actor, root) {
       style="${CHIP};${on ? "background:#c33;color:#fff" : ling ? "background:#eaa" : ""}">${on ? "Declared" : ling ? "Risk" : "Declare"}</a>`;
     actsOf(li).insertAdjacentHTML("beforeend", html);
     const a = li.querySelector(".sw-declare");
-    a.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); if (actor.isOwner) setDeclare(actor, slugs, !on); });
+    a.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); if (actor.isOwner) setDeclare(actor, slugs, !on,{item}); });
   }
 }
 
@@ -183,7 +219,7 @@ export async function useAbility(actor, item) {
 function useButtons(actor, root) {
   for (const li of itemRows(root)) {
     const item = actor.items.get(li.dataset.itemId);
-    if (isTechnique(item) || !AU.showUse(item) || li.querySelector(".sw-use") || li.classList.contains("sw-inactive")) continue;
+    if (item?.type==="combatability" || isTechnique(item) || !AU.showUse(item) || li.querySelector(".sw-use") || li.classList.contains("sw-inactive")) continue;
     const c = AU.useCost(item);
     const cost = [c.mp ? `${c.mp} MP` : "", c.hp ? `${c.hp} HP` : ""].filter(Boolean).join(" + ");
     actsOf(li).insertAdjacentHTML("beforeend",
@@ -209,12 +245,16 @@ export function registerCombatUI() {
     const r = RE.rankCheck(eng.active, { type: item.type, category: item.system.category, rank: item.system.rank });
     if (!r.ok) ui.notifications.warn(`${item.actor.name}: ${item.name} is rank ${r.needed}; no matching Proficiency feat (equipped anyway).`);
   });
+  Hooks.on("deleteCombat",async combat=>{
+    if(!game.user.isGM||game.user.id!==game.users.activeGM?.id)return;
+    for(const c of combat.combatants??[])if(c.actor?.getFlag(SYS,"declare"))await c.actor.setFlag(SYS,"declare",resetDeclarationTurn(c.actor.getFlag(SYS,"declare")));
+  });
   // Turn start: the new combatant's declarations and lingering risks end.
   Hooks.on("updateCombat", async (combat, changes) => {
     if (!game.user.isGM || game.user.id !== game.users.activeGM?.id) return;
     if (!("turn" in changes) && !("round" in changes)) return;
     const actor = combat.combatant?.actor;
-    if (actor && actor.getFlag(SYS, "declare")) await actor.setFlag(SYS, "declare", CS.turnStart());
+    if (actor && actor.getFlag(SYS, "declare")) await actor.setFlag(SYS, "declare", resetDeclarationTurn(actor.getFlag(SYS,"declare")));
     // reset:round counters clear when a new round starts
     if ("round" in changes) for (const c of combat.combatants) {
       const a = c.actor; const defs = a?.system?._rules?.counters ?? [];

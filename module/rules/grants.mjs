@@ -6,6 +6,8 @@
  * Granted items carry flags.sw25-ce.autoFrom {class, ref, uuid}. Legacy {uuid} entries keep working.
  */
 import { planGrants, grantList, choicePick, choiceProgress, KIND_TYPES } from "./engine.mjs";
+import { syncAutomaticFeats, syncBonusFeat } from "./feat-sync.mjs";
+import { classSlug,classFeatProgression,isBonusFeat } from "./feat-progression.mjs";
 import { labelDeityChoices } from "./god-resolver.mjs";
 
 const SYS = "sw25-ce";
@@ -13,12 +15,13 @@ const isUuid = (ref) => /^(Compendium|Item|Actor)\./.test(ref) || (ref.includes(
 
 /** Resolve a grant ref to a source Item document: UUID, else slug (flags.sw25-ce.slug or slugified name) in sw25-ce item packs. */
 export async function resolveRef(kind, ref) {
-  if (isUuid(ref)) return fromUuid(ref);
+  if(isUuid(ref)){try{const resolved=await fromUuid(ref);if(resolved)return resolved;}catch{}}
+  const wantedId=isUuid(ref)?ref.split(".").at(-1):null;
   const types = KIND_TYPES[kind] ?? null;
   const slugify = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  for (const pack of game.packs.filter((p) => p.documentName === "Item" && p.metadata.packageName === SYS)) {
+  for (const pack of game.packs.filter((p) => p.documentName === "Item" && (p.metadata.packageName === SYS || /^sw25-(?:content|compendium)/.test(p.metadata.packageName??"") || /^sw-(?:feats|classes|races|spells|items|resources)$|^sw25-class-techniques$/.test(p.metadata.name??"")))) {
     const idx = await pack.getIndex({ fields: ["type", `flags.${SYS}.slug`] });
-    const hit = idx.find((e) => (!types || types.includes(e.type)) && (foundry.utils.getProperty(e, `flags.${SYS}.slug`) === ref || slugify(e.name) === ref));
+    const hit = idx.find((e) => (!types || types.includes(e.type)) && (e._id===wantedId || foundry.utils.getProperty(e, `flags.${SYS}.slug`) === ref || slugify(e.name) === ref));
     if (hit) return pack.getDocument(hit._id);
   }
   const world = game.items.find((i) => (!types || types.includes(i.type)) && (i.getFlag(SYS, "slug") === ref || slugify(i.name) === ref));
@@ -63,13 +66,21 @@ const shouldPrompt = (g) => g.choose === "god" || g.options.length > 0;
 /** Grant / remove class grants. Inert when the class lists none and none were granted. */
 export async function syncGrants(actor, cls, { removed = false, prompt = true } = {}) {
   if (!actor || cls?.type !== "skill") return;
-  const raw = removed ? [] : cls.system.autoFeats;
+  // Direct combat feats have independent class-scoped provenance and shared deduplication.
+  await syncAutomaticFeats(actor);
+  if(!removed&&classSlug(cls)==="battle-dancer")await syncBonusFeat(actor);
+  const original=cls.system.autoFeats??[];
+  const raw=removed?[]:(Array.isArray(original)?original:Object.values(original)).filter(g=>g?.choose?!(classSlug(cls)==="battle-dancer"&&g.choose==="feat"):(g?.kind??"feat")!=="feat");
   const list = grantList(raw);
-  const grantedDocs = actor.items.filter((i) => i.getFlag(SYS, "autoFrom")?.class === cls.id);
+  const direct=new Set(classFeatProgression(cls).map(g=>g.ref));
+  const grantedDocs = actor.items.filter(i=>{
+    const from=i.getFlag(SYS,"autoFrom");return from?.class===cls.id&&!(i.type==="combatability"&&(direct.has(from.ref??from.uuid)||isBonusFeat(i)||classSlug(cls)==="battle-dancer"));
+  });
   if (!list.length && !grantedDocs.length) return;
   const granted = grantedDocs.map((i) => { const a = i.getFlag(SYS, "autoFrom"); return { id: i.id, ref: a.ref ?? a.uuid }; });
   const choices = cls.getFlag(SYS, "choices") ?? {};
-  const overrides = cls.getFlag(SYS, "grantOverrides") ?? {};
+  const allOverrides = cls.getFlag(SYS, "grantOverrides") ?? {};
+  const overrides={...allOverrides,add:(allOverrides.add??[]).filter(g=>(g.kind??"feat")!=="feat")};
   const plan = planGrants(raw, removed ? 0 : cls.system.skilllevel, choices, granted, overrides);
   const add = [];
   for (const w of plan.add) {

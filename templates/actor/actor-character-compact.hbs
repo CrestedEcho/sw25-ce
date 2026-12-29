@@ -174,7 +174,7 @@
 <div class="tab skills" data-group="primary" data-tab="skills"><div class="sw-cp-heading"><div><h2>Skills &amp; Checks</h2><p>Select the class, see the modifier, then roll.</p></div><input type="search" class="sw-cp-search" data-compact-search="skills" value="{{lookup compact.search "skills"}}" placeholder="Find a check…" aria-label="Find a check…"/></div>
 {{#if compact.matrix.length}}<div class="sw-cp-matrix"><h3>Base check packages <small>Class level + ability bonus; individual adjustments below</small></h3><table><thead><tr><th>Class</th>{{#each compact.packages}}<th>{{label}}</th>{{/each}}</tr></thead><tbody>{{#each compact.matrix as |c|}}<tr><td>{{c.name}} {{c.level}}</td>{{#each c.values}}<td>{{this}}</td>{{/each}}</tr>{{/each}}</tbody></table></div>{{/if}}
 <div class="sw-cp-filters"><button type="button" data-compact-filter="all" class="active">All checks</button><button type="button" data-compact-filter="technique">Technique</button><button type="button" data-compact-filter="movement">Movement</button><button type="button" data-compact-filter="observation">Observation</button><button type="button" data-compact-filter="knowledge">Knowledge</button><button type="button" data-compact-filter="other">Other</button></div>{{> "systems/sw25-ce/templates/actor/parts/actor-skillchecks.hbs"}}</div>
-<div class="tab magic" data-group="primary" data-tab="magic"><div class="sw-cp-heading"><div><h2>Magic &amp; Techniques</h2><p>Class-specific costs, resources and effects.</p></div><input type="search" class="sw-cp-search" data-compact-search="magic" value="{{lookup compact.search "magic"}}" placeholder="Find an ability…" aria-label="Find an ability…"/></div><div class="sw-cp-magic-content"><div class="sw-compact-techniques">      {{#if eashow}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-enhancearts.hbs"}}</div>{{else}}{{#if system.attributes.showfeature}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-enhancearts.hbs"}}</div>{{/if}}{{/if}}
+<div class="tab magic" data-group="primary" data-tab="magic"><div class="sw-cp-heading"><div><h2>Magic &amp; Techniques</h2><p>Class-specific costs, resources and effects.</p></div><input type="search" class="sw-cp-search" data-compact-search="magic" value="{{lookup compact.search "magic"}}" placeholder="Find an ability…" aria-label="Find an ability…"/></div><div class="sw-cp-magic-content"><div class="sw-companion-host"></div><div class="sw-compact-techniques">      {{#if eashow}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-enhancearts.hbs"}}</div>{{else}}{{#if system.attributes.showfeature}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-enhancearts.hbs"}}</div>{{/if}}{{/if}}
       {{#if msshow}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-magicalsongs.hbs"}}</div>{{else}}{{#if system.attributes.showfeature}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-magicalsongs.hbs"}}</div>{{/if}}{{/if}}
       {{#if rtshow}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-ridingtricks.hbs"}}</div>{{else}}{{#if system.attributes.showfeature}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-ridingtricks.hbs"}}</div>{{/if}}{{/if}}
       {{#if atshow}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-alchemytechs.hbs"}}</div>{{else}}{{#if system.attributes.showfeature}}<div class="panel">{{> "systems/sw25-ce/templates/actor/parts/actor-alchemytechs.hbs"}}</div>{{/if}}{{/if}}
@@ -253,14 +253,15 @@
       {{/if}}
       {{#if frshow}}
       <div class="panel school item">
-        <div class="school-head">
-          <span class="ribbon spelllist-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/fairy.svg)"></span> {{localize "SW25.Item.Spell.Fairy"}}</span>
+        <div class="school-head sw-magic-class-head sw-fairy-school-head" style="--sw-magic-class-color:#395947">
+          <span class="spelllist-label sw-magic-class-crest"><img src="/systems/sw25-ce/assets/icons/fairy.svg" alt=""><span><strong>Fairy Magic</strong><small>Fairy Tamer · daily elemental contracts</small></span></span><span class="sw-fairy-level">Lv. {{fairyContract.level}}</span>
           <span class="rollable chip" data-sw-stat="magic.power.fr" data-roll="2d6+{{system.attributes.frcast}}" data-label="{{localize "SW25.Item.Spell.Fairy"}}" data-pt="" data-spell="on" data-apply="-" data-checktype="" data-tooltip="{{localize 'SW25.V2.Tip.MagicPower'}}"><i class="fa-solid fa-dice"></i> {{localize "SW25.Attributes.Magicpower"}} {{sw25MagicPower system "fr"}}</span>
-          <span class="fairy-checkbox"><label class="fairy-contract f-earth {{#if system.attributes.fairy.earth}}checked{{/if}}" data-path="system.attributes.fairy.earth">{{localize "SW25.Item.Spell.FairyContract.Earth"}}</label><label class="fairy-contract f-water {{#if system.attributes.fairy.water}}checked{{/if}}" data-path="system.attributes.fairy.water">{{localize "SW25.Item.Spell.FairyContract.Water"}}</label><label class="fairy-contract f-fire {{#if system.attributes.fairy.fire}}checked{{/if}}" data-path="system.attributes.fairy.fire">{{localize "SW25.Item.Spell.FairyContract.Fire"}}</label><label class="fairy-contract f-wind {{#if system.attributes.fairy.wind}}checked{{/if}}" data-path="system.attributes.fairy.wind">{{localize "SW25.Item.Spell.FairyContract.Wind"}}</label><label class="fairy-contract f-light {{#if system.attributes.fairy.light}}checked{{/if}}" data-path="system.attributes.fairy.light">{{localize "SW25.Item.Spell.FairyContract.Light"}}</label><label class="fairy-contract f-dark {{#if system.attributes.fairy.dark}}checked{{/if}}" data-path="system.attributes.fairy.dark">{{localize "SW25.Item.Spell.FairyContract.Dark"}}</label></span><span class="fairy-rank">{{localize "SW25.Item.Spell.FairyContract.Rank"}}: {{system.frRank}}</span>
+
           <span class="spacer"></span>
           <select name="system.frskill">{{selectOptions skills selected=system.frskill valueAttr="name" labelAttr="name" blank=(sw25SchoolBlank system "fr")}}</select>
           <label class="mod" data-tooltip="{{localize 'SW25.V2.Tip.SchoolMod'}}"><i class="fa-solid fa-angles-up"></i><input type="text" name="system.attributes.frmod" value="{{system.attributes.frmod}}" data-dtype="Number"/></label>
         </div>
+        {{> "systems/sw25-ce/templates/actor/parts/actor-fairy-contract.hbs" contract=fairyContract}}
         <div class="spelllist-description">{{> "systems/sw25-ce/templates/actor/parts/actor-spells-fairy.hbs"}}</div>
       </div>
       {{/if}}
@@ -278,9 +279,9 @@
       </div>
       {{/if}}
       {{#if dmshow}}
-      <div class="panel school item">
-        <div class="school-head">
-          <span class="ribbon spelllist-label"><span class="ico" style="--i:url(/systems/sw25-ce/assets/icons/spiritualism.svg)"></span> {{localize "SW25.Item.Spell.Daemon"}}</span>
+      <div class="panel school item sw-summoning-school">
+        <div class="school-head sw-magic-class-head">
+          <span class="spelllist-label sw-magic-class-crest"><img src="/systems/sw25-ce/assets/icons/spiritualism.svg" alt=""><span><strong>Summoning Arts</strong><small>Daemonologist · Daemons &amp; contracts</small></span></span>
           <span class="rollable chip" data-sw-stat="magic.power.dm" data-roll="2d6+{{system.attributes.dmcast}}" data-label="{{localize "SW25.Item.Spell.Daemon"}}" data-pt="" data-spell="on" data-apply="-" data-checktype="" data-tooltip="{{localize 'SW25.V2.Tip.MagicPower'}}"><i class="fa-solid fa-dice"></i> {{localize "SW25.Attributes.Magicpower"}} {{sw25MagicPower system "dm"}}</span>
           
           <span class="spacer"></span>

@@ -1,3 +1,4 @@
+import {isCanonicalGrant,isBonusFeat} from "../rules/feat-progression.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 /** Pure combat-feat slot logic (no Foundry globals) — unit-tested. */
 export const FEAT_LEVELS = [1, 3, 5, 7, 9, 11, 13, 15];
@@ -15,7 +16,7 @@ export function firstFreeFeatLevel(feats, adv) {
 export function activatePlan(feat, on, feats, adv) {
   const src = feat?.system?.featSource ?? "";
   if (on) {
-    if (src) return null; // already in a slot or automatic
+    if (src||isCanonicalGrant(feat)) return null; // already in a slot or automatic
     const level = firstFreeFeatLevel(feats, adv);
     return level == null ? { warn: "noSlot" } : { patch: { "system.featSource": "slot", "system.featLevel": level } };
   }
@@ -26,7 +27,7 @@ export function activatePlan(feat, on, feats, adv) {
 /** Feat picker rows: combat feats not in a level slot (unassigned or automatic excluded), sorted. Row: { id, name, img, note }. */
 export function featPickList(items) {
   const strip = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  return [...(items ?? [])].filter((it) => it.type === "combatability" && !it.system?.featSource)
+  return [...(items ?? [])].filter((it) => it.type === "combatability" && !it.system?.featSource&&!isCanonicalGrant(it))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)))
     .map((it) => {
       const s = it.system ?? {};
@@ -53,7 +54,7 @@ export function autoFeatPlan(feats, adv, manual = false) {
   const list = [...(feats ?? [])];
   if (manual || list.some((f) => f.system?.featSource === "slot")) return [];
   const free = FEAT_LEVELS.slice(0, unlockedSlots(adv));
-  return list.filter((f) => !f.system?.featSource).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+  return list.filter((f) => !f.system?.featSource&&!isCanonicalGrant(f)).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
     .slice(0, free.length).map((f, i) => ({ _id: f.id ?? f._id, "system.featSource": "slot", "system.featLevel": free[i], "system.equip": true }));
 }
 

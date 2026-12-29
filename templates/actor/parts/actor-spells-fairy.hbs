@@ -1,6 +1,34 @@
-<ol class='items-list sw25-spell-list'>
-  {{> "systems/sw25-ce/templates/actor/parts/actor-spell-header.hbs" title=(localize "SW25.Item.Spell.Fairy")}}
-  {{#each fairy as |item id|}}
-    {{> "systems/sw25-ce/templates/actor/parts/actor-spell-item.hbs" item=item isOwner=../isOwner}}
+<ol class="items-list sw-fairy-spells">
+  <li class="items-header sw-fairy-spell-header"><span>Fairy Spells</span><small>All learned spells · reference always visible</small>{{#if @root.system.isEdit}}<a class="item-control item-create" data-type="spell" data-tooltip="Create a spell"><i class="fas fa-plus"></i> New</a>{{/if}}</li>
+  <li class="sw-fairy-spell-grid sw-fairy-spell-labels" aria-hidden="true"><span>Spell / details</span><span>Element</span><span>MP</span><span>Rank / Lv.</span><span>Timing</span><span>Eligibility</span><span>Actions</span></li>
+  {{#each fairyRows}}
+  <li class="item spell sw-fairy-spell-li{{#unless gate.ok}} sw-fairy-unavailable{{/unless}}" data-item-id="{{item._id}}">
+    <div class="sw-fairy-spell-grid">
+      <div class="sw-fairy-spell-name">
+        <img src="{{item.img}}" alt="" width="30" height="30"/>
+        <div><a class="sw25-spell-name" data-tooltip="Post {{item.name}} in chat for reference; no MP is spent">{{item.name}}</a>
+        <a class="sw25-spell-more" data-tooltip="Show description"><i class="fa-solid fa-chevron-down"></i></a>
+        {{#if row.hasPower}}{{{sw25SpellPowerButton item.system.power item.system.powertable}}}{{/if}}</div>
+      </div>
+      <div data-label="Element" class="sw-fairy-spell-element" style="--gem-color:{{gate.color}}" data-tooltip="{{gate.tooltip}}" aria-label="{{gate.required}}. {{gate.status}}">
+        <span class="sw-fairy-gem-icon" aria-hidden="true"></span>{{gate.label}}
+      </div>
+      <div data-label="MP" class="sw-fairy-spell-mp">{{row.mp}}</div>
+      <div data-label="Rank / Lv." data-tooltip="Basic Fairy Magic uses level; Typed and Special use rank.">{{gate.spellRank}}</div>
+      <div class="sw-fairy-spell-time" data-label="Timing" data-tooltip="{{row.timingTip}}">{{row.timing}}{{#if row.checkHint}}<small>{{row.checkHint}}</small>{{/if}}</div>
+      <div class="sw-fairy-spell-status{{#if gate.ok}} ready{{else}} review{{/if}}" data-label="Eligibility" data-tooltip="{{gate.tooltip}}">{{#if gate.ok}}✓ Ready{{else}}⚠ {{gate.status}}{{/if}}
+      {{#if gate.reviewHigherRank}}<small title="Gem pricing tiers use class level, while focused contract spell ranks may exceed class level. Check a GM’s interpretation before casting beyond the purchased gem’s numbered tier.">Higher rank · verify</small>{{/if}}</div>
+      <div class="sw-fairy-spell-actions">
+        <button type="button" class="sw25-spell-name" data-tooltip="Post description in chat; free" aria-label="Post {{item.name}}">Post</button>
+        <button type="button" class="sw25-spell-cast sw-fairy-cast{{#unless gate.ok}} review{{/unless}}" data-tooltip="{{gate.tooltip}}" aria-label="{{#if gate.ok}}Cast{{else}}Review eligibility for{{/if}} {{item.name}}">{{#if gate.ok}}Cast{{else}}Review{{/if}}</button>
+        {{#if row.hasMacro}}<a class="execitemmacro" data-tooltip="Run item macro"><i class="fa-solid fa-code"></i></a>{{/if}}
+        {{#if row.hasEffects}}<a class="applyeffect" data-tooltip="Apply embedded effects manually"><i class="fa-solid fa-hand-sparkles"></i></a>{{/if}}
+        {{#if ../isOwner}}{{#if @root.system.isEdit}}<a class="item-control item-edit" data-tooltip="Edit"><i class="fas fa-edit"></i></a><a class="item-control item-delete" data-tooltip="Delete"><i class="fas fa-trash"></i></a>{{/if}}{{/if}}
+      </div>
+    </div>
+    <div class="spell-description sw25-sr-desc" style="display:none"><p><strong>Resistance:</strong> {{row.resist}} · <strong>Target:</strong> {{row.target}} · <strong>Range:</strong> {{row.range}} · <strong>Duration:</strong> {{row.duration}}</p>
+      {{#unless gate.ok}}<p class="sw-fairy-warning">{{gate.tooltip}}</p>{{/unless}}{{{item.system.description}}}</div>
+  </li>
   {{/each}}
 </ol>
+<p class="sw-fairy-footnote">Unavailable magic stays visible for reference. Casting checks the active contract and owned, confirmed gem loadout before spending MP; a GM may explicitly override a single cast.</p>

@@ -7,12 +7,13 @@ export function additiveRollSources(actor) {
   const effects=Array.from(actor?.allApplicableEffects?.()??actor?.effects??[]);
   for(const e of effects) {
     if(e.disabled||e.isSuppressed||e.duration?.expired===true)continue;
+    const normalized=typeof globalThis.sw25EffectChanges==="function";
     const changes=Array.from(globalThis.sw25EffectChanges?.(e)??e.system?.changes??e.changes??[]);
     for(const c of changes) {
       if(typeof c?.key!=="string"||!c.key.startsWith("system."))continue;
       const slot=byKey[c.key]??={parts:[],unknown:false};
       const type=c.type??({2:"add"}[c.mode]??"unknown");
-      const value=Number(c.value)*(type==="subtract"?-1:1);
+      const value=Number(c.value)*(type==="subtract"&&!normalized?-1:1);
       if(!["add","subtract"].includes(type)||!Number.isFinite(value)) {slot.unknown=true;continue;}
       if(value)slot.parts.push({label:e.name??"Active effect",value,kind:"effect"});
     }

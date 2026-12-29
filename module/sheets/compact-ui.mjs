@@ -1,3 +1,4 @@
+import { recoveryKind } from "../rules/recovery-info.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { declareSlugsFor } from "../rules/ability-use.mjs";
 import { isDeclared } from "../rules/combat-state.mjs";
@@ -36,6 +37,7 @@ export function prepareCompactContext(sheet,context) {
 const findKey=(sheet,key)=>sheet._compactModel?.rows.find(x=>x.key===key);
 const escape=val=>foundry.utils.escapeHTML(String(val??""));
 async function reference(actor,item) {
+  if(recoveryKind(item)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(actor,item);}
   const desc=await foundry.applications.ux.TextEditor.implementation.enrichHTML(item.system?.description??"",{relativeTo:item});
   return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:'<div class="sw25-item-reference"><b>'+escape(item.name)+'</b><p>Reference only — no resources spent.</p>'+desc+itemPowerReferencesHTML(item,{existingContent:desc})+'</div>',rollMode:globalThis.sw25RollMode?.()});
 }
@@ -68,10 +70,10 @@ function pinButton(key,pinned) {
  * technique, casting, inventory, class and skill listeners remain unchanged. */
 export function decorateCompactRows(sheet,root) {
   const pins=new Set(sheet._compactModel?.pins??[]),known=new Set(sheet._compactModel?.rows.map(r=>r.key)??[]);
-  for(const row of root.querySelectorAll(".sw-cp-main li.item[data-item-id], .sw-cp-main .ce7-row[data-item-id], .sw-cp-main .ce7-feat-slot[data-item-id]")){
+  for(const row of root.querySelectorAll(".sw-cp-main li.item[data-item-id], .sw-cp-main .ce7-row[data-item-id], .sw-cp-main .ce7-feat-slot[data-item-id], .sw-cp-main .sw-ledger-row[data-item-id]")){
     const key="item:"+row.dataset.itemId;
     if(!known.has(key)||row.querySelector(".sw-cp-pin")||row.closest(".sw-cp-action-list"))continue;
-    const end=row.querySelector(".sw25-sr-actions, .item-controls, .sw25-wc-btns, .item-name")??row;
+    const end=row.querySelector(".sw25-sr-actions, .item-controls, .sw25-wc-btns, .sw-ledger-actions, .item-name")??row;
     end.append(pinButton(key,pins.has(key)));
     const item=sheet.actor.items.get(row.dataset.itemId);
     if(item?.type==="spell"&&!row.querySelector(".sw-cp-spell-post")){

@@ -1,3 +1,4 @@
+import { recoveryKind } from "../rules/recovery-info.mjs";
 import { postStatblockResult } from "../rules/sb-result.mjs";
 
 import { bindCreatureSkillChecks, creatureSkillCheckModel } from "./skill-check-ui.mjs";
@@ -448,6 +449,7 @@ SW25StatBlockSheet.prototype._sbLoot = async function () {
 
 /** Show a non-weapon item to chat (image, name, description). */
 SW25StatBlockSheet.prototype._sbShowItem = async function (item) {
+  if(recoveryKind(item)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(this.actor,item);}
   if (!item) return; const esc = foundry.utils.escapeHTML;
   const TE = foundry.applications.ux.TextEditor.implementation;
   const desc = await TE.enrichHTML(item.system?.description ?? "", { relativeTo: item });

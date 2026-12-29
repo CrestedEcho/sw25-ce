@@ -280,9 +280,7 @@
             <input class="property--value" id="{{item._id}}system.resusequantity" type="text" name="system.resusequantity" value="{{system.resusequantity}}" data-dtype="Number" placeholder="{{localize "SW25.Item.Resquantity"}}"{{#unless system.isEdit}} disabled {{/unless}}/>
             <input class="checkbox--hidden" id="{{item._id}}system.autouseres" type="checkbox" name="system.autouseres" data-dtype="Boolean" {{#if system.autouseres}} checked {{/if}}{{#unless system.isEdit}} disabled {{/unless}}/>
             <label class="checkbox--label" for="{{item._id}}system.autouseres">{{localize "SW25.Item.AutoUseres"}}</label>
-              </span>
             </div>
-          </div>
         </fieldset>
       </fieldset>
 
@@ -332,6 +330,7 @@
               <select name="system.dice1.resist.type"{{#unless system.isEdit}} disabled {{/unless}}>
                 {{selectOptions config.resistCheck selected=system.dice1.resist.type localize=true blank="-"}}
               </select>
+              </span>
             </div>
             {{#if (eq system.dice1.resist.type "input")}}
             <div class="grid-span-3" style="display: {{#if system.dice1.resist.type}}block{{else}}none{{/if}};">
@@ -344,6 +343,7 @@
               <select name="system.dice1.resist.result"{{#unless system.isEdit}} disabled {{/unless}}>
                 {{selectOptions config.resistResult selected=system.dice1.resist.result localize=true blank="-"}}
               </select>
+              </span>
             </div>
           </fieldset>
         </div>
@@ -396,6 +396,7 @@
               <select name="system.dice2.resist.type"{{#unless system.isEdit}} disabled {{/unless}}>
                 {{selectOptions config.resistCheck selected=system.dice2.resist.type localize=true blank="-"}}
               </select>
+              </span>
             </div>
             {{#if (eq system.dice2.resist.type "input")}}
             <div class="grid-span-3" style="display: {{#if system.dice2.resist.type}}block{{else}}none{{/if}};">
@@ -408,6 +409,7 @@
               <select name="system.dice2.resist.result"{{#unless system.isEdit}} disabled {{/unless}}>
                 {{selectOptions config.resistResult selected=system.dice2.resist.result localize=true blank="-"}}
               </select>
+              </span>
             </div>
           </fieldset>
         </div>
@@ -460,6 +462,7 @@
                 <select name="system.dice3.resist.type"{{#unless system.isEdit}} disabled {{/unless}}>
                   {{selectOptions config.resistCheck selected=system.dice3.resist.type localize=true blank="-"}}
                 </select>
+              </span>
             </div>
             {{#if (eq system.dice3.resist.type "input")}}
             <div class="grid-span-3" style="display: {{#if system.dice3.resist.type}}block{{else}}none{{/if}};">
@@ -472,6 +475,7 @@
               <select name="system.dice3.resist.result"{{#unless system.isEdit}} disabled {{/unless}}>
                 {{selectOptions config.resistResult selected=system.dice3.resist.result localize=true blank="-"}}
               </select>
+              </span>
             </div>
           </fieldset>
         </div>
@@ -560,6 +564,7 @@
     <section class="tab effects" data-group="primary" data-tab="effects">
       {{> "systems/sw25-ce/templates/item/parts/item-effects.hbs"}}
     </section>
+  </section>
   </main>
 </section>
 </form>

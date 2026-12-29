@@ -27,7 +27,7 @@ export function actorClasses(actor) {
 
 function effectMods(actor) {
   const e = actor.system?.effect ?? {};
-  return { allck: e.allck, allsc: e.allsc, package: e.package ?? {}, byName: e.checkinputmod ?? {}, mknow: e.mknow, sources:additiveRollSources(actor) };
+  return { allck: e.allck, allsc: e.allsc, allac:e.allac, allsk:e.allsk, package: e.package ?? {}, byName: e.checkinputmod ?? {}, mknow: e.mknow, sources:additiveRollSources(actor) };
 }
 
 export function skillCheckModel(actor) {

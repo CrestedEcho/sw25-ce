@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {normalizeCompanionLinks,companionGroups,companionLinks,resolveCompanion,companionPreview,COMPANION_FLAG} from "../module/rules/companion-links.mjs";
-import {handleCompanionDrop,unlinkCompanion,summonCompanion,requestCompanionPlacement,validateCompanionRequest,fulfillCompanionRequest,renderCompanionSection,renderCompanionRequest,publicLoreText} from "../module/sheets/companion-ui.mjs";
+import {normalizeCompanionLinks,companionGroups,companionLinks,resolveCompanion,companionCandidates,companionPreview,COMPANION_FLAG} from "../module/rules/companion-links.mjs";
+import {handleCompanionDrop,unlinkCompanion,summonCompanion,requestCompanionPlacement,validateCompanionRequest,fulfillCompanionRequest,renderCompanionSection,renderCompanionRequest,openCompanion,linkCompanion,publicLoreText} from "../module/sheets/companion-ui.mjs";
 const SYS="sw25-ce",group="daemonologist",uuid="Actor.imp";
 const player={id:"player",isGM:false,can:()=>true},gm={id:"gm",isGM:true,can:()=>true};
 function fixture(){
-  const ranks={character:3,imp:2};
+  const ranks={character:3,imp:3};
   const char={id:"character",uuid:"Actor.character",documentName:"Actor",type:"character",name:"Mage",system:{isEdit:true},items:[{type:"skill",name:"Daemonologist",system:{skilllevel:1}}],flags:{[SYS]:{}},testUserPermission(u,p){return u?.isGM||ranks.character>=(p==="OWNER"?3:2);},async setFlag(s,k,v){this.flags[s][k]=v;}};
   const imp={id:"imp",uuid,documentName:"Actor",type:"monster",name:"Imp",img:"imp.webp",system:{sb:{level:3,description:"Visible",notes:"Secret",parts:[{name:"Body",hp:12,mp:7}]}},testUserPermission(u,p){return u?.isGM||ranks.imp>=(p==="OWNER"?3:2);}};
   const sheet={actor:char,isEditable:true,render(){}},scene={id:"scene",name:"Map",async createEmbeddedDocuments(t,docs){created.push(...docs);assert.equal(t,"Token");return docs;}};
@@ -31,21 +31,22 @@ test("drop only links actor from directory in Edit mode with view and ownership"
   f.char.system.isEdit=false;assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Actor",uuid},f.env)).ok,false);
   f.char.system.isEdit=true;assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Item",uuid},f.env)).ok,false);
   f.ranks.imp=1;assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Actor",uuid},f.env)).ok,false);
-  f.ranks.imp=2;
+  f.ranks.imp=2;assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Actor",uuid},f.env)).ok,false);
+  f.ranks.imp=3;
   assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Actor",uuid},f.env)).changed,true);
   assert.deepEqual(companionLinks(f.char),[{group,uuid}]);assert.equal(f.imp.flags,undefined);
   assert.equal((await handleCompanionDrop(f.sheet,event,{type:"Actor",uuid},f.env)).changed,false);
   assert.equal((await unlinkCompanion(f.sheet,group,uuid,f.env)).changed,true);assert.equal(companionLinks(f.char).length,0);
 });
 test("safe preview does not include private notes and restricted stats",()=>{
-  const f=fixture();let p=companionPreview(f.imp,player,{plainText:s=>s});
+  const f=fixture();f.ranks.imp=2;let p=companionPreview(f.imp,player,{plainText:s=>s});
   assert.deepEqual(p.stats,[{label:"Level",value:"3"}]);assert.deepEqual(p.parts,[]);assert.equal(p.lore,"Visible");
   p=companionPreview(f.imp,gm,{plainText:s=>s});assert.equal(p.parts[0].hp,"12/12");
   assert.ok(!JSON.stringify(p).includes("Secret"));
-  f.ranks.imp=1;assert.equal(resolveCompanion(uuid,f.env.game.actors,player),null);
+  f.ranks.imp=1;assert.equal(resolveCompanion(uuid,f.env.game.actors,player,f.env.game.users),null);
 });
 test("explicit native preview preserves token prototype and commits only confirmed position",async()=>{
-  const f=fixture();await f.link();
+  const f=fixture();await f.link();f.ranks.imp=2;
   assert.equal((await summonCompanion(f.sheet,group,uuid,f.env)).ok,false);assert.equal(f.created.length,0);
   f.ranks.imp=3;assert.deepEqual(await summonCompanion(f.sheet,group,uuid,f.env),{ok:true,placed:1});
   assert.deepEqual(f.created,[{actorId:"imp",actorLink:false,texture:f.proto.texture,flags:f.proto.flags,level:"floor",x:321,y:456}]);
@@ -77,10 +78,10 @@ test("actual companion panel appears in compact and classic Techniques, uses per
   f.imp.system.sb.description='<p>Visible lore</p><section class="secret">SECRET NOTES</section><script>INJECT</script>';
   for(const markup of ['<div class="sw-compact-techniques"><label class="showtoggle"></label></div>','<div class="tab classes" data-tab="classes"><label class="showtoggle"></label></div>']){
     const d=new JSDOM(markup).window.document;const r=d.body;
-    f.char.system.isEdit=true;f.ranks.imp=2;renderCompanionSection(f.sheet,r,f.env);renderCompanionSection(f.sheet,r,f.env);
+    f.char.system.isEdit=true;f.ranks.imp=3;renderCompanionSection(f.sheet,r,f.env);renderCompanionSection(f.sheet,r,f.env);
     assert.equal(r.querySelectorAll('.sw-companions').length,1);assert.equal(r.querySelectorAll('[data-sw-companion-drop="daemonologist"]').length,1);
-    assert.match(r.textContent,/Imp/);assert.match(r.textContent,/Visible lore/);assert.doesNotMatch(r.textContent,/SECRET NOTES|INJECT|HP 12/);
-    assert.match(r.textContent,/Request GM/);assert.match(r.textContent,/Unlink/);
+    assert.match(r.textContent,/Imp/);assert.match(r.textContent,/Visible lore/);assert.doesNotMatch(r.textContent,/SECRET NOTES|INJECT/);
+    assert.match(r.textContent,/Request GM/);assert.match(r.textContent,/Unlink/);assert.match(r.textContent,/HP 12/);
     const open=Array.from(r.querySelectorAll('button')).find(b=>b.textContent==='Open');open.click();await wait();
     f.char.system.isEdit=false;f.ranks.imp=3;renderCompanionSection(f.sheet,r,f.env);
     assert.equal(r.querySelector('[data-sw-companion-drop]'),null);assert.doesNotMatch(r.textContent,/Unlink/);assert.match(r.textContent,/Summon/);assert.match(r.textContent,/HP 12\/12/);
@@ -92,4 +93,77 @@ test("GM request card exposes Place only to active GM; clicked button uses nativ
   const f=fixture();await f.link();await requestCompanionPlacement(f.sheet,group,uuid,f.env);const m=f.posted[0];
   const d=new JSDOM(m.content).window.document;renderCompanionRequest(m,d.body,f.env);assert.equal(d.querySelector('[data-companion-gm]'),null);
   f.env.game.user=gm;renderCompanionRequest(m,d.body,f.env);const b=d.querySelector('[data-companion-gm="place"]');assert.ok(b&&!b.disabled);b.click();await wait();await wait();assert.equal(f.created.length,1);assert.equal(m.getFlag(SYS,"companionPlacementRequest").status,"placed");
+});
+
+test("eligible world NPC/monster requires real player Owner, and the current player must also own",async()=>{
+  const f=fixture();
+  const other={id:"other",isGM:false};f.env.game.users.set(other.id,other);
+  const doc=(id,type,perms,extra={})=>({...f.imp,id,uuid:"Actor."+id,name:id,type,...extra,testUserPermission(u,p){return u.isGM||(perms[u.id]??0)>=(p==="OWNER"?3:2);}});
+  const targets=[doc("private","npc",{}),doc("observed","monster",{player:2}),doc("otherParty","npc",{other:3}),doc("ownNPC","npc",{player:3}),doc("ownMonster","monster",{player:3}),doc("pc","character",{player:3}),doc("synthetic","npc",{player:3},{isToken:true}),doc("pack","npc",{player:3},{pack:"world.pack"})];
+  f.env.game.actors=new Map(targets.map(x=>[x.id,x]));
+  const candidates=()=>companionCandidates(f.env.game.actors,f.env.game.user,f.env.game.users).map(x=>x.id);
+  assert.deepEqual(candidates(),["ownMonster","ownNPC"]);
+  assert.equal((await linkCompanion(f.sheet,group,"Actor.otherParty",f.env)).ok,false);
+  assert.equal((await linkCompanion(f.sheet,group,"Actor.observed",f.env)).ok,false);
+  assert.equal((await linkCompanion(f.sheet,group,"Actor.pc",f.env)).ok,false);
+  assert.equal((await linkCompanion(f.sheet,group,"Compendium.world.pack.Actor.pack",f.env)).ok,false);
+  f.env.game.user=gm;assert.deepEqual(candidates(),["otherParty","ownMonster","ownNPC"]);
+  assert.equal((await linkCompanion(f.sheet,group,"Actor.private",f.env)).ok,false);
+  assert.equal((await linkCompanion(f.sheet,group,"Actor.otherParty",f.env)).changed,true);
+});
+test("rendered picker searches, links exactly the selected Actor; links survive Play mode and stale permission is rejected",{skip:!JSDOM},async()=>{
+  const f=fixture();const d=new JSDOM('<div class="sw-companion-host"></div>').window.document;
+  const host=d.body;
+  renderCompanionSection(f.sheet,host,f.env);
+  const section=host.querySelector('[data-sw-companion-drop="daemonologist"]').parentElement;
+  const picker=section.querySelector('details.sw-companion-picker');picker.open=true;
+  const search=picker.querySelector('input');search.value="zzzz";search.dispatchEvent(new d.defaultView.Event('input'));
+  assert.match(picker.textContent,/No unlinked eligible/);
+  search.value="imp";search.dispatchEvent(new d.defaultView.Event('input'));
+  const choice=picker.querySelector('button');assert.match(choice.textContent,/Imp/);choice.click();await wait();
+  assert.deepEqual(companionLinks(f.char),[{group,uuid}]);
+  f.char.system.isEdit=false;renderCompanionSection(f.sheet,host,f.env);
+  assert.match(host.textContent,/Imp/);assert.equal(host.querySelector('.sw-companion-picker'),null);
+  f.ranks.imp=2;
+  assert.equal((await openCompanion(f.sheet,group,uuid,f.env)).ok,false);
+  assert.equal((await requestCompanionPlacement(f.sheet,group,uuid,f.env)).ok,false);
+  f.env.game.user=gm;
+  assert.equal((await summonCompanion(f.sheet,group,uuid,f.env)).ok,false);
+  renderCompanionSection(f.sheet,host,f.env);assert.match(host.textContent,/Linked actor unavailable/);
+  assert.doesNotMatch(host.textContent,/Imp/);
+  assert.deepEqual(companionLinks(f.char),[{group,uuid}]);
+  f.char.system.isEdit=true;renderCompanionSection(f.sheet,host,f.env);
+  assert.match(host.textContent,/Unlink/);
+});
+
+test("actual character templates have an unconditional Magic tab companion host and a preserved Summoning spell table",{skip:!JSDOM},async()=>{
+  const {readFileSync}=await import("node:fs");
+  const H=req("handlebars").create();
+  H.registerHelper("localize",x=>x);H.registerHelper("sw25MagicPower",()=>8);
+  H.registerHelper("selectOptions",()=>new H.SafeString("<option>Daemonologist</option>"));
+  H.registerHelper("sw25SchoolBlank",()=>"-");
+  H.registerPartial("systems/sw25-ce/templates/actor/parts/actor-spells-daemon.hbs","<ol class='spell-table'><li>Spell</li></ol>");
+  for(const name of ["actor-character-compact.hbs","actor-character-sheet.hbs"]){
+    const source=readFileSync(new URL("../templates/actor/"+name,import.meta.url),"utf8");
+    assert.doesNotThrow(()=>H.precompile(source));
+    // Extract the actual Magic anchor and conditional Summoning section, not a synthetic replacement.
+    const host=source.match(/<div class="sw-companion-host"><\/div>/)?.[0];
+    const original=source.match(/\{\{#if dmshow\}\}[^]*?\{\{\/if\}\}/)?.[0];
+    assert.ok(host&&original);
+    for(const isEdit of [false,true]){
+      const f=fixture();f.char.system.isEdit=isEdit;
+      await f.link();
+      for(const dmshow of [false,true]){
+        const rendered=H.compile(host+original)({dmshow,system:{isEdit,attributes:{dmcast:8}}});
+        const dom=new JSDOM(rendered);renderCompanionSection(f.sheet,dom.window.document.body,f.env);
+        assert.match(dom.window.document.querySelector(".sw-companion-host").textContent,/Imp/);
+        assert.equal(!!dom.window.document.querySelector(".sw-companion-picker"),isEdit);
+        if(dmshow){
+          assert.match(dom.window.document.querySelector(".sw-magic-class-crest").textContent,/Summoning ArtsDaemonologist/);
+          assert.equal(dom.window.document.querySelector('[data-sw-stat="magic.power.dm"]').dataset.roll,"2d6+8");
+          assert.ok(dom.window.document.querySelector('.spell-table'));
+        }
+      }
+    }
+  }
 });

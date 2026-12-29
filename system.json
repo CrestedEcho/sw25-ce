@@ -36,7 +36,8 @@
     "css/sw25-statblock.css",
     "css/sw25-techniques.css",
     "css/sw25-compact.css",
-    "css/sw25-power-chain.css"
+    "css/sw25-power-chain.css",
+    "css/sw25-feat-ledger.css"
   ],
   "languages": [
     {
