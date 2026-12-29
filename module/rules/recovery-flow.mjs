@@ -1,14 +1,13 @@
-/** One staged, target-aware Power recovery action. Reference posting never
- * consumes an item. Use reserves one use and snapshots mechanics before the
- * last item is deleted. The recovery result applies exactly once to its
- * selected actor/part (HP or MP only, never a damage button).
+/** Reusable recovery item source card, with one independent, single-use result
+ * per consumed dose. Roll without a target; resolve the current target at Apply.
+ * Existing version-1 locked cards remain usable without changing spent doses.
  */
 import { recoveryKind,recoveryDescription,recoveryPowerPt } from "./recovery-info.mjs";
 import { consumePlan,toggleBeltSlot } from "../ce7/belt-logic.mjs";
 import { powerRollRow } from "./power-lookup.mjs";
 import { powerButtonHTML } from "./power-table-ui.mjs";
 import { startPowerChain } from "../helpers/powerroll.mjs";
-import { resolveTargetTokens, tokenTargetInfo, targetChipsHtml } from "../helpers/target-chips.mjs";
+import { resolveTargetTokens, tokenTargetInfo, targetChipsHtml, liveTargetsInner } from "../helpers/target-chips.mjs";
 import { sbParts,defaultPart,partSelectHTML,canSeePartHp } from "./part-pick.mjs";
 import { applyHitsToActor,postApplyResults } from "./apply-damage.mjs";
 import { currentRollMode,rollModeFields,rollMessageData } from "./dice-fx.mjs";
@@ -57,7 +56,7 @@ export async function postRecoveryItem(actor,item,{spend=false}={}){
   let m;
   try{
     if(spend&&(!actor.items.get(item.id)||!consumePlan(item).ok))return ui.notifications.warn("No uses remain.");
-    const c={version:1,...info,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,author:game.user.id,stage:spend?"paying":"reference",pt:recoveryPowerPt(item),sceneId:scene()};
+    const c={version:2,kind:"source",rollCount:0,...info,actorUuid:actor.uuid??`Actor.${actor.id}`,itemId:item.id,author:game.user.id,stage:spend?"paying":"reference",pt:recoveryPowerPt(item),sceneId:scene()};
     m=await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:header(c,description),...vis,flags:{[SYS]:{recoveryWorkflow:c}}});
     if(!m)return;
     if(spend){if(!await consume(actor,item)){await setCard(m,{...c,stage:"error"});return;}await setCard(m,{...c,stage:"ready"});}
@@ -75,7 +74,7 @@ async function chooseTarget(){
   }
   return {tokenId:token.id,actorUuid:token.actor.uuid??`Actor.${token.actor.id}`,name:targetName(token),part};
 }
-export async function rollRecovery(message){
+async function rollLegacyRecovery(message){
   let c=card(message),actor=c&&await getActor(c);c=card(message);
   if(!c||!["ready","reference"].includes(c.stage)||!owns(message,actor)||locks.has(message.id)||actorLocks.has(actor.uuid))return;
   locks.add(message.id);actorLocks.add(actor.uuid);
@@ -100,18 +99,62 @@ export async function rollRecovery(message){
   }catch(e){await setCard(message,{...card(message),stage:"error"}).catch(()=>{});ui.notifications.warn("Recovery interrupted. Check the inventory and do not duplicate the use.");}
   finally{locks.delete(message.id);actorLocks.delete(actor.uuid);}
 }
-export async function applyRecovery(message,{remote=false,userId=null}={}){
+/** A reusable source produces one immutable result ledger per dose. No target
+ * selection, target ID, or scene is required until that result is applied. */
+export async function rollRecovery(message){
+  if(card(message)?.version!==2)return rollLegacyRecovery(message);
   let c=card(message),actor=c&&await getActor(c);c=card(message);
-  if(!c||c.stage!=="rolled"||c.fumble||locks.has(message.id)||!actor)return;
+  if(!c||c.kind!=="source"||!["ready","reference"].includes(c.stage)||!owns(message,actor)||locks.has(message.id)||actorLocks.has(actor.uuid))return;
+  locks.add(message.id);actorLocks.add(actor.uuid);
+  try{
+    if(c.stage==="reference"){
+      const item=actor.items.get(c.itemId);
+      if(!item||recoveryKind(item)!==c.pool||!consumePlan(item).ok)return ui.notifications.warn("No uses remain in the original recovery item stack.");
+      c={...c,pt:recoveryPowerPt(item),stage:"paying"};
+      await setCard(message,c);
+      if(!await consume(actor,item))throw Error("Item consumption failed");
+    }
+    c={...c,stage:"rolling"};await setCard(message,c);
+    const {chain,roll,result}=await startPowerChain("2d6",c.pt);
+    if(chain.pending)throw Error("Unexpected critical on recovery.");
+    const resultState={version:2,kind:"result",sourceId:message.id,name:c.name,img:c.img,pool:c.pool,actorUuid:c.actorUuid,itemId:c.itemId,author:game.user.id,pt:c.pt,
+      stage:result.fumble?"fumbled":"rolled",amount:result.powerResult,power:result.power,rolls:result.powerRolls,fumble:!!result.fumble};
+    const label=`Recover ${c.pool.toUpperCase()}: ${result.fumble?"Fumble · +50 XP":result.powerResult}`;
+    const rollData=rollMessageData({speaker:ChatMessage.getSpeaker({actor}),content:`<div class="sw25-spellcard sw25-recovery"><b>${esc(c.name)} · ${esc(label)}</b><div class="sw25-recovery-controls"></div></div>`,rolls:[roll],flags:{[SYS]:{recoveryWorkflow:resultState}}},{mode:"publicroll"});
+    rollData.whisper=audience(message);delete rollData.blind;
+    const resultMessage=await ChatMessage.create(rollData);
+    if(!resultMessage)throw Error("Recovery result message unavailable");
+    await setCard(message,{...c,stage:"reference",rollCount:(c.rollCount??0)+1,lastResultId:resultMessage.id});
+    return resultMessage;
+  }catch(e){console.warn("Recovery roll interrupted",e);await setCard(message,{...card(message),stage:"error"}).catch(()=>{});ui.notifications.warn("Recovery interrupted. Check the inventory and chat before using another dose.");}
+  finally{locks.delete(message.id);actorLocks.delete(actor.uuid);}
+}
+
+export async function applyRecovery(message,{remote=false,userId=null,selection=null}={}){
+  let c=card(message),actor=c&&await getActor(c);c=card(message);
+  if(!c||c.stage!=="rolled"||c.fumble||locks.has(message.id)||!actor||c.version===2&&c.kind!=="result")return;
   if(remote){const user=game.users.get(userId);if(!game.user.isGM||!user||authorId(message)!==c.author||!user.isGM&&(user.id!==c.author||!actor.testUserPermission(user,"OWNER")))return;}
   else if(!owns(message,actor))return;
-  const target=getToken(c);if(!target)return ui.notifications.warn("The original recovery target is unavailable.");
-  if(!target.actor.isOwner){
-    if(remote||!game.users.activeGM)return ui.notifications.warn("The GM must apply recovery to this target.");
-    game.socket.emit("system.sw25-ce",{method:"recoveryWorkflowApply",messageId:message.id,userId:game.user.id,sceneId:c.sceneId});return ui.notifications.info("Recovery requested from GM.");
-  }
   locks.add(message.id);
   try{
+    if(c.version===2){
+      selection=remote?selection:await chooseTarget();
+      if(!selection)return;
+      c={...c,sceneId:scene(),target:selection};
+    }
+    const target=getToken(c);
+    if(!target||!Number.isInteger(c.target?.part)&&c.target?.part!==null)return ui.notifications.warn("The recovery target is unavailable.");
+    const parts=sbParts(target.actor);
+    if(parts.length>1&&(!Number.isInteger(c.target.part)||!parts[c.target.part]))return ui.notifications.warn("Select a valid target body part.");
+    if(parts.length<=1&&c.target.part!==null&&c.target.part!==0)return ui.notifications.warn("Invalid recovery target part.");
+    c={...c,target:{...c.target,name:targetName(target)}};
+    if(!target.actor.isOwner){
+      if(remote||!game.users.activeGM)return ui.notifications.warn("The GM must apply recovery to this target.");
+      game.socket.emit("system.sw25-ce",{method:"recoveryWorkflowApply",messageId:message.id,userId:game.user.id,sceneId:c.sceneId,...(c.version===2?{selection:c.target}:{})});return ui.notifications.info("Recovery requested from GM.");
+    }
+    // Recheck after any target/part dialog. Never allow an already applied
+    // dose to heal a second target or retry partial mutations.
+    if(card(message)?.stage!=="rolled")return;
     await setCard(message,{...c,stage:"applying"});
     const out=await applyHitsToActor(target.actor,[{part:c.target.part,amount:c.amount,heal:true,pool:c.pool}],{pool:c.pool});
     await setCard(message,{...c,stage:"applied"});
@@ -121,14 +164,40 @@ export async function applyRecovery(message,{remote=false,userId=null}={}){
   finally{locks.delete(message.id);}
 }
 export async function handleRecoverySocket(data){
-  if(!game.user.isGM||data.sceneId!==scene())return;
-  const m=game.messages.get(data.messageId);if(m)return applyRecovery(m,{remote:true,userId:data.userId});
+  if(!game.user.isGM||data.sceneId!==scene()||game.users.activeGM&&game.users.activeGM.id!==game.user.id)return;
+  const m=game.messages.get(data.messageId);if(m)return applyRecovery(m,{remote:true,userId:data.userId,selection:data.selection});
+}
+function repeatControl(source,actor,can,pool){
+  if(!can||!source)return "";
+  const c=card(source);if(!c||c.version!==2||c.kind!=="source")return "";
+  const item=actor?.items.get(c.itemId),available=c.stage==="ready"||c.stage==="reference"&&item&&recoveryKind(item)===c.pool&&consumePlan(item).ok;
+  const label=c.stage==="ready"?`Roll Healing ${pool}`:`Use &amp; Roll Healing ${pool}`;
+  return `<button type="button" data-recovery-roll ${available?"":"disabled"}>${label}</button>${available?"":`<small>${["ready","reference"].includes(c.stage)?"No uses remain in this stack.":"Recovery currently unavailable."}</small>`}`;
+}
+async function renderDynamicRecovery(message,box,c,actor,can,pool,view){
+  box.innerHTML=view;
+  if(c.kind==="source"){
+    const note=c.stage==="ready"?"One use spent; ready to roll.":c.stage==="reference"?c.rollCount?`${c.rollCount} dose${c.rollCount===1?"":"s"} rolled. Each new roll spends one use.`:"Reference only — no use spent.":"Recovery processing or interrupted; check the inventory and chat.";
+    box.insertAdjacentHTML("beforeend",`<small>${note}</small>${repeatControl(message,actor,can,pool)}`);
+    box.querySelector("[data-recovery-roll]")?.addEventListener("click",()=>rollRecovery(message));
+    return;
+  }
+  const source=game.messages?.get(c.sourceId),live=resolveTargetTokens().filter(t=>t.actor);
+  if(c.stage==="rolled"&&!c.fumble){
+    box.insertAdjacentHTML("beforeend",`<div class="sw25-live-targets">${liveTargetsInner(live,"Applies to:","Select or target one recipient")}</div><b>${esc(c.amount)} ${pool}</b>${can?'<button type="button" data-recovery-apply>Apply Recovery</button><small>Choose one recipient when applying.</small>':""}`);
+  }else if(c.stage==="applied"){
+    box.insertAdjacentHTML("beforeend",`<div><b>Applied to:</b> ${esc(c.target?.name??"Recipient")}</div><b>${esc(c.amount)} ${pool}</b><small>Recovery applied once.</small>`);
+  }else box.insertAdjacentHTML("beforeend",`<small>${c.fumble?"Fumble · +50 XP":c.stage==="error"?"Interrupted. Check resources before retrying.":"Processing… do not repeat."}</small>`);
+  if(["rolled","fumbled","applied"].includes(c.stage))box.insertAdjacentHTML("beforeend",repeatControl(source,actor,can,pool));
+  box.querySelector("[data-recovery-apply]")?.addEventListener("click",()=>applyRecovery(message));
+  box.querySelector("[data-recovery-roll]")?.addEventListener("click",()=>rollRecovery(source));
 }
 export async function renderRecovery(message,display,box){
   const c=card(message),actor=c&&await getActor(c);
   if(!c||!box||message.isContentVisible===false||display.isContentVisible===false)return;
   const can=owns(message,actor),t=getToken(c),pool=c.pool.toUpperCase(),row=powerRollRow(c.pt,{journal:game.sw25?.referencePowerTable});
   const view=powerButtonHTML(row.power,{row:row.row,source:row.source,label:`View Power ${row.power}`});
+  if(c.version===2)return renderDynamicRecovery(message,box,c,actor,can,pool,view);
   box.innerHTML=view;
   if(display===message&&c.resultMessageId&&game.messages.get(c.resultMessageId)){box.insertAdjacentHTML("beforeend","<small>Continue on the recovery result card.</small>");return;}
   if(c.stage==="ready"||c.stage==="reference"){
@@ -152,5 +221,5 @@ export function registerRecoveryCards(){
     if(source&&card(source)?.resultMessageId===msg.id)renderRecovery(source,msg,box).catch(console.warn);
     else if(!link)renderRecovery(msg,msg,box).catch(console.warn);
   });
-  Hooks.on("updateChatMessage",m=>{const linked=card(m)?.resultMessageId&&game.messages.get(card(m).resultMessageId);if(linked)ui.chat?.updateMessage?.(linked);});
+  Hooks.on("updateChatMessage",m=>{const c=card(m),linked=(c?.resultMessageId??c?.lastResultId)&&game.messages.get(c.resultMessageId??c.lastResultId);if(linked)ui.chat?.updateMessage?.(linked);});
 }

@@ -3948,3 +3948,11 @@ li.combatant.sw25-drop { outline: 2px dashed #e0b84a; }
 .chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-pcard,.sw-tech-card,.sw-tech-rich,.sw25-item-reference,.sw25-sbloot,.sw25-sbcast,.sw25-skill-card,.sw25-weaponcard) table {max-width:100%;overflow-wrap:anywhere;}
 .chat-message .message-content :is(.sw25-spellcard,.sw25-attackcard,.sw25-damagecard,.sw25-weaponcard,.sw-tech-card,.sw-tech-rich) header,.chat-message .message-content .sw-tech-card-head {flex-wrap:wrap;max-width:100%;}
 .chat-message .message-content .sw25-chain-dice,.chat-message .message-content .sw25-pcard ol.dice-rolls {flex-wrap:wrap;}
+
+/* Recovery result reuses live target chips, but only one recipient per dose. */
+.sw25-recovery-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+.sw25-recovery-controls small{font-size:.85em;line-height:1.35;white-space:normal;overflow-wrap:anywhere;}
+.sw25-recovery-controls button{width:100%;min-width:0;max-width:100%;height:auto;min-height:2rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+.sw25-recovery-controls .target-chip{display:inline-flex;align-items:center;max-width:100%;gap:.3rem;}
+.sw25-recovery-controls .target-portrait{width:28px!important;height:28px!important;object-fit:contain;flex:0 0 28px;border:none;}
+.sw25-recovery-controls .target-chip-name{min-width:0;white-space:normal;overflow-wrap:anywhere;}
