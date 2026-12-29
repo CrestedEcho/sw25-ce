@@ -1,3 +1,4 @@
+import {featPredecessors} from "../rules/feat-predecessors.mjs";
 import { recoveryKind } from "../rules/recovery-info.mjs";
 import {featLedger} from "../sheets/feat-ledger.mjs";
 import {syncAutomaticFeats,syncBonusFeat,replaceFeatRanks,repairRaceLinks} from "../rules/feat-sync.mjs";
@@ -130,7 +131,7 @@ function autoSlotFor(actor, item, slots = getSlots(actor)) {
 /* ------------------------------------------------------------------ */
 /* Sheet context                                                       */
 /* ------------------------------------------------------------------ */
-export function prepareCe7Context(sheet, context) {
+export async function prepareCe7Context(sheet, context) {
   const actor = sheet.actor;
   if (!isPC(actor)) return;
   const sys = actor.system;
@@ -178,7 +179,8 @@ export function prepareCe7Context(sheet, context) {
     if (it) used.add(it.id);
     return { level, locked: idx >= unlocked, lockTip: game.i18n.format("SW25.V2.Feats.Locked", { level }), item: it ? { ...mini(it), app: it.system.app || "", risk: it.system.risk || "" } : null };
   });
-  context.featLedger=featLedger(actor.items,{advLevel:adv,declare:actor.getFlag(SYS,"declare"),editing:!!actor.system.isEdit,actorRace:actor.system.race});
+  const previousFeats=Object.fromEntries(await Promise.all(feats.map(async it=>[it.id,await featPredecessors(it)])));
+  context.featLedger=featLedger(actor.items,{advLevel:adv,declare:actor.getFlag(SYS,"declare"),editing:!!actor.system.isEdit,actorRace:actor.system.race,previousFeats});
   context.ce7feats = {
     slots: fslots,
     auto: feats.filter((f) => ["auto","bonus"].includes(f.system.featSource)).map(mini),
@@ -428,13 +430,13 @@ export function bindCe7Listeners(sheet, html) {
   on(".ce7-feat-clear", "mousedown", (ev) => ev.stopPropagation());
   root.querySelectorAll(".ce7-feat-clear").forEach((a) => a.setAttribute("draggable", "false"));
   // Feats: click a filled slot / feat name = show in chat; Shift-click = open the feat sheet.
-  const showFeat = (ev) => {
+  const showFeat = async (ev) => {
     if (ev.target.closest(".ce7-feat-clear, .ce7-feat-assign, .rollable, .sw-use, .sw-declare, .item-edit")) return;
     ev.preventDefault(); ev.stopPropagation();
     const it = actor.items.get(ev.currentTarget.closest("[data-item-id]")?.dataset.itemId);
     if (!it) return;
     if (ev.shiftKey) return it.sheet.render(true);
-    return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: featCardHtml(it, game.i18n.localize("SW25.V2.Feats.Requirements")) });
+    return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: featCardHtml(it, game.i18n.localize("SW25.V2.Feats.Requirements"),await featPredecessors(it)) });
   };
   on(".ce7-feat-slot.filled", "click", showFeat);
   root.querySelectorAll(".ce7-feat-list .ce7-feat-show").forEach((el) => el.addEventListener("click", showFeat));
@@ -461,7 +463,7 @@ export function bindCe7Listeners(sheet, html) {
       if(b.disabled||!actor.isOwner)return;b.disabled=true;
       const row=b.closest("[data-item-id]"),it=actor.items.get(row?.dataset.itemId);
       try{
-        if(act==="post"&&it)return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:featCardHtml(it,game.i18n.localize("SW25.V2.Feats.Requirements"))});
+        if(act==="post"&&it)return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:featCardHtml(it,game.i18n.localize("SW25.V2.Feats.Requirements"),await featPredecessors(it))});
         if(act==="open"&&it)return it.sheet.render(true);
         if(act==="mark-used"&&it)return markFeatUsed(actor,it);
         if(act==="reset"){if(game.combat?.started)return ui.notifications.warn("Declarations reset automatically on your next turn.");return actor.setFlag(SYS,"declare",resetDeclarationTurn(actor.getFlag(SYS,"declare")));}

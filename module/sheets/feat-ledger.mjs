@@ -8,12 +8,12 @@ const odd=[1,3,5,7,9,11,13,15];
 const detail=i=>String(i?.system?.description??i?.system?.overview??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 const flags=i=>featFlags(i);
 const req=i=>i?.system?.cond||flags(i).data?.prereq||"";
-export function featLedger(items,{advLevel=0,declare={},editing=false,actorRace=""}={}){
+export function featLedger(items,{advLevel=0,declare={},editing=false,actorRace="",previousFeats={}}={}){
  const all=[...items],adv=Number(advLevel)||0,feats=all.filter(i=>i.type==="combatability"&&!raceOf(i)&&!i.system?.nonCombat);
  const audit=featAudit(all),state=declState(declare),record=declarationRecord(declare);
  const row=(it,extra={})=>{
   const slugs=declareSlugsFor(it),available=featureAvailability(it,all,adv),activeRound=record.round.some(p=>p.id===itemId(it)),pending=!activeRound&&slugs.some(s=>state.active.includes(s)),used=slugs.some(s=>state.lingering.includes(s));
-  return {id:itemId(it),name:it.name,img:it.img,timing:featSlug(it)==="cleansing-dance"?"Conditional":itemTiming(it).label,detail:detail(it),requirement:req(it),application:it.system?.app||flags(it).data?.application,risk:it.system?.risk||flags(it).data?.risk,
+  return {id:itemId(it),name:it.name,img:it.img,timing:featSlug(it)==="cleansing-dance"?"Conditional":itemTiming(it).label,detail:detail(it),previous:previousFeats[itemId(it)]??[],requirement:req(it),application:it.system?.app||flags(it).data?.application,risk:it.system?.risk||flags(it).data?.risk,
     source:flags(it).source||flags(it).data?.source||"",locked:!available.eligible,lockReason:available.reason,hasDeclare:slugs.length>0,pending,used,activeRound,
     manualPending:pending&&declarationKind(it)==="manual",declareLabel:activeRound?"Active":pending?"Cancel":used?"Declare again":"Declare",status:available.eligible?(flags(it).featUpgradedFrom?"Upgraded":"Learned"):"Locked",
     ...extra};

@@ -1,3 +1,4 @@
+import {featPredecessors,previousFeatHTML} from "../rules/feat-predecessors.mjs";
 import { recoveryKind } from "../rules/recovery-info.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { whyOf, withWhy } from "../rules/mod-why.mjs";
@@ -2243,6 +2244,7 @@ export class SW25Item extends Item {
       };
 
       let chatDescription = item.system.description;
+      const previousFeatReference=previousFeatHTML(await featPredecessors(item));
       if (item.type == "weapon") chatDescription = await foundry.applications.ux.TextEditor.implementation.enrichHTML(weaponCardHTML(item.name, item.system), { rolls: true });
 
       // action description
@@ -2269,6 +2271,7 @@ export class SW25Item extends Item {
         "systems/sw25-ce/templates/roll/roll-item.hbs",
         {
           description: chatDescription,
+          previousFeatReference,
           powerReferenceHTML: itemPowerReferencesHTML(item,{direct:!usepower||item.type==="consumable"||!actor,existingContent:chatDescription}),
           activationLabel: ["combatability", "raceability", "otherfeature"].includes(item.type) ? nativeActivationLabel(item) : "",
           spell: spell,
@@ -2667,7 +2670,7 @@ export class SW25Item extends Item {
         speaker: speaker,
         flavor: label,
         rollMode: rollMode,
-        content: (item.system.description ?? "") + itemPowerReferencesHTML(item,{existingContent:item.system.description}),
+        content: (item.system.description ?? "") + itemPowerReferencesHTML(item,{existingContent:item.system.description}) + previousFeatHTML(await featPredecessors(item)),
       });
     }
   }

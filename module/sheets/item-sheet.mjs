@@ -1,3 +1,4 @@
+import {featPredecessors} from "../rules/feat-predecessors.mjs";
 import { renderClassCompanionEditor } from "./class-companion-editor.mjs";
 import { backgroundDefinition } from "../rules/background.mjs";
 import * as RACE from "../rules/race.mjs";
@@ -94,7 +95,7 @@ export class SW25ItemSheet extends foundry.appv1.sheets.ItemSheet {
       custom: "SW25.Item.Custom",
     };
 
-    if (itemData.type == "combatability") context.nonCombatFeat = isNonCombatFeat(this.item);
+    if (itemData.type == "combatability") { context.nonCombatFeat = isNonCombatFeat(this.item); context.previousFeats=await featPredecessors(this.item); }
 
     if (itemData.type == "skill") {
       this._prepareSkillData(context);

@@ -1,3 +1,4 @@
+import {featPredecessors,previousFeatHTML} from "../rules/feat-predecessors.mjs";
 import { recoveryKind } from "../rules/recovery-info.mjs";
 import { itemPowerReferencesHTML } from "../rules/item-power-reference.mjs";
 import { declareSlugsFor } from "../rules/ability-use.mjs";
@@ -42,7 +43,7 @@ const escape=val=>foundry.utils.escapeHTML(String(val??""));
 async function reference(actor,item) {
   if(recoveryKind(item)){const {postRecoveryItem}=await import("../rules/recovery-flow.mjs");return postRecoveryItem(actor,item);}
   const desc=await foundry.applications.ux.TextEditor.implementation.enrichHTML(item.system?.description??"",{relativeTo:item});
-  return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:'<div class="sw25-item-reference"><b>'+escape(item.name)+'</b><p>Reference only — no resources spent.</p>'+desc+itemPowerReferencesHTML(item,{existingContent:desc})+'</div>',rollMode:globalThis.sw25RollMode?.()});
+  return ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:'<div class="sw25-item-reference"><b>'+escape(item.name)+'</b><p>Reference only — no resources spent.</p>'+desc+itemPowerReferencesHTML(item,{existingContent:desc})+previousFeatHTML(await featPredecessors(item))+'</div>',rollMode:globalThis.sw25RollMode?.()});
 }
 /** Use the current actor/item on every click, never stale computed preview data. */
 export async function runCompactShortcut(sheet,key,action) {

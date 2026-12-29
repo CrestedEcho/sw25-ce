@@ -189,7 +189,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
       const context = await this._sw25GetData(options);
       context.sw25Theme = game.settings.get("sw25-ce", "sheetTheme") ?? "parchment";
       context.sw25Adv = this._sw25Adv ?? {};
-      prepareCe7Context(this, context);
+      await prepareCe7Context(this, context);
       if (this.compactLayout) {
         if (context.equipCard) context.equipCard.open = this.equipCardOpen;
         prepareCompactContext(this, context);

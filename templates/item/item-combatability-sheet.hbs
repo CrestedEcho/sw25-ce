@@ -128,6 +128,7 @@
         </div>
       </div>
       {{editor system.description target="system.description" rollData=rollData button=true owner=owner editable=editable}}
+      {{#each previousFeats}}<details class="sw25-prev-feat"><summary>Previous version: {{name}}</summary><div>{{#if missing}}<p>Previous version not available in your feat compendiums.</p>{{else}}<p>{{description}}</p>{{#if source}}<small>{{source}}</small>{{/if}}{{/if}}</div></details>{{/each}}
     </section>
 
     {{!-- Detail Tab --}}

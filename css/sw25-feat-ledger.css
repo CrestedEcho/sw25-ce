@@ -40,3 +40,9 @@
 .sw25v2 .sw-feat-ledger .sw-ledger-actions button{font-size:11px!important;line-height:1.25;min-height:25px;}
 .sw25v2 .sw-feat-ledger .sw-ledger-metrics small{font-size:11px;}
 .sw25v2 .sw-feat-ledger .sw-ledger-status{overflow-wrap:anywhere;}
+/* Read-only earlier ranks: inherit foreground for both light and dark themes. */
+.sw25-prev-feat{min-width:0;max-width:100%;margin:.4rem 0;border:1px solid currentColor;border-radius:.25rem;padding:.4rem;overflow-wrap:anywhere;word-break:normal;white-space:normal;font-size:.875rem;line-height:1.45;}
+.sw25-prev-feat>summary{display:list-item!important;cursor:pointer;color:inherit!important;font-weight:700;font-size:1em!important;white-space:normal!important;overflow-wrap:anywhere;}
+.sw25-prev-feat>div,.sw25-prev-feat p{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.sw25-prev-feat p{margin:.4rem 0;}
+.sw25-prev-feat small{font-size:.85em;white-space:normal;overflow-wrap:anywhere;color:inherit;}
