@@ -18,6 +18,14 @@ fine rules calls stay with the players and the GM.
 
 ---
 
+## What's new in CE.45
+
+**The full playtest overhaul is now stable.** A more readable player sheet and modular GM sheets, a deliberate Post → Roll → Apply workflow, interactive critical chains, a searchable Power Table browser, reusable recovery, visible effects, class technique and feat controls, faith and fairy-contract tools, configurable companions, and native Birth & Backgrounds.
+
+- [Complete feature list, rules fixes and QA](docs/CE45-FEATURES.md)
+- [Upgrade guide and automation boundaries](docs/CE45-UPGRADE.md)
+- [CE Compendium 0.4.0](https://github.com/CrestedEcho/sw25-ce-content-installer/releases/tag/v0.4.0) and [Character Creator 0.3.0](https://github.com/CrestedEcho/sw25-ce-charbuilder/releases/tag/v0.3.0)
+
 ## Contents
 - [Install](#install)
 - [Quick start: your first session in 10 minutes](#quick-start-your-first-session-in-10-minutes)
@@ -89,7 +97,7 @@ You're ready to play. Everything below explains each part in more detail.
 
 ## How to use the character sheet
 
-### Classes tab
+### Classes, Skills & Checks, and Feats
 - **Classes card.** A table of every class × stat. **Click any number** to roll 2d6 + class level + stat bonus;
   **hover** to see exactly how the number adds up.
 - **Skill checks.** Every package check (Technique, Movement, Observation, Knowledge…) has a dropdown listing all
@@ -113,7 +121,7 @@ You're ready to play. Everything below explains each part in more detail.
   tracker (adding your token to the combat if needed).
 - **Resources card.** Counters for ammunition, magispheres, daemon's blood and similar consumables, with − / +
   buttons. Drag a Resource item onto the sheet to add one.
-- **Overrides & class rules.** Under the advanced section you can add a **modifier** (always added) or a
+- **Effects and manual modifiers.** Active effects under the vitals and the Effects section identify affected attributes. Add a scoped manual modifier there, or use the advanced settings for a
   **manual value** (replaces the calculated number; typing one ticks *Lock* for you) for HP, MP, Defense, Evasion,
   loot and more. Use this for anything your table rules on that the sheet doesn't know about. Each modifier can have
   a short **"why" note**, which shows up in the chat-card breakdown.
@@ -135,7 +143,7 @@ You're ready to play. Everything below explains each part in more detail.
 ## Rolling dice and chat cards
 
 - **Power-table rolls are built in.** Type `/rp k10@9+3` (or `/r p10 @9 +3`) in chat: Power 10, crit on 9, +3.
-  Critical re-rolls are handled for you, with no extra module needed.
+  The damage workflow shows each critical and invites the next roll, with the running total and no extra module needed.
 - **Damage card.** A big total, then the dice, the table result, the bonus and every crit on labelled rows, with an
   expandable breakdown.
 - **Apply panel.** Apply damage or healing to targeted tokens as Physical / Magic / Fixed, to HP or MP, with ×½, ×2
@@ -153,11 +161,11 @@ You're ready to play. Everything below explains each part in more detail.
 
 1. **Start combat.** The GM adds tokens to the combat tracker; players click **Initiative** on their sheet.
 2. **Declare** abilities that must be announced before an attack (they show a **Declare** chip). Declared
-   abilities apply to your next attack; any lasting risk clears at the start of your next turn.
+   supported abilities apply to their matching action; check the feat description for any manual risk or special conditions.
 3. **Attack.** Target the enemy and click your weapon's **Accuracy**. One attack card appears with **Accuracy**,
    **Evasion** and **Damage** buttons. The defender rolls Evasion from the card, and the card shows **HIT / MISS**
    once both rolls are in.
-4. **Roll damage** from the same card. The power table, crits and bonuses are calculated for you.
+4. **Roll damage** from the same card. Each critical result invites another roll; the card records the running total and modifier breakdown.
 5. **Apply it.** Use the apply panel on the damage card; Defense is subtracted automatically for physical damage.
 6. **Use abilities.** Abilities with a cost have a **Use** button that spends the MP/HP listed and posts the card.
    Dice costs (like `1dHP`) are never auto-spent: the card gives you a roll button and you pay it yourself.
@@ -171,11 +179,11 @@ They stay with the players and GM, as they would at a real table.
 
 - Click **Cast** on a spell to open the **cast window**: choose options, see the final MP cost (Mako Stones
   included) and pay.
-- The spell card rolls power-table damage or healing and can apply the result, or mark the target as *Resisted*.
+- The card exposes **Roll Casting** only for spells that require that check; after rolling, use applicable target resistance controls, roll damage/healing as needed, and apply the result. No-check spells skip the casting roll. A manual effect shows its actual instructions without inventing a generic damage roll.
 - The **Magic** tab lists each school with its Magic Power. **Show All Spells** lists everything with the same Cast
   button, and an **Other spells** section catches anything that doesn't match a school.
 - If a school's dropdown is left empty, it uses your casting class automatically (**Auto (Class)**).
-- Spells with an Active Effect or an Item Macro get **Apply Effect** / **Macro** buttons next to Cast.
+- Supported effects have explicit Apply/Remove controls and duration tracking. Context-sensitive magic stays manual; no effect is applied just by posting.
 - Monsters and NPCs cast from their stat block through the same window. Monster spells without a damage formula
   post their description **whispered to the GM** by default.
 

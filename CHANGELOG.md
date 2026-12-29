@@ -2,7 +2,7 @@
 
 ## CE.45 — Player and GM workflow update
 
-This full release brings the CE Testing 1–25 improvements into the stable system namespace.
+This full release brings the CE Testing 1–25 improvements into the stable system namespace. See the [complete feature and corrections reference](docs/CE45-FEATURES.md) for a category-by-category list and QA evidence.
 
 - Redesigned responsive character, creature and NPC sheets, persistent vitals, readable active-effect indicators, quick combat actions, collapsible favorites, preserved journals, expandable items and techniques, and source-cited check explanations.
 - Power Table search and chat references, staged critical rolls, fumbles, recorded modifiers, reusable recovery and dynamic recipient selection, native casting and resistance controls, and concise resolution instructions.

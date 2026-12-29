@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - release/ce45
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
 
 permissions:
   contents: read
