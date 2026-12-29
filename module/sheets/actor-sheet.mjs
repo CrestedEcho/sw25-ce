@@ -859,7 +859,7 @@ export class SW25ActorSheet extends foundry.appv1.sheets.ActorSheet {
     context.mtshow = mtshow;
     context.fairy = fairy;
     context.fairyContract = fairyContractModel(this.actor,{worldTime:game.time?.worldTime??null});
-    context.fairyRows = fairy.map(item => ({item, row:spellRowData(item), gate:fairyEligibility(this.actor,item)}));
+    context.fairyRows = fairy.map(item => ({item, row:spellRowData(item), gate:fairyEligibility(this.actor,item), canOverride:game.user?.isGM===true}));
     context.frshow = frshow;
     context.druid = druid;
     context.drshow = drshow;

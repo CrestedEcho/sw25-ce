@@ -20,7 +20,13 @@
       {{#if gate.reviewHigherRank}}<small title="Gem pricing tiers use class level, while focused contract spell ranks may exceed class level. Check a GM’s interpretation before casting beyond the purchased gem’s numbered tier.">Higher rank · verify</small>{{/if}}</div>
       <div class="sw-fairy-spell-actions">
         <button type="button" class="sw25-spell-name" data-tooltip="Post description in chat; free" aria-label="Post {{item.name}}">Post</button>
-        <button type="button" class="sw25-spell-cast sw-fairy-cast{{#unless gate.ok}} review{{/unless}}" data-tooltip="{{gate.tooltip}}" aria-label="{{#if gate.ok}}Cast{{else}}Review eligibility for{{/if}} {{item.name}}">{{#if gate.ok}}Cast{{else}}Review{{/if}}</button>
+        {{#if gate.ok}}
+        <button type="button" class="sw25-spell-cast sw-fairy-cast" data-tooltip="{{gate.tooltip}}" aria-label="Cast {{item.name}}">Cast</button>
+        {{else if canOverride}}
+        <button type="button" class="sw25-spell-cast sw-fairy-cast review" data-tooltip="GM override for this cast only · {{gate.tooltip}}" aria-label="GM override for {{item.name}}">GM override</button>
+        {{else}}
+        <button type="button" class="sw-fairy-cast review" disabled aria-disabled="true" data-tooltip="{{gate.tooltip}}" aria-label="{{item.name}} unavailable: {{gate.status}}">Unavailable</button>
+        {{/if}}
         {{#if row.hasMacro}}<a class="execitemmacro" data-tooltip="Run item macro"><i class="fa-solid fa-code"></i></a>{{/if}}
         {{#if row.hasEffects}}<a class="applyeffect" data-tooltip="Apply embedded effects manually"><i class="fa-solid fa-hand-sparkles"></i></a>{{/if}}
         {{#if ../isOwner}}{{#if @root.system.isEdit}}<a class="item-control item-edit" data-tooltip="Edit"><i class="fas fa-edit"></i></a><a class="item-control item-delete" data-tooltip="Delete"><i class="fas fa-trash"></i></a>{{/if}}{{/if}}

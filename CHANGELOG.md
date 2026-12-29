@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## CE Testing 16 (testing channel only)
+
+- Fairy Contract summary now reflows with a bounded renewal button; narrow sheets stack the summary and action. Spell rows keep the favorite star and one free Post control in their action column. Unavailable spells explicitly show their eligibility reason; eligible spells show Cast, and GMs see a clearly labeled per-cast override instead of Review. No changes to contract, equipment, or casting rules.
+- Audited all nine technique section types: repeat rendering cannot duplicate Use/Post/expand controls; favorites move into Actions regardless of render order. Resource counters, class reset controls and companion buttons resist Foundry’s default full-width button styling.
+
 ## CE Testing 15 (testing channel only)
 
 - Shortened spell chat cards and moved casting results into a linked, actionable message. Optional resistance can be declined without a roll; automatic activation uses plain no-check text. Removing and correcting a target effect keeps its original casting/resistance rolls and cannot extend the effect duration or repeat damage.

@@ -5,7 +5,9 @@ import { isDeclared } from "../rules/combat-state.mjs";
 import { setDeclare } from "../rules/combat-ui.mjs";
 /** Compact player sheet presentation shortcuts; all resolution goes through CE's existing handlers. */
 import { activeEffectBadges, featureAvailability, statIndicators } from "./sheet-feedback.mjs";
-import { compactModel, favoriteChange, actorPinKey, techniqueSummary, TECHNIQUE_KINDS } from "./compact-model.mjs";
+import { compactModel, favoriteChange, actorPinKey } from "./compact-model.mjs";
+import { decorateCompactRows } from "./compact-row-controls.mjs";
+export { decorateCompactRows } from "./compact-row-controls.mjs";
 import { actorClasses, rollSkillCheck } from "./skill-check-ui.mjs";
 import { PACKAGE_ABILITY } from "../rules/skill-checks.mjs";
 import { attackWithWeapon } from "../rules/attack-flow.mjs";
@@ -60,39 +62,6 @@ export async function runCompactShortcut(sheet,key,action) {
   if(row.route==="technique")return postTechnique(actor,item);
   if(row.route==="consumable")return useConsumable(actor,item);
   return item.roll();
-}
-function pinButton(key,pinned) {
-  const button=document.createElement("button");
-  button.type="button";button.className="sw-cp-pin"+(pinned?" pinned":"");button.dataset.favKey=key;button.dataset.favOp="toggle";
-  button.textContent=pinned?"★":"☆";button.title=pinned?"Remove from favorites":"Pin to favorites";button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed",String(pinned));return button;
-}
-/** On legacy partials insert only a star, no new direct roll controls. Existing
- * technique, casting, inventory, class and skill listeners remain unchanged. */
-export function decorateCompactRows(sheet,root) {
-  const pins=new Set(sheet._compactModel?.pins??[]),known=new Set(sheet._compactModel?.rows.map(r=>r.key)??[]);
-  for(const row of root.querySelectorAll(".sw-cp-main li.item[data-item-id], .sw-cp-main .ce7-row[data-item-id], .sw-cp-main .ce7-feat-slot[data-item-id], .sw-cp-main .sw-ledger-row[data-item-id]")){
-    const key="item:"+row.dataset.itemId;
-    if(!known.has(key)||row.querySelector(".sw-cp-pin")||row.closest(".sw-cp-action-list"))continue;
-    const end=row.querySelector(".sw25-sr-actions, .item-controls, .sw25-wc-btns, .sw-ledger-actions, .item-name")??row;
-    end.append(pinButton(key,pins.has(key)));
-    const item=sheet.actor.items.get(row.dataset.itemId);
-    if(item?.type==="spell"&&!row.querySelector(".sw-cp-spell-post")){
-      const button=document.createElement("button");button.type="button";button.className="sw-cp-spell-post";
-      button.dataset.compactRun=key;button.textContent="Post";button.title="Post spell description; no MP spent";
-      end.prepend(button);
-    }
-    // Technique hook adds its own native Post and expand controls. Display the costs as
-    // inert informational text (hide the old resource-spending controls as before).
-    if(TECHNIQUE_KINDS.has(item?.type)&&!row.querySelector(".sw-cp-tech-info")){
-      const name=row.querySelector(".item-name");
-      if(name){const el=document.createElement("small");el.className="sw-cp-tech-info";el.textContent=techniqueSummary(item);name.append(el);}
-    }
-  }
-  for(const row of root.querySelectorAll(".sw-cp-main .skc-row[data-check]")){
-    const key="check:"+row.dataset.check;
-    if(!known.has(key)||row.querySelector(".sw-cp-pin"))continue;
-    const end=row.querySelector(".skc-rolls")??row;end.append(pinButton(key,pins.has(key)));
-  }
 }
 function applyFilter(sheet,root,tab) {
   const pane=root.querySelector('.sw-cp-main .tab[data-tab="'+tab+'"]');if(!pane)return;

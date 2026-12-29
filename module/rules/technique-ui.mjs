@@ -619,7 +619,7 @@ function attachBanner(actor,type,ol) {
   const old=ol.querySelector(".ability-resource");
   if(old){old.classList.add("sw-tech-legacy-bank");}
 }
-function hookSheet(app,html) {
+export function hookSheet(app,html) {
   const actor=app.actor,root=html?.[0]??html;
   if(actor?.type!=="character"||!root?.querySelectorAll)return;
   const classes=root.querySelector(".sw-compact-techniques")??root.querySelector(".tab.classes")??root.querySelector('[data-tab="classes"]');
@@ -638,7 +638,7 @@ function hookSheet(app,html) {
       label.addEventListener("click",post,{capture:true});label.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")post(e);});
     }
     const area=li.querySelector(".item-name");
-    if(area&&!area.querySelector(".sw-tech-post")){
+    if(area&&!li.querySelector(".sw-tech-post")){
       area.insertAdjacentHTML("beforeend",`<button type="button" class="sw-tech-post">Use</button><button type="button" class="sw-tech-reference">Post</button>${desc?'<button type="button" class="sw-tech-expand" aria-label="Expand technique details" aria-expanded="false">▾</button>':""}`);
       area.querySelector(".sw-tech-post").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();postTechnique(actor,item);});
       area.querySelector(".sw-tech-reference").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();postTechnique(actor,item,{reference:true});});

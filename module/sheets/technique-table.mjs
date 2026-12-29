@@ -64,6 +64,9 @@ export function arrangeTechniqueRow(li,item,actor,canEdit) {
     if(!canEdit)for(const b of controls.querySelectorAll(".item-edit,.item-delete"))b.hidden=true;
     actionCell.append(controls);
   }
+  // Pins may already have been mounted by the compact decorator before the
+  // native table is arranged. Keep them in Actions, even without edit controls.
+  for(const pin of row.querySelectorAll(".sw-cp-pin"))actionCell.append(pin);
   // A legacy image click used to execute the item bypassing the technique flow.
   // Make the icon purely visual. Keep the named Use and Post buttons authoritative.
   const image=name.querySelector(".item-image .rollable");

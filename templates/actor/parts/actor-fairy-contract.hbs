@@ -22,7 +22,7 @@
     {{/each}}
   </div>
   <div class="sw-fairy-summary">
-    <div><strong>Active: {{contract.activeLabel}} · {{contract.ready}} / {{contract.total}} suitable gems</strong>
+    <div class="sw-fairy-summary-text"><strong>Active: {{contract.activeLabel}} · {{contract.ready}} / {{contract.total}} suitable gems</strong>
     <small>Basic magic up to level {{contract.limits.basic}} · Typed up to rank {{contract.limits.typed}} · Special up to rank {{contract.limits.special}} · Gem tier {{contract.gemTier.label}}</small>
     <small>Draft: {{contract.draftCount}} / {{contract.pattern}} selected · {{contract.draftReady}} / {{contract.draftCount}} gem checks passed{{#if contract.dirty}} · Not active until renewed{{/if}}</small>
     <small class="{{#if contract.renewalDue}}sw-fairy-warning{{/if}}">{{contract.inventory.gemCount}} owned Fairy Tamer’s Gems · {{contract.renewNote}}</small>
