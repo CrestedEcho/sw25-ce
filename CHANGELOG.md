@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## CE.46 — Power Table hotfix
+
+- Removed a leftover test override from Power 10 in the shipped Reference Data journal. Blank cells now correctly fall back to the verified bundled table (totals 3–12: 1, 1, 2, 3, 3, 4, 5, 5, 6, 7).
+- Added a regression test checking all 101 packaged rows and all 1,010 value lookups. Intentional world journal overrides still take precedence.
+- System-only update. The existing content compendium and character creator remain compatible. If a GM imported the old Reference Data into their world, clear or correct its Power 10 row separately; updates do not overwrite custom world journals.
+
 ## CE.45 — Player and GM workflow update
 
 This full release brings the CE Testing 1–25 improvements into the stable system namespace. See the [complete feature and corrections reference](docs/CE45-FEATURES.md) for a category-by-category list and QA evidence.
